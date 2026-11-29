@@ -39,7 +39,17 @@ class Technique_02054 extends Technique implements IRangedAbility
             return false;
         }
 
-        return true;
+        // WHY: Card targets "your adversary" for the wound choice. Absent-Adversary
+        // (rulebook) — participants must share a location to affect each other; hide
+        // the technique when the adversary has fled rather than offer a no-op wound.
+        $owner = $this->getOwningCharacter($theah);
+        $adversary = $theah->getDuelRoundOpponent();
+        if ($owner === null || $adversary === null)
+        {
+            return false;
+        }
+
+        return $owner->Location === $adversary->Location;
     }
 
     public function handleEvent(Event $event)

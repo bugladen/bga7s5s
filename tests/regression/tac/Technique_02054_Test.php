@@ -32,11 +32,11 @@ class Technique_02054_Test extends TestCase
     /**
      * @return array{0:_02054,1:Technique_02054,2:GenericCharacter,3:GenericCharacter}
      */
-    private function scene(TestWorld $world): array
+    private function scene(TestWorld $world, string $adversaryLocation = Game::LOCATION_CITY_DOCKS): array
     {
         $pistol = $world->placeCard(new _02054(), Game::LOCATION_CITY_DOCKS, 1);
         $actor = $world->placeCharacter(new GenericCharacter('Shooter'), Game::LOCATION_CITY_DOCKS, 1);
-        $adversary = $world->placeCharacter(new GenericCharacter('Target'), Game::LOCATION_CITY_FORUM, 2);
+        $adversary = $world->placeCharacter(new GenericCharacter('Target'), $adversaryLocation, 2);
         $pistol->AttachedToId = $actor->Id;
         $actor->addAttachment($world->theah, $pistol);
         $world->theah->duelActor = $actor;
@@ -57,12 +57,18 @@ class Technique_02054_Test extends TestCase
                 Assert::same(52102054, States::DUEL_CHOOSE_TECHNIQUE_02054, 'state');
             },
 
-            'available only during a duel' => function () {
+            'available only during a duel with a co-located adversary' => function () {
                 $world = new TestWorld();
                 [, $technique] = $this->scene($world);
-                Assert::true($technique->isAvailableToPlayer(1, $world->theah), 'in duel');
+                Assert::true($technique->isAvailableToPlayer(1, $world->theah), 'co-located');
+
                 $world->game->globals->set(Game::IN_DUEL, false);
                 Assert::false($technique->isAvailableToPlayer(1, $world->theah), 'outside');
+
+                // WHY: Absent Adversary — wound choice needs shared location.
+                $world = new TestWorld();
+                [, $technique] = $this->scene($world, Game::LOCATION_CITY_FORUM);
+                Assert::false($technique->isAvailableToPlayer(1, $world->theah), 'absent');
             },
 
             // WHY: The chooser is the adversary's controller. The wound flag starts false so
