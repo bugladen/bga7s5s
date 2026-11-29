@@ -899,9 +899,7 @@ WHY both controller `== 0` and `canLocationBeClaimedBy`: neither alone is enough
 
 Reference: `Reaction_04043`; phase sibling `Reaction_01045`; claim sibling `Reaction_03005`.
 
-### Ignore wound from opponent's ability (Character / Leader — no cost)
-
-For CAD Vissenta `_05Cooper`: **`<i>Reaction</i> — When an opponent's ability wounds Vissenta • Ignore that wound`**
+### Ignore wound from opponent's ability
 
 **This is Pattern D (player choice), not Kaspar Pattern A `eventCheck`.** Kaspar is unconditional "cannot wound." A labelled Reaction offers Ignore / Pass.
 
@@ -909,26 +907,48 @@ For CAD Vissenta `_05Cooper`: **`<i>Reaction</i> — When an opponent's ability 
 
 | Card | Host | Target | Cost |
 |---|---|---|---|
-| `Reaction_05Cooper` (Vissenta) | Character / Leader `CardReaction` | **Owner only** (`characterId == owner.Id`) | **None** |
 | `Reaction_02059` (Cascade) | Risk in hand | Any controlled character | Wealth pay via entering-pay |
 | `Reaction_04053` (Leather Spaulders) | Attachment | Equipped host only | Engage this card |
-
-**Do not** copy Cascade's pay path or Spaulders' engage when the Character Reaction prints neither cost.
 
 **Cancel-first on `EventCharacterBeingWounded`:**
 
 1. `$this->isAvailable()` + `!$event->canceled` + no pending `$savedWoundEvent`
 2. `$this->skipNextEvent` short-circuit (Pass re-queue)
-3. `$event->characterId == $owner->Id` — text names the Owner (not "your character")
+3. Target gate per print (Owner-only / any controlled / equipped host)
 4. Opponent's ability: `abilityId !== ''` → `getAbilityById` → ability owner's `ControllerId != owner.ControllerId`. **If `getAbilityById` misses** (card-level Forced/passive with Joern/Stranahan `abilityId = card Id`): fall back to `source.ControllerId != owner.ControllerId` (Kaspar shape). Empty `abilityId` still = threat / non-ability.
 5. Clone event (`unset($cloned->theah)`), `$event->canceled = true`, queue `createReactionTransitionEvent`
 
-**Buttons:** Ignore Wound / Pass.
+**Buttons:** Ignore Wound / Pass (plus cost UI when printed).
 
-**On Ignore:** drop `$savedWoundEvent` (do **not** re-queue) → notify → `setUsed(true)`.
+**On Ignore:** drop `$savedWoundEvent` (do **not** re-queue) → notify → `setUsed(true)` (after cost if any).
 
 **On Pass:** re-queue clone + `$skipNextEvent = true` (do **not** `setUsed` — later wounds still offer).
 
 No state / no JS / no `HIGH_PRIORITY` (wound canceled immediately on BeingWounded).
 
-Reference: `Reaction_05Cooper`; Risk sibling `Reaction_02059`; attachment sibling `Reaction_04053`.
+Reference: `Reaction_02059`; attachment sibling `Reaction_04053`.
+
+### Wound Owner • Ignore Maneuver costs
+
+For CAD Vissenta `_05Cooper`: **`<i>Reaction</i> — When your participant at this location would activate a Maneuver, wound Vissenta • Ignore all costs.`**
+
+**Trigger:** `EventEnteringPayState` with `payStateType == PAY_STATE_USE_MANEUVER_FROM_COMBAT_CARD` (stDuelGetManeuverFromCombatCardCost — "would activate" is pre-pay, not `EventManeuverActivated`).
+
+**Gates:**
+- `$this->isAvailable()` + `playerId == owner.ControllerId`
+- Not discard/locker
+- Duel actor exists, `actor.ControllerId == owner.ControllerId`, `actor.Location == owner.Location` ("your participant at this location")
+- Combat card `IWealthCost` with `getWealthCost() > 0` (zero-cost Maneuver pay is a no-op offer)
+- Not City Reaction — Home co-location is legal if it ever arises
+
+**Flow (Yevgeni `Reaction_01116b` + 01133 ignore-all-costs):**
+1. Stash `PayStateType` / `DiscountedCardId` / `InternalId`; `stackEvent` Reaction transition
+2. Buttons: Wound Vissenta / Pass
+3. On Wound: `eventCheck` + queue `createCharacterBeingWoundedEvent(owner)`; set `$IsActive`; `ABNORMAL_FLOW`; `setUsed`; `calculateInHandPayDiscount` (early EnteringPay calc saw IsActive=false)
+4. `getManeuverFromCombatCardDiscount`: when active + same card + actor controller matches → **+= full WealthCost**
+5. Clear `$IsActive` / card stash on `EventDuelEndOfRound`
+6. Pass: early return, **no** `setUsed`
+
+No states / no JS. Do **not** hook `EventManeuverActivated` (too late — costs already paid).
+
+Reference: `Reaction_05Cooper`; pay-offer sibling `Reaction_01116b`; full-cost discount sibling `Action_01133`.

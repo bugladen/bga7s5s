@@ -20,10 +20,10 @@ class State_duelChooseTechnique_05Cooper extends GameState
             name: "duelChooseTechnique_05Cooper",
 
             // WHY: Prototype CAD — plain strings, no clienttranslate (hide from translators).
-            description: '${actplayer} is choosing a Red Hand to wound.',
+            description: '${actplayer} is choosing a Red Hand to move a wound to.',
             // WHY: Short descriptionMyTurn without Title — CAD checklist prefers that
             // unless same-name disambiguation requires Title (Dabney/Valeri shape).
-            descriptionMyTurn: 'Don Vissenta Scarpa' . ': ${you} must choose a Red Hand to wound:',
+            descriptionMyTurn: 'Don Vissenta Scarpa' . ': ${you} must choose a Red Hand to move a wound to:',
             transitions: [
                 "" => States::DUEL_CHOOSE_TECHNIQUE_EVENTS,
             ],
@@ -45,7 +45,7 @@ class State_duelChooseTechnique_05Cooper extends GameState
 
     public function zombie(int $playerId): void
     {
-        // WHY: Mirror Technique_02006 — bare nextState on zombie (may skip wound cost).
+        // WHY: Mirror Technique_02006 — bare nextState on zombie (may skip move-wound cost).
         $this->game->gamestate->nextState();
     }
 }

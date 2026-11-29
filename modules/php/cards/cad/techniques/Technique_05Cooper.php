@@ -17,11 +17,12 @@ class Technique_05Cooper extends Technique
     public function __construct()
     {
         parent::__construct();
-        $this->Name = "Wound your Red Hand • +2 Riposte";
+        $this->Name = "Move a wound to your Red Hand • +1 Riposte";
     }
 
     /**
-     * Controlled Red Hands at Owner's location (includes Owner if she has the trait).
+     * Controlled Red Hands at Owner's location that can receive the moved wound.
+     * Source is always Vissenta, so she is excluded even if she somehow matched the trait.
      *
      * @return \Bga\Games\SeventhSeaCityOfFiveSails\cards\Character[]
      */
@@ -37,7 +38,7 @@ class Technique_05Cooper extends Technique
         $characters = array_filter(
             $characters,
             // WHY queryCard: Patricia/Uwe trait fiction only fires when the ability identifies itself.
-            fn($character) => $character->hasTrait("Red Hand", $owner)
+            fn($character) => $character->Id != $owner->Id && $character->hasTrait("Red Hand", $owner)
         );
 
         return array_values($characters);
@@ -62,6 +63,12 @@ class Technique_05Cooper extends Technique
             return false;
         }
 
+        // WHY: Move requires a wound on Vissenta and a Red Hand destination.
+        if ($owner->Wounds <= 0)
+        {
+            return false;
+        }
+
         return count($this->getEligibleRedHands($theah)) > 0;
     }
 
@@ -75,7 +82,7 @@ class Technique_05Cooper extends Technique
         {
             $owner = $this->getOwningCard($event->theah);
             // WHY: createTechniqueTransitionEvent (HIGHEST_PRIORITY) so the Red Hand
-            // picker finishes before EventDuelCalculateTechniqueValues reads +2 Riposte.
+            // picker finishes before EventDuelCalculateTechniqueValues reads +1 Riposte.
             $transition = EventFactory::createTechniqueTransitionEvent(
                 $owner->ControllerId,
                 $owner->Id,
@@ -88,9 +95,9 @@ class Technique_05Cooper extends Technique
         if ($event instanceof EventDuelCalculateTechniqueValues && $event->techniqueId == $this->Id)
         {
             $owner = $this->getOwningCard($event->theah);
-            $event->riposte += 2;
+            $event->riposte += 1;
             $event->explanations[] = sprintf(
-                "%s: Technique [%s] adds 2 Riposte.",
+                "%s: Technique [%s] adds 1 Riposte.",
                 $owner->getInjectCode(),
                 $this->Name
             );
@@ -128,6 +135,11 @@ class Technique_05Cooper extends Technique
                 throw new UserException("Character not found");
             }
 
+            if ($character->Id == $owner->Id)
+            {
+                throw new UserException("You must choose a different character.");
+            }
+
             if ($character->ControllerId != $owner->ControllerId)
             {
                 throw new UserException("Character is not controlled by you.");
@@ -146,8 +158,29 @@ class Technique_05Cooper extends Technique
                 throw new UserException("Character must be a Red Hand.");
             }
 
-            // WHY: Wound is the cost; apply after pick (target chosen). Shape = Technique_02006
-            // (wound-other picker), not Daniella fixed-self wound-before-transition.
+            if ($owner->Wounds <= 0)
+            {
+                throw new UserException(sprintf("%s has no wound to move.", $owner->Name));
+            }
+
+            // WHY: Source is always Vissenta (owner) — no separate strega inject like Cesca 03001.
+            $game->notify->all("message", clienttranslate('${owner_inject_code}: ${player_name} moves a wound to ${target_inject_code}.'), [
+                "owner_inject_code" => $owner->getInjectCode(),
+                "player_name" => $game->getPlayerNameById($owner->ControllerId),
+                "target_inject_code" => $character->getInjectCode(),
+            ]);
+
+            // WHY: Move = heal source then wound destination (Action_02010 / Cesca 03001).
+            // Picker already chose the destination — queue here, not at Resolve (02006 shape).
+            $healEvent = EventFactory::createCharacterBeingHealedEvent(
+                $owner->Id,
+                $owner->Id,
+                1,
+                $owner->getInjectCode(),
+                $this->Id
+            );
+            $game->theah->queueEvent($healEvent);
+
             $woundEvent = EventFactory::createCharacterBeingWoundedEvent(
                 $character->Id,
                 $owner->Id,

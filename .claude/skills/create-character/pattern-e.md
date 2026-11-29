@@ -337,7 +337,7 @@ The wound-event factory signature mirrors `Technique_01063`'s use: `($characterI
 
 ### Wound chosen ally • +N duel stat — "Wound your \<Trait\> / other character at this location • +N[Riposte]"
 
-For CAD Vissenta `_05Cooper`: **"Technique: Wound your Red Hand at this location • +2[Riposte]."** Sibling: Red Scepter `Technique_02006` ("Wound your other character … • +1 Parry" + engage attachment).
+For Red Scepter `Technique_02006`: **"Wound your other character … • +1 Parry"** (+ engage attachment).
 
 **This is NOT Daniella wound-before-transition.** Daniella wounds a **fixed** character (Owner) before the effect picker. When the wound **target is chosen**, wound must happen in `actFromTechniqueWithId` after the pick — otherwise there is no valid target at Resolve time.
 
@@ -345,13 +345,27 @@ For CAD Vissenta `_05Cooper`: **"Technique: Wound your Red Hand at this location
 
 **Resolve:** `createTechniqueTransitionEvent(..., "NNNNN", …)` only — HIGHEST_PRIORITY so the picker finishes before `EventDuelCalculateTechniqueValues`.
 
-**Picker state:** `DUEL_CHOOSE_TECHNIQUE_NNNNN` — highlight `ids` + Confirm (`onChooseInPlayCardConfirmed`). Wire cad/tac/`_7s5s` JS enter / buttons / leave like `02006` / Cooper.
+**Picker state:** `DUEL_CHOOSE_TECHNIQUE_NNNNN` — highlight `ids` + Confirm (`onChooseInPlayCardConfirmed`). Wire cad/tac/`_7s5s` JS enter / buttons / leave like `02006`.
 
-**`actFromTechniqueWithId`:** validate controller + location + trait → `createCharacterBeingWoundedEvent($chosen->Id, $owner->Id, 1, $owner->getInjectCode(), $this->Id)` → `nextState()`. Apply engage only if Engage is printed (02006); Cooper has none.
+**`actFromTechniqueWithId`:** validate controller + location + trait → `createCharacterBeingWoundedEvent($chosen->Id, $owner->Id, 1, $owner->getInjectCode(), $this->Id)` → `nextState()`. Apply engage only if Engage is printed (02006).
 
 **Calculate:** `$event->riposte += N` (or parry/thrust) + explanation + optional explicit `setUsed`.
 
-Reference: `Technique_05Cooper`; engage+other sibling `Technique_02006`; fixed-self wound-before-picker contrast `Technique_03013`.
+Reference: `Technique_02006`; fixed-self wound-before-picker contrast `Technique_03013`. **Move-wound variant** (heal Owner then wound destination): `Technique_05Cooper` — next section.
+
+### Move a wound from Owner to Trait • +N duel stat
+
+For CAD Vissenta `_05Cooper`: **"Technique: Move a wound from Vissenta to your Red Hand at this location • +1[Riposte]."**
+
+Same picker / `createTechniqueTransitionEvent` / Calculate shape as wound-chosen-ally, but:
+
+**Availability:** also require `$owner->Wounds > 0`. Destination list excludes Owner (source is fixed as Owner — self-to-self is nonsense). Trait filter with `hasTrait(..., $owner)` for Patricia fiction.
+
+**`actFromTechniqueWithId`:** validate → notify → `createCharacterBeingHealedEvent($owner->Id, …)` then `createCharacterBeingWoundedEvent($chosen->Id, …)` (Action_02010 / Cesca 03001 move recipe). Re-check `$owner->Wounds > 0` at act time. Friendly destination — no `CharacterTargeted` / `canBeWoundedByOpponentAbilities` (those are opposing-target gates).
+
+**Calculate:** `$event->riposte += 1` (or printed N).
+
+Reference: `Technique_05Cooper`; move-wound Action siblings `Action_02010` / `Action_03001`; wound-only picker sibling `Technique_02006`.
 
 ### Swap mechanics inline in `actFromTechniqueWithId` — challenge vs duel context
 
