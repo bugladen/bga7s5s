@@ -123,9 +123,15 @@ return declare('seventhseacityoffivesails.actions', null, {
                 'descriptionmyturn' : _(clientMessage),
             })
         } else {
-            this.bgaPerformAction(action, { 
-                'id' : this.selectedCards[0],
-            });
+            const performerId = this.selectedCards[0];
+            const perform = () => this.bgaPerformAction(action, { 'id': performerId });
+
+            // WHY: Soft warn when basic Claim Influence pressure will lose (crew-cap recruit shape).
+            if (this.gamedatas.gamestate.name === 'highDramaClaimActionChoosePerformer') {
+                this.withBasicClaimFailWarning(perform, performerId);
+            } else {
+                perform();
+            }
         }
     },
 

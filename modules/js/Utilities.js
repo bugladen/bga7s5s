@@ -2444,6 +2444,44 @@ return declare('seventhseacityoffivesails.utilities', null, {
         this.withCrewCapWarning(() => this.bgaPerformAction('actHighDramaRecruitActionStart', {}));
     },
 
+    // WHY: Soft warn for new players before basic Claim engages into a pressure they
+    // will lose on standing Influence. Same confirm-dialog shape as crew-cap recruit.
+    // Uses locationInfluenceTotals chips (getInfluencePressureValue + standing auras).
+    // Strict highest wins; ties fail — matches normal pressureLocation (not win-ties flags).
+    basicClaimWouldSucceedAtLocation: function(location) {
+        const totalsByLocation = this.gamedatas.locationInfluenceTotals;
+        if (!location || !totalsByLocation) {
+            return true;
+        }
+
+        const totals = totalsByLocation[location];
+        if (!totals || totals.length === 0) {
+            return true;
+        }
+
+        const myId = Number(this.player_id);
+        const mine = totals.find((entry) => Number(entry.playerId) === myId);
+        const myInfluence = mine ? Number(mine.influence) : 0;
+
+        return totals.every((entry) =>
+            Number(entry.playerId) === myId || Number(entry.influence) < myInfluence
+        );
+    },
+
+    withBasicClaimFailWarning: function(callback, performerId) {
+        const performer = performerId ? this.cardProperties[performerId] : null;
+        const location = performer ? performer.location : null;
+
+        if (location && !this.basicClaimWouldSucceedAtLocation(location)) {
+            this.confirmationDialog(
+                _("Your Influence pressure at this location will not succeed. Are you sure you want to continue?"),
+                callback
+            );
+        } else {
+            callback();
+        }
+    },
+
     // WHY: Mirrors Reaction_AttachmentTypeLimit — after equip, >1 non-OffHand Weapon/Armor/Attire
     // of the same type, or >1 OffHand, forces a discard pick. Warn before paying so the player
     // is not surprised. OffHands do not count against the typed slots (same as the reaction).
@@ -2567,12 +2605,16 @@ return declare('seventhseacityoffivesails.utilities', null, {
     // top-left white). Values are getInfluencePressureValue sums (claim-relevant).
     // Viewer-first order is done here (not in PHP notify->all) so each client
     // sees their own total first.
+    // WHY also cache on gamedatas: basicClaimWouldSucceedAtLocation reads this;
+    // setup already has it, but locationInfluenceTotalsUpdated only used to redraw.
     displayLocationInfluenceTotals: function(locationInfluenceTotals) {
         this.removeLocationInfluenceTotals();
 
         if (!locationInfluenceTotals) {
             return;
         }
+
+        this.gamedatas.locationInfluenceTotals = locationInfluenceTotals;
 
         const viewerId = Number(this.player_id);
 
