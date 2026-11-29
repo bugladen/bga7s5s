@@ -378,6 +378,16 @@ html[data-theme="dark"] ._7sfs-deck-picker-custom-textarea {
     display: none;
 }
 
+/* WHY: Top tabs above CITY_CHRISTMAS wall snow (z-index 0) so drifts don't bury
+   discard/locker/day/phase — but below light strands (z-index 2). Eddie: lights
+   covering the icons is fine. */
+#city-discard,
+#city-locker,
+#day-indicator,
+#city-day-phase-row {
+    z-index: 1;
+}
+
 #city-discard {
     position: absolute;
     left: 30px;
@@ -479,6 +489,51 @@ body._7sfs-halloween {
 
 ._7sfs-halloween ._7sfs-home-panache {
     margin-left: -10px;
+}
+
+/* WHY: CITY_CHRISTMAS — body gets _7sfs-christmas (Holiday.js). Same locker swap
+   pattern as Halloween skull: home transparent over faction color; city dual-layer
+   so city-color still fills the black tab. Present PNG reads at 25×23. */
+._7sfs-christmas ._7sfs-home-locker {
+    background-image: url('img/holiday/christmas/home-locker.png');
+    background-size: contain;
+    background-position: center;
+    background-repeat: no-repeat;
+    background-color: transparent;
+}
+
+._7sfs-christmas #city-locker {
+    background-image:
+        url('img/holiday/christmas/home-locker.png'),
+        linear-gradient(var(--_7sfs-city-color), var(--_7sfs-city-color));
+    background-size: contain, auto;
+    background-position: center, 0 0;
+    background-repeat: no-repeat, no-repeat;
+}
+
+/* WHY: Santa hat replaces panache plume on home + score chips (Halloween witch-hat
+   pattern). Red hat + white trim/pompon + heavy black outlines so it reads at
+   40×25 on faction colors; white panache number still sits on the red body.
+   Transparent PNG so faction-colored home row / score bg shows through. */
+._7sfs-christmas ._7sfs-home-panache,
+._7sfs-christmas ._7sfs-score-panache {
+    background-image: url('img/holiday/christmas/home-panache.png');
+    background-size: contain;
+    background-position: center;
+    background-repeat: no-repeat;
+    background-color: transparent;
+}
+
+/* WHY: Christmas crew-cap keeps the three-person silhouette but adds red elf
+   hats on each head. Same contain/center/transparent swap as panache/locker —
+   covers home row + score chip via shared ._7sfs-crew-cap. Dark torsos keep
+   the white crew-cap number readable at 27×27. */
+._7sfs-christmas ._7sfs-crew-cap {
+    background-image: url('img/holiday/christmas/home-crew-cap.png');
+    background-size: contain;
+    background-position: center;
+    background-repeat: no-repeat;
+    background-color: transparent;
 }
 
 #city-locker {
@@ -769,6 +824,329 @@ body._7sfs-halloween {
 ._7sfs-city-halloween #city-ll-tower svg,
 ._7sfs-city-halloween #city-lr-tower svg {
     display: none;
+}
+
+/* WHY: CITY_CHRISTMAS === 1 adds _7sfs-city-christmas on #city (Holiday.js).
+   Circular turret chrome stays 33×33 (same FLIP origins). Tree is a ::after
+   sprite — taller than the disc, overflow visible — so the star/crown sticks
+   into the sky above the bastion. Transparent PNG (not JPG) so overflow isn't
+   a black box. Trunk sits in the disc; pointer-events none so clicks still hit
+   the tower host. */
+._7sfs-city-christmas #city-ul-tower,
+._7sfs-city-christmas #city-ur-tower,
+._7sfs-city-christmas #city-ll-tower,
+._7sfs-city-christmas #city-lr-tower {
+    box-sizing: border-box;
+    width: 33px;
+    height: 33px;
+    border: 1px solid black;
+    border-radius: 50%;
+    overflow: visible;
+    box-shadow: inset 0 0 0 3px var(--_7sfs-city-color);
+    background-color: #111;
+    background-image: none;
+}
+
+._7sfs-city-christmas #city-ul-tower::after,
+._7sfs-city-christmas #city-ur-tower::after,
+._7sfs-city-christmas #city-ll-tower::after,
+._7sfs-city-christmas #city-lr-tower::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    bottom: 1px;
+    width: 44px;
+    height: 58px;
+    transform: translateX(-50%);
+    background-image: url('img/holiday/christmas/christmas-tree.png');
+    background-size: contain;
+    background-repeat: no-repeat;
+    background-position: center bottom;
+    pointer-events: none;
+    z-index: 1;
+}
+
+._7sfs-city-christmas #city-ul-tower svg,
+._7sfs-city-christmas #city-ur-tower svg,
+._7sfs-city-christmas #city-ll-tower svg,
+._7sfs-city-christmas #city-lr-tower svg {
+    display: none;
+}
+
+/* WHY: CITY_CHRISTMAS outdoor lights — four strands along #city's black border,
+   between the corner trees. Shells live in Templates.js; Holiday.js seeds wire +
+   bulbs after layout. z-index 1 under towers (2) so trees cover the strand ends.
+   pointer-events none — ambient only, never steals clicks from city tabs/cards. */
+#city-christmas-lights {
+    display: none;
+    pointer-events: none;
+}
+
+._7sfs-city-christmas #city-christmas-lights {
+    display: block;
+}
+
+._7sfs-city-christmas #city-ul-tower,
+._7sfs-city-christmas #city-ur-tower,
+._7sfs-city-christmas #city-ll-tower,
+._7sfs-city-christmas #city-lr-tower {
+    /* WHY: Lights are z-index 2 (above tabs); towers at 3 so tree discs still
+       cover strand ends at the corners. */
+    z-index: 3;
+}
+
+._7sfs-christmas-lights-strand {
+    position: absolute;
+    pointer-events: none;
+    /* WHY: Above top tabs (z-index 1) — lights may cross discard/locker/day/phase. */
+    z-index: 2;
+    overflow: visible;
+}
+
+._7sfs-christmas-lights-top {
+    top: -5px;
+    height: 18px;
+}
+
+._7sfs-christmas-lights-bottom {
+    bottom: -5px;
+    height: 18px;
+}
+
+._7sfs-christmas-lights-left {
+    left: -5px;
+    width: 18px;
+}
+
+._7sfs-christmas-lights-right {
+    right: -5px;
+    width: 18px;
+}
+
+._7sfs-christmas-lights-wire {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+}
+
+._7sfs-christmas-lights-wire path {
+    fill: none;
+    stroke: #1a1510;
+    stroke-width: 1.35;
+    stroke-linecap: round;
+    /* WHY: Keep wire weight readable when preserveAspectRatio=none stretches
+       a short viewBox across a wide/tall city wall. */
+    vector-effect: non-scaling-stroke;
+}
+
+._7sfs-christmas-light-bulb {
+    position: absolute;
+    width: 7px;
+    height: 9px;
+    margin-left: -3.5px;
+    margin-top: -4.5px;
+    border-radius: 50% 50% 45% 45%;
+    /* WHY: Tiny dark socket cap so bulbs read as C9 outdoor lamps, not dots. */
+    box-sizing: border-box;
+    border-top: 2px solid #2a241c;
+    pointer-events: none;
+    animation: _7sfs-christmas-light-twinkle ease-in-out infinite;
+}
+
+@keyframes _7sfs-christmas-light-twinkle {
+    0%, 100% { opacity: 1; filter: brightness(1); }
+    45% { opacity: 0.55; filter: brightness(0.75); }
+    55% { opacity: 1; filter: brightness(1.25); }
+}
+
+/* WHY: CITY_CHRISTMAS snow on the Stone grey wall (padding band). Fixed radial
+   blobs — stable set dressing. Top tabs are z-index 1 so icons stay above snow
+   (lights at 2 may cross them). Gap drifts are a separate ::before rule below. */
+#city-christmas-snow {
+    display: none;
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 0;
+    overflow: hidden;
+}
+
+._7sfs-city-christmas #city-christmas-snow {
+    display: block;
+    background-repeat: no-repeat;
+    background-image:
+        /* --- top wall drifts --- */
+        radial-gradient(ellipse 70px 16px at 5% 6px,
+            rgba(255, 252, 248, 0.98) 0%, rgba(255, 252, 248, 0.85) 55%, transparent 78%),
+        radial-gradient(ellipse 88px 18px at 16% 4px,
+            rgba(248, 252, 255, 0.98) 0%, rgba(248, 252, 255, 0.8) 55%, transparent 80%),
+        radial-gradient(ellipse 56px 14px at 28% 8px,
+            rgba(255, 255, 255, 0.96) 0%, rgba(255, 255, 255, 0.7) 50%, transparent 76%),
+        radial-gradient(ellipse 78px 17px at 42% 5px,
+            rgba(255, 252, 248, 0.98) 0%, rgba(255, 252, 248, 0.82) 55%, transparent 80%),
+        radial-gradient(ellipse 64px 15px at 55% 7px,
+            rgba(248, 252, 255, 0.96) 0%, rgba(248, 252, 255, 0.72) 52%, transparent 76%),
+        radial-gradient(ellipse 82px 18px at 68% 4px,
+            rgba(255, 255, 255, 0.98) 0%, rgba(255, 255, 255, 0.8) 55%, transparent 80%),
+        radial-gradient(ellipse 60px 14px at 80% 8px,
+            rgba(255, 252, 248, 0.95) 0%, rgba(255, 252, 248, 0.7) 50%, transparent 76%),
+        radial-gradient(ellipse 74px 16px at 92% 5px,
+            rgba(248, 252, 255, 0.97) 0%, rgba(248, 252, 255, 0.78) 55%, transparent 78%),
+        /* --- bottom wall drifts --- */
+        radial-gradient(ellipse 76px 18px at 7% calc(100% - 8px),
+            rgba(255, 252, 248, 0.98) 0%, rgba(255, 252, 248, 0.82) 55%, transparent 80%),
+        radial-gradient(ellipse 94px 20px at 22% calc(100% - 6px),
+            rgba(248, 252, 255, 0.98) 0%, rgba(248, 252, 255, 0.8) 55%, transparent 80%),
+        radial-gradient(ellipse 68px 16px at 38% calc(100% - 10px),
+            rgba(255, 255, 255, 0.95) 0%, rgba(255, 255, 255, 0.7) 50%, transparent 76%),
+        radial-gradient(ellipse 86px 19px at 54% calc(100% - 7px),
+            rgba(255, 252, 248, 0.98) 0%, rgba(255, 252, 248, 0.82) 55%, transparent 80%),
+        radial-gradient(ellipse 72px 17px at 70% calc(100% - 9px),
+            rgba(248, 252, 255, 0.96) 0%, rgba(248, 252, 255, 0.72) 52%, transparent 76%),
+        radial-gradient(ellipse 90px 20px at 85% calc(100% - 6px),
+            rgba(255, 255, 255, 0.98) 0%, rgba(255, 255, 255, 0.8) 55%, transparent 80%),
+        radial-gradient(ellipse 58px 15px at 96% calc(100% - 10px),
+            rgba(255, 252, 248, 0.95) 0%, transparent 76%),
+        /* --- left wall cling --- */
+        radial-gradient(ellipse 16px 56px at 7px 14%,
+            rgba(255, 252, 248, 0.96) 0%, rgba(255, 252, 248, 0.7) 52%, transparent 78%),
+        radial-gradient(ellipse 18px 72px at 5px 32%,
+            rgba(248, 252, 255, 0.98) 0%, rgba(248, 252, 255, 0.78) 55%, transparent 80%),
+        radial-gradient(ellipse 15px 48px at 9px 50%,
+            rgba(255, 255, 255, 0.94) 0%, rgba(255, 255, 255, 0.65) 50%, transparent 76%),
+        radial-gradient(ellipse 17px 64px at 6px 68%,
+            rgba(255, 252, 248, 0.97) 0%, rgba(255, 252, 248, 0.75) 55%, transparent 78%),
+        radial-gradient(ellipse 16px 52px at 8px 84%,
+            rgba(248, 252, 255, 0.95) 0%, rgba(248, 252, 255, 0.68) 50%, transparent 76%),
+        /* --- right wall cling --- */
+        radial-gradient(ellipse 17px 60px at calc(100% - 6px) 16%,
+            rgba(255, 252, 248, 0.96) 0%, rgba(255, 252, 248, 0.72) 52%, transparent 78%),
+        radial-gradient(ellipse 15px 50px at calc(100% - 8px) 34%,
+            rgba(255, 255, 255, 0.94) 0%, rgba(255, 255, 255, 0.65) 50%, transparent 76%),
+        radial-gradient(ellipse 18px 74px at calc(100% - 5px) 52%,
+            rgba(248, 252, 255, 0.98) 0%, rgba(248, 252, 255, 0.8) 55%, transparent 80%),
+        radial-gradient(ellipse 16px 46px at calc(100% - 9px) 70%,
+            rgba(255, 252, 248, 0.95) 0%, rgba(255, 252, 248, 0.68) 50%, transparent 76%),
+        radial-gradient(ellipse 17px 58px at calc(100% - 6px) 86%,
+            rgba(255, 255, 255, 0.97) 0%, rgba(255, 255, 255, 0.75) 55%, transparent 78%);
+}
+
+/* WHY: CITY_CHRISTMAS snow drifts in the horizontal row-gaps between location
+   strips. `~` not `+`: Templates.js puts display:none spacer <div>s between
+   locations, so adjacent-sibling would never match. ::before on every location
+   after the first hangs into the 5px row-gap above it. */
+._7sfs-city-christmas ._7sfs-city-location ~ ._7sfs-city-location::before {
+    content: '';
+    position: absolute;
+    left: 6px;
+    right: 6px;
+    top: -10px;
+    height: 16px;
+    pointer-events: none;
+    z-index: 1;
+    background-repeat: no-repeat;
+    background-image:
+        radial-gradient(ellipse 72px 14px at 8% 55%,
+            rgba(255, 252, 248, 0.98) 0%, rgba(255, 252, 248, 0.82) 55%, transparent 80%),
+        radial-gradient(ellipse 90px 16px at 22% 40%,
+            rgba(248, 252, 255, 0.98) 0%, rgba(248, 252, 255, 0.8) 55%, transparent 80%),
+        radial-gradient(ellipse 64px 13px at 38% 60%,
+            rgba(255, 255, 255, 0.95) 0%, rgba(255, 255, 255, 0.7) 50%, transparent 76%),
+        radial-gradient(ellipse 84px 15px at 54% 45%,
+            rgba(255, 252, 248, 0.98) 0%, rgba(255, 252, 248, 0.82) 55%, transparent 80%),
+        radial-gradient(ellipse 70px 14px at 70% 58%,
+            rgba(248, 252, 255, 0.96) 0%, rgba(248, 252, 255, 0.72) 52%, transparent 76%),
+        radial-gradient(ellipse 88px 16px at 86% 42%,
+            rgba(255, 255, 255, 0.98) 0%, rgba(255, 255, 255, 0.8) 55%, transparent 80%),
+        radial-gradient(ellipse 56px 13px at 96% 55%,
+            rgba(255, 252, 248, 0.95) 0%, transparent 76%);
+}
+
+/* WHY: CITY_CHRISTMAS snow drifts on player home rows. Homes live outside #city,
+   so gate on body._7sfs-christmas (Holiday.js) — same flag as wall snow.
+   Edge-clinging radial blobs as background-image (not a ::before/layer): sits
+   above faction background-color and under panel/cards with no z-index fight.
+   Scheme absolute tops stay relative to the home container. */
+._7sfs-christmas ._7sfs-home-container {
+    background-repeat: no-repeat;
+    background-image:
+        /* --- top edge drifts --- */
+        radial-gradient(ellipse 68px 15px at 6% 4px,
+            rgba(255, 252, 248, 0.98) 0%, rgba(255, 252, 248, 0.82) 55%, transparent 80%),
+        radial-gradient(ellipse 86px 17px at 18% 6px,
+            rgba(248, 252, 255, 0.98) 0%, rgba(248, 252, 255, 0.8) 55%, transparent 80%),
+        radial-gradient(ellipse 58px 13px at 32% 3px,
+            rgba(255, 255, 255, 0.95) 0%, rgba(255, 255, 255, 0.7) 50%, transparent 76%),
+        radial-gradient(ellipse 78px 16px at 48% 5px,
+            rgba(255, 252, 248, 0.98) 0%, rgba(255, 252, 248, 0.82) 55%, transparent 80%),
+        radial-gradient(ellipse 64px 14px at 64% 7px,
+            rgba(248, 252, 255, 0.96) 0%, rgba(248, 252, 255, 0.72) 52%, transparent 76%),
+        radial-gradient(ellipse 82px 17px at 80% 4px,
+            rgba(255, 255, 255, 0.98) 0%, rgba(255, 255, 255, 0.8) 55%, transparent 80%),
+        radial-gradient(ellipse 54px 13px at 94% 6px,
+            rgba(255, 252, 248, 0.95) 0%, transparent 76%),
+        /* --- bottom edge drifts --- */
+        radial-gradient(ellipse 74px 16px at 10% calc(100% - 5px),
+            rgba(255, 252, 248, 0.98) 0%, rgba(255, 252, 248, 0.82) 55%, transparent 80%),
+        radial-gradient(ellipse 90px 18px at 28% calc(100% - 7px),
+            rgba(248, 252, 255, 0.98) 0%, rgba(248, 252, 255, 0.8) 55%, transparent 80%),
+        radial-gradient(ellipse 62px 14px at 46% calc(100% - 4px),
+            rgba(255, 255, 255, 0.95) 0%, rgba(255, 255, 255, 0.7) 50%, transparent 76%),
+        radial-gradient(ellipse 84px 17px at 66% calc(100% - 6px),
+            rgba(255, 252, 248, 0.98) 0%, rgba(255, 252, 248, 0.82) 55%, transparent 80%),
+        radial-gradient(ellipse 70px 15px at 84% calc(100% - 5px),
+            rgba(248, 252, 255, 0.96) 0%, rgba(248, 252, 255, 0.72) 52%, transparent 76%),
+        radial-gradient(ellipse 52px 13px at 96% calc(100% - 8px),
+            rgba(255, 255, 255, 0.95) 0%, transparent 76%),
+        /* --- left / right corner cling --- */
+        radial-gradient(ellipse 14px 48px at 5px 28%,
+            rgba(255, 252, 248, 0.9) 0%, rgba(255, 252, 248, 0.55) 50%, transparent 76%),
+        radial-gradient(ellipse 14px 42px at 5px 72%,
+            rgba(248, 252, 255, 0.88) 0%, transparent 76%),
+        radial-gradient(ellipse 14px 50px at calc(100% - 5px) 35%,
+            rgba(255, 255, 255, 0.9) 0%, rgba(255, 255, 255, 0.55) 50%, transparent 76%),
+        radial-gradient(ellipse 14px 40px at calc(100% - 5px) 78%,
+            rgba(255, 252, 248, 0.88) 0%, transparent 76%);
+}
+
+/* WHY: Nudge even home rows so stacked player homes don't read as cloned
+   snow stamps when 3–5 homes are visible. */
+._7sfs-christmas ._7sfs-home-container:nth-child(even) {
+    background-image:
+        radial-gradient(ellipse 72px 15px at 10% 6px,
+            rgba(248, 252, 255, 0.98) 0%, rgba(248, 252, 255, 0.8) 55%, transparent 80%),
+        radial-gradient(ellipse 58px 13px at 24% 3px,
+            rgba(255, 255, 255, 0.95) 0%, rgba(255, 255, 255, 0.7) 50%, transparent 76%),
+        radial-gradient(ellipse 84px 17px at 40% 5px,
+            rgba(255, 252, 248, 0.98) 0%, rgba(255, 252, 248, 0.82) 55%, transparent 80%),
+        radial-gradient(ellipse 66px 14px at 58% 7px,
+            rgba(248, 252, 255, 0.96) 0%, rgba(248, 252, 255, 0.72) 52%, transparent 76%),
+        radial-gradient(ellipse 80px 16px at 74% 4px,
+            rgba(255, 255, 255, 0.98) 0%, rgba(255, 255, 255, 0.8) 55%, transparent 80%),
+        radial-gradient(ellipse 56px 13px at 90% 6px,
+            rgba(255, 252, 248, 0.95) 0%, transparent 76%),
+        radial-gradient(ellipse 68px 14px at 4% 5px,
+            rgba(255, 252, 248, 0.96) 0%, transparent 78%),
+        radial-gradient(ellipse 88px 18px at 16% calc(100% - 6px),
+            rgba(255, 252, 248, 0.98) 0%, rgba(255, 252, 248, 0.82) 55%, transparent 80%),
+        radial-gradient(ellipse 64px 14px at 36% calc(100% - 4px),
+            rgba(255, 255, 255, 0.95) 0%, rgba(255, 255, 255, 0.7) 50%, transparent 76%),
+        radial-gradient(ellipse 80px 17px at 56% calc(100% - 7px),
+            rgba(248, 252, 255, 0.98) 0%, rgba(248, 252, 255, 0.8) 55%, transparent 80%),
+        radial-gradient(ellipse 72px 15px at 76% calc(100% - 5px),
+            rgba(255, 252, 248, 0.96) 0%, rgba(255, 252, 248, 0.72) 52%, transparent 76%),
+        radial-gradient(ellipse 58px 14px at 94% calc(100% - 8px),
+            rgba(255, 255, 255, 0.95) 0%, transparent 76%),
+        radial-gradient(ellipse 14px 44px at 5px 40%,
+            rgba(248, 252, 255, 0.9) 0%, transparent 76%),
+        radial-gradient(ellipse 14px 52px at 5px 80%,
+            rgba(255, 252, 248, 0.88) 0%, transparent 76%),
+        radial-gradient(ellipse 14px 46px at calc(100% - 5px) 22%,
+            rgba(255, 255, 255, 0.9) 0%, transparent 76%),
+        radial-gradient(ellipse 14px 38px at calc(100% - 5px) 65%,
+            rgba(255, 252, 248, 0.88) 0%, transparent 76%);
 }
 
 /* WHY: CITY_HALLOWEEN ambient ghosts — stretch side containers so empty sides still
@@ -2527,6 +2905,141 @@ body._7sfs-halloween {
     margin-left: auto;
     text-align: right;
     font-style: italic;
+}
+
+/* WHY: CITY_CHRISTMAS chase strip sits ON TOP of the duel ledger (sibling before
+   #duel), not inside the stats row — sprites no longer fight Georgia copy. Short
+   height (~36px) keeps vertical usage minimal; distant mountains are a stretched
+   SVG backdrop. Gate on body._7sfs-christmas (duel outside #city). */
+#duel-christmas-scenery {
+    display: none;
+    position: relative;
+    height: 36px;
+    margin: 0;
+    box-sizing: border-box;
+    /* WHY: Clip pack overhang — chase endpoints keep Yukon inside, but hidden is
+       belt-and-suspenders so a missed offset can't paint past the wood chrome. */
+    overflow: hidden;
+    /* Soft winter sky so mountains read as distant without a tall band. */
+    background: linear-gradient(180deg, #c5d6e6 0%, #e8eef4 70%, #f2f0ea 100%);
+    border-radius: 6px 6px 0 0;
+    border: 3px solid #4a3420;
+    border-bottom: none;
+    outline: 1px solid #c9a46a;
+    outline-offset: -5px;
+    pointer-events: none;
+}
+
+._7sfs-christmas #duel-christmas-scenery {
+    display: block;
+}
+
+/* WHY: Scenery owns the top chrome when Christmas is on — drop the table's top
+   radius/border so the sky strip + ledger read as one ship-log block. */
+._7sfs-christmas #duel_table {
+    border-top: none;
+    border-radius: 0 0 6px 6px;
+}
+
+._7sfs-christmas #duel_wrapper._7sfs-duel-expand-visible #duel_table {
+    border-radius: 0;
+}
+
+#duel-christmas-mountains {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 28px;
+    background-image: url('img/holiday/christmas/duel-mountains.svg');
+    background-size: 100% 100%;
+    background-repeat: no-repeat;
+    background-position: bottom center;
+    opacity: 0.92;
+    z-index: 0;
+}
+
+/* WHY: Same pack contract as #city-halloween-chase: chase.left = Bumble; flee-ers
+   are children offset just ahead in JS; native art faces left; per-sprite scaleX
+   on turnaround. Bottom-aligned so feet sit on the mountain foothills. */
+#duel-christmas-chase {
+    position: absolute;
+    bottom: 1px;
+    left: 8px;
+    box-sizing: border-box;
+    width: 34px;
+    height: 34px;
+    pointer-events: none;
+    will-change: left;
+    z-index: 1;
+}
+
+#duel-christmas-bumble {
+    position: absolute;
+    left: 0;
+    top: 0;
+    box-sizing: border-box;
+    width: 34px;
+    height: 34px;
+    border: none;
+    background-image: url('img/holiday/christmas/abominable-snowman.png');
+    background-size: contain;
+    background-repeat: no-repeat;
+    background-position: center;
+    background-color: transparent;
+    /* WHY: Tippy hit target; chase group is pointer-events:none. */
+    pointer-events: auto;
+    /* WHY: Bob via top (not transform) so JS scaleX facing stays free. */
+    animation: _7sfs-christmas-bumble-bob 0.55s ease-in-out infinite;
+}
+
+._7sfs-christmas-flee {
+    position: absolute;
+    top: 8px;
+    width: 18px;
+    height: 22px;
+    background-size: contain;
+    background-repeat: no-repeat;
+    background-position: center bottom;
+    pointer-events: none;
+    /* WHY: Fast frantic bob via margin-top — leaves transform free for scaleX face. */
+    animation: _7sfs-christmas-flee-run 0.16s ease-in-out infinite;
+    /* WHY: Slow slide to the new ahead side on turn — scramble, not a snap. */
+    transition: left 1s ease-in-out;
+}
+
+#duel-christmas-rudolph {
+    background-image: url('img/holiday/christmas/rudolph.png');
+    animation-delay: 0s;
+    width: 20px;
+    height: 22px;
+    top: 7px;
+}
+
+#duel-christmas-hermey {
+    background-image: url('img/holiday/christmas/hermey.png');
+    animation-delay: 0.05s;
+    animation-duration: 0.14s;
+}
+
+#duel-christmas-yukon {
+    background-image: url('img/holiday/christmas/yukon.png');
+    animation-delay: 0.1s;
+    animation-duration: 0.13s;
+    width: 17px;
+    height: 21px;
+    top: 9px;
+}
+
+/* WHY: top/margin-top bob instead of transform — Holiday.js owns transform for facing. */
+@keyframes _7sfs-christmas-bumble-bob {
+    0%, 100% { top: 0; }
+    50% { top: -3px; }
+}
+
+@keyframes _7sfs-christmas-flee-run {
+    0%, 100% { margin-top: 0; }
+    50% { margin-top: -4px; }
 }
 
 #duel_stat_value {

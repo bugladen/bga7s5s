@@ -1900,6 +1900,12 @@ return declare('seventhseacityoffivesails.utilities', null, {
         }),  'city-wrapper', 'before');
         this.setupDuelScrollSync();
         this.setupDuelExpandPrompt();
+        // WHY: Duel table is created on demand; Christmas chase shell lives in the
+        // scenery strip above the ledger and needs a boot after place (city chase
+        // boots at setup).
+        if (this.isHolidayChristmas && this.isHolidayChristmas()) {
+            this.setupChristmasChase();
+        }
     },
 
     // WHY: Same Combat/Finesse/Influence sprites as in-play character stats, in a light-grey

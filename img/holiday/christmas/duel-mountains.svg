@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 36" preserveAspectRatio="none" aria-hidden="true">
+  <!-- WHY: Distant Rankin/Bass-ish winter range for the duel chase strip.
+       Short viewBox (36px) keeps vertical usage minimal; layered peaks read
+       as far mountains when stretched full-width under the chase sprites. -->
+  <!-- Far ridge (lighter / cooler) -->
+  <path fill="#b7c9d8" d="M0 36 V26 L40 20 L90 28 L140 14 L190 26 L250 10 L310 24 L360 16 L420 28 L470 12 L530 24 L580 8 L640 22 L700 14 L760 26 L800 18 V36 Z"/>
+  <!-- Mid ridge -->
+  <path fill="#8fa7bc" d="M0 36 V30 L50 22 L110 30 L170 18 L230 28 L290 14 L350 26 L410 20 L470 30 L530 16 L590 28 L650 12 L710 26 L770 20 L800 28 V36 Z"/>
+  <!-- Near ridge with snow caps -->
+  <path fill="#6d879c" d="M0 36 V32 L70 24 L130 32 L200 20 L270 30 L340 18 L410 28 L480 22 L550 32 L620 16 L690 28 L760 22 L800 30 V36 Z"/>
+  <!-- Snow caps (white tips on nearer peaks) -->
+  <path fill="#f4f8fc" d="M200 20 L215 26 L185 26 Z"/>
+  <path fill="#f4f8fc" d="M340 18 L358 25 L322 25 Z"/>
+  <path fill="#f4f8fc" d="M620 16 L640 24 L600 24 Z"/>
+  <path fill="#e8eef4" d="M250 10 L262 16 L238 16 Z"/>
+  <path fill="#e8eef4" d="M580 8 L594 15 L566 15 Z"/>
+</svg>

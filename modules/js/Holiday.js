@@ -7,22 +7,29 @@
  * See http://en.boardgamearena.com/#!doc/Studio for more information.
  * -----
  *
- * Holiday.js — seasonal client-only decorations (Halloween, etc.)
+ * Holiday.js — seasonal client-only decorations (Halloween, Christmas, etc.)
  *
  * WHY separate mixin: keeps Setup / deck-picker free of seasonal branches; flip
- * window.CITY_HALLOWEEN and redeploy when the season ends.
+ * window.CITY_HALLOWEEN / CITY_CHRISTMAS and redeploy when the season ends.
  */
 
-// WHY: Seasonal city-tower / map / ambience swap. Set to 1 for Halloween; 0 restores
-// normal art. Client-only — no server/gamedatas involvement.
+// WHY: Seasonal city-tower / map / ambience swap. Client-only — no server/gamedatas.
+// Only one holiday should be 1 at a time; Christmas wins if both are set.
 window.CITY_HALLOWEEN = 0;
+window.CITY_CHRISTMAS = 1;
 
 define(['dojo', 'dojo/_base/declare'], (dojo, declare) => {
 return declare('seventhseacityoffivesails.holiday', null, {
 
     isHolidayHalloween: function()
     {
-        return window.CITY_HALLOWEEN === 1;
+        // WHY: Christmas takes precedence so flipping both on doesn't stack classes.
+        return window.CITY_HALLOWEEN === 1 && !this.isHolidayChristmas();
+    },
+
+    isHolidayChristmas: function()
+    {
+        return window.CITY_CHRISTMAS === 1;
     },
 
     // WHY: Class on #city keeps tower DOM ids intact for city-deck FLIP origins.
@@ -30,6 +37,11 @@ return declare('seventhseacityoffivesails.holiday', null, {
     // Call early in setup(), right after main board HTML is inserted.
     setupHolidayClasses: function()
     {
+        if (this.isHolidayChristmas()) {
+            dojo.addClass('city', '_7sfs-city-christmas');
+            dojo.addClass(document.body, '_7sfs-christmas');
+            return;
+        }
         if (!this.isHolidayHalloween()) {
             return;
         }
@@ -41,12 +53,186 @@ return declare('seventhseacityoffivesails.holiday', null, {
     // seed sides that remain on the board for this player count.
     setupHolidayFeatures: function()
     {
+        if (this.isHolidayChristmas()) {
+            this.setupChristmasLights();
+            // WHY: Duel chase boots from displayDuelTable — duel DOM isn't on the board yet.
+            return;
+        }
         if (!this.isHolidayHalloween()) {
             return;
         }
         this.addTippyTooltip('city-halloween-horseman', `<div class='_7sfs-basic-tooltip'>${_('Happy Halloween!')}</div>`);
         this.setupHalloweenGhosts();
         this.setupHalloweenChase();
+    },
+
+    // WHY: CITY_CHRISTMAS ambient decoration only. Client-only; no server state.
+    // Four outdoor light strands along #city's black border (top/right/bottom/left),
+    // stopping short of the corner trees. Bulb count from strand length so spacing
+    // stays ~14px. ResizeObserver re-seeds when characters grow/shrink the city.
+    setupChristmasLights: function()
+    {
+        const root = $('city-christmas-lights');
+        const city = $('city');
+        if (!root || !city) {
+            return;
+        }
+
+        // WHY: setup() can be re-entered on a full client refresh path — drop the
+        // old observer so we don't stack re-seeds on one #city.
+        if (this._christmasLightsResizeObserver) {
+            this._christmasLightsResizeObserver.disconnect();
+            this._christmasLightsResizeObserver = null;
+        }
+
+        const COLORS = ['#e53935', '#43a047', '#fdd835', '#1e88e5', '#f5f5f5'];
+        const BULB_SPACING = 14;
+        const SAG_PX = 7;
+        // WHY: Clear the 33px Christmas-tree towers at the corners (towers sit at
+        // -11px; inset ~20px keeps bulbs from painting over the tree discs).
+        const CORNER_INSET = 20;
+
+        // WHY: sagSign pushes the middle of the strand outward from the city so
+        // the hang reads as outdoor lights on the exterior wall, not inward.
+        const strands = [
+            { id: 'city-christmas-lights-top', axis: 'h', sagSign: 1, wire: 'M0,4 Q50,16 100,4' },
+            { id: 'city-christmas-lights-right', axis: 'v', sagSign: 1, wire: 'M4,0 Q16,50 4,100' },
+            { id: 'city-christmas-lights-bottom', axis: 'h', sagSign: 1, wire: 'M0,4 Q50,16 100,4' },
+            { id: 'city-christmas-lights-left', axis: 'v', sagSign: -1, wire: 'M16,0 Q4,50 16,100' },
+        ];
+
+        // Generation token — abandon in-flight strand retries after a newer place().
+        let placeGen = 0;
+        let lastW = 0;
+        let lastH = 0;
+        let rafPending = null;
+
+        const seedStrand = (strandEl, axis, sagSign, wireD, gen) => {
+            if (gen !== placeGen) {
+                return;
+            }
+            const length = axis === 'h' ? strandEl.clientWidth : strandEl.clientHeight;
+            // WHY: setup() can run before layout; retry until the wall has a real box.
+            if (length < BULB_SPACING * 2) {
+                setTimeout(() => seedStrand(strandEl, axis, sagSign, wireD, gen), 100);
+                return;
+            }
+
+            strandEl.innerHTML = '';
+
+            // Wire path in a 100×20 (or 20×100) viewBox — preserveAspectRatio none
+            // stretches the sag to the live wall length.
+            const svgNS = 'http://www.w3.org/2000/svg';
+            const svg = document.createElementNS(svgNS, 'svg');
+            svg.setAttribute('class', '_7sfs-christmas-lights-wire');
+            svg.setAttribute('aria-hidden', 'true');
+            if (axis === 'h') {
+                svg.setAttribute('viewBox', '0 0 100 20');
+            } else {
+                svg.setAttribute('viewBox', '0 0 20 100');
+            }
+            svg.setAttribute('preserveAspectRatio', 'none');
+            const path = document.createElementNS(svgNS, 'path');
+            path.setAttribute('d', wireD);
+            svg.appendChild(path);
+            strandEl.appendChild(svg);
+
+            // WHY: Left wall anchors near the city (high x); sagSign -1 walks left.
+            // Other walls anchor near the inner edge (low x/y) and sag outward.
+            const anchor = sagSign < 0 ? 14 : 3;
+
+            const count = Math.max(6, Math.floor(length / BULB_SPACING));
+            for (let i = 0; i < count; i++) {
+                const t = (i + 0.5) / count;
+                const sag = Math.sin(t * Math.PI) * SAG_PX;
+                const bulb = dojo.create('div', {
+                    'class': '_7sfs-christmas-light-bulb',
+                }, strandEl);
+                bulb.style.backgroundColor = COLORS[i % COLORS.length];
+                bulb.style.boxShadow = `0 0 5px 1px ${COLORS[i % COLORS.length]}`;
+                // Stagger twinkle so the strand doesn't blink in lockstep
+                bulb.style.animationDelay = `${(i * 0.37 % 2.4).toFixed(2)}s`;
+                bulb.style.animationDuration = `${(1.6 + (i % 5) * 0.35).toFixed(2)}s`;
+
+                if (axis === 'h') {
+                    bulb.style.left = `${t * 100}%`;
+                    bulb.style.top = `${anchor + sagSign * sag}px`;
+                } else {
+                    bulb.style.top = `${t * 100}%`;
+                    bulb.style.left = `${anchor + sagSign * sag}px`;
+                }
+            }
+        };
+
+        // Position strands to the city border between the corner towers.
+        // WHY: offsetWidth/Height (layout px) — same BGA-zoom lesson as the
+        // Halloween chase; GBR would drift under CSS zoom on mobile.
+        const place = (force) => {
+            const w = city.offsetWidth;
+            const h = city.offsetHeight;
+            if (w < 80 || h < 80) {
+                setTimeout(() => place(force), 100);
+                return;
+            }
+            // WHY: ResizeObserver fires on sub-pixel noise during card anims —
+            // only rebuild bulbs when the wall actually changed size.
+            if (!force && w === lastW && h === lastH) {
+                return;
+            }
+            lastW = w;
+            lastH = h;
+            placeGen += 1;
+            const gen = placeGen;
+
+            const top = $('city-christmas-lights-top');
+            const right = $('city-christmas-lights-right');
+            const bottom = $('city-christmas-lights-bottom');
+            const left = $('city-christmas-lights-left');
+            if (!top || !right || !bottom || !left) {
+                return;
+            }
+
+            top.style.left = `${CORNER_INSET}px`;
+            top.style.right = `${CORNER_INSET}px`;
+            top.style.width = '';
+
+            bottom.style.left = `${CORNER_INSET}px`;
+            bottom.style.right = `${CORNER_INSET}px`;
+            bottom.style.width = '';
+
+            left.style.top = `${CORNER_INSET}px`;
+            left.style.bottom = `${CORNER_INSET}px`;
+            left.style.height = '';
+
+            right.style.top = `${CORNER_INSET}px`;
+            right.style.bottom = `${CORNER_INSET}px`;
+            right.style.height = '';
+
+            strands.forEach(({ id, axis, sagSign, wire }) => {
+                const el = $(id);
+                if (el) {
+                    seedStrand(el, axis, sagSign, wire, gen);
+                }
+            });
+        };
+
+        place(true);
+
+        // WHY: City grows/shrinks as characters muster or leave. Re-seed so
+        // ~14px spacing holds instead of stretching a fixed bulb count.
+        if (typeof ResizeObserver !== 'undefined') {
+            const ro = new ResizeObserver(() => {
+                if (rafPending !== null) {
+                    cancelAnimationFrame(rafPending);
+                }
+                rafPending = requestAnimationFrame(() => {
+                    rafPending = null;
+                    place(false);
+                });
+            });
+            ro.observe(city);
+            this._christmasLightsResizeObserver = ro;
+        }
     },
 
     // WHY: Deck-picker banner gets a festival blurb when Halloween is on.
@@ -113,6 +299,168 @@ return declare('seventhseacityoffivesails.holiday', null, {
         };
 
         place(false);
+    },
+
+    // WHY: CITY_CHRISTMAS ambient chase across the scenery strip ON TOP of the duel
+    // table (not inside the stats row). Client-only. Same pack-turn contract as
+    // Halloween: chase.left = Bumble; Rudolph / Hermey / Yukon stay just ahead via
+    // offsets; staggered individual turnarounds at each end.
+    // Called from displayDuelTable (duel DOM is created on demand, not at setup).
+    setupChristmasChase: function()
+    {
+        const scenery = $('duel-christmas-scenery');
+        const chase = $('duel-christmas-chase');
+        const bumble = $('duel-christmas-bumble');
+        const rudolph = $('duel-christmas-rudolph');
+        const hermey = $('duel-christmas-hermey');
+        const yukon = $('duel-christmas-yukon');
+        if (!scenery || !chase || !bumble || !rudolph || !hermey || !yukon) {
+            return;
+        }
+
+        // WHY: Re-entry guard — displayDuelTable can rebuild; destroy/recreate is fine
+        // because the old nodes are gone, but avoid double-boot if called twice on
+        // the same shell.
+        if (chase.dataset.chaseBooted === '1') {
+            return;
+        }
+        chase.dataset.chaseBooted = '1';
+
+        this.addTippyTooltip('duel-christmas-bumble', `<div class='_7sfs-basic-tooltip'>${_('Merry Christmas!')}</div>`);
+
+        const BUMBLE = 34;
+        // Native art faces left — scaleX(-1) when traveling toward the right end.
+        const FACE_RIGHT = 'scaleX(-1)';
+        const FACE_LEFT = 'scaleX(1)';
+        // WHY: Stagger so the lead flee-er (furthest ahead) hits the wall and turns
+        // first, then the others, then Bumble — reads as individuals, not a unit.
+        const TURN_STAGGER_MS = 550;
+        const TURN_SLIDE_MS = 850;
+        const PAD = 8;
+        // WHY: Yukon is lead / furthest ahead. Endpoints must reserve his overhang —
+        // Halloween can briefly overlap the tower, but this scenery strip has hard
+        // edges and overflow:visible, so the old width-BUMBLE stop let him (and the
+        // pack) run off the table.
+        const YUKON_AHEAD_RIGHT = 74;
+        const YUKON_AHEAD_LEFT = 58;
+        const YUKON_W = 17;
+
+        const faceOf = (towardRight) => (towardRight ? FACE_RIGHT : FACE_LEFT);
+
+        // Ahead offsets relative to Bumble at left:0 — always just ahead of him.
+        // Order ahead: Rudolph, Hermey, Yukon (Yukon is lead / furthest).
+        const aheadOf = (towardRight) => (towardRight
+            ? { rudolph: '38px', hermey: '56px', yukon: `${YUKON_AHEAD_RIGHT}px` }
+            : { rudolph: '-22px', hermey: '-40px', yukon: `-${YUKON_AHEAD_LEFT}px` });
+
+        const snapToward = (towardRight) => {
+            const face = faceOf(towardRight);
+            const ahead = aheadOf(towardRight);
+            bumble.style.transform = face;
+            rudolph.style.transform = face;
+            hermey.style.transform = face;
+            yukon.style.transform = face;
+            rudolph.style.left = ahead.rudolph;
+            hermey.style.left = ahead.hermey;
+            yukon.style.left = ahead.yukon;
+        };
+
+        // WHY: At the boundary, turn lead (Yukon) → Hermey → Rudolph → Bumble.
+        const turnToward = (towardRight, onDone) => {
+            const face = faceOf(towardRight);
+            const ahead = aheadOf(towardRight);
+
+            yukon.style.transform = face;
+            yukon.style.left = ahead.yukon;
+
+            setTimeout(() => {
+                hermey.style.transform = face;
+                hermey.style.left = ahead.hermey;
+            }, TURN_STAGGER_MS);
+
+            setTimeout(() => {
+                rudolph.style.transform = face;
+                rudolph.style.left = ahead.rudolph;
+            }, TURN_STAGGER_MS * 2);
+
+            setTimeout(() => {
+                bumble.style.transform = face;
+            }, TURN_STAGGER_MS * 3);
+
+            // WHY: Wait for the last flee-er's left slide before the return leg.
+            setTimeout(onDone, TURN_STAGGER_MS * 2 + TURN_SLIDE_MS);
+        };
+
+        // WHY: Measure the scenery strip (full duel-wrapper width), not the scrolled
+        // table. offsetWidth (layout px), not getBoundingClientRect — BGA CSS zoom on
+        // mobile makes GBR return scaled viewport coords that don't match CSS left.
+        // leftX / rightX keep Yukon's leading edge inside PAD of the strip ends.
+        const endpoints = () => {
+            const width = scenery.clientWidth || scenery.offsetWidth || 0;
+            const leftX = PAD + YUKON_AHEAD_LEFT;
+            const rightX = Math.max(leftX, width - (YUKON_AHEAD_RIGHT + YUKON_W) - PAD);
+            return {
+                ready: width >= leftX + BUMBLE + PAD,
+                leftX,
+                rightX,
+            };
+        };
+
+        const ride = (towardRight) => {
+            // WHY: Duel wrapper can be destroyed mid-chase; bail cleanly.
+            if (!document.body.contains(chase)) {
+                return;
+            }
+
+            const { ready, leftX, rightX } = endpoints();
+            if (!ready) {
+                setTimeout(() => ride(towardRight), 100);
+                return;
+            }
+
+            const targetX = towardRight ? rightX : leftX;
+            // Ambient — 7–16s per crossing; random so each pass feels different.
+            // WHY: Floor was 3s — too zippy across a full duel-wrapper width.
+            const durationMs = 7000 + Math.floor(Math.random() * 9000);
+
+            let done = false;
+            const onArrive = () => {
+                if (done || !document.body.contains(chase)) {
+                    return;
+                }
+                done = true;
+                chase.removeEventListener('transitionend', onTransitionEnd);
+                turnToward(!towardRight, () => ride(!towardRight));
+            };
+            const onTransitionEnd = (event) => {
+                if (event.target !== chase || event.propertyName !== 'left') {
+                    return;
+                }
+                onArrive();
+            };
+
+            chase.addEventListener('transitionend', onTransitionEnd);
+            chase.style.transition = `left ${durationMs}ms linear`;
+            chase.style.left = `${targetX}px`;
+            setTimeout(onArrive, durationMs + 50);
+        };
+
+        const boot = () => {
+            if (!document.body.contains(chase)) {
+                return;
+            }
+            const { ready, leftX } = endpoints();
+            if (!ready) {
+                setTimeout(boot, 100);
+                return;
+            }
+            snapToward(true);
+            chase.style.transition = 'none';
+            chase.style.left = `${leftX}px`;
+            setTimeout(() => ride(true), 50);
+        };
+
+        boot();
     },
 
     // WHY: CITY_HALLOWEEN ambient chase along the city top edge between the day-phase

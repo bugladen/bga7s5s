@@ -328,6 +328,19 @@
         window.jstpl_duel_table = `
         <div id="duel_wrapper">
         <div id="duel_scroll_top"><div id="duel_scroll_top_inner"></div></div>
+        <!-- WHY: CITY_CHRISTMAS chase sits ON TOP of the duel ledger (not inside the stats row)
+             so sprites don't fight Georgia copy. Mountains + chase shell only — Holiday.js
+             animates after displayDuelTable places this DOM. After #duel_scroll_top so the
+             strip sits flush on the table, not above the sync scrollbar. -->
+        <div id="duel-christmas-scenery" aria-hidden="true">
+            <div id="duel-christmas-mountains"></div>
+            <div id="duel-christmas-chase">
+                <div id="duel-christmas-rudolph" class="_7sfs-christmas-flee"></div>
+                <div id="duel-christmas-hermey" class="_7sfs-christmas-flee"></div>
+                <div id="duel-christmas-yukon" class="_7sfs-christmas-flee"></div>
+                <div id="duel-christmas-bumble"></div>
+            </div>
+        </div>
         <div id="duel">
         <table id="duel_table" class="duel _7sfs-duel-collapsed">
         <tr><td id="duel_stats" colspan="11"><div class="_7sfs-duel-stats-row"><span class="_7sfs-duel-stats-left">Duel Stat: <span id="duel_stat_value"><div class="_7sfs-card-\${challengeStatClass}-image"></div></span></span><span id="duel_participants" class="_7sfs-duel-participants">\${participantsText}</span></div></td></tr>
@@ -478,6 +491,20 @@
                         <div id="city-halloween-villager-2" class="_7sfs-halloween-villager"></div>
                         <div id="city-halloween-horseman"></div>
                     </div>
+                    <!-- WHY: CITY_CHRISTMAS outdoor C9-style strands along the four city
+                         walls (between corner towers). Empty shells — Holiday.js seeds
+                         wire + bulbs after layout so spacing matches city size. -->
+                    <div id="city-christmas-lights" aria-hidden="true">
+                        <div id="city-christmas-lights-top" class="_7sfs-christmas-lights-strand _7sfs-christmas-lights-top"></div>
+                        <div id="city-christmas-lights-right" class="_7sfs-christmas-lights-strand _7sfs-christmas-lights-right"></div>
+                        <div id="city-christmas-lights-bottom" class="_7sfs-christmas-lights-strand _7sfs-christmas-lights-bottom"></div>
+                        <div id="city-christmas-lights-left" class="_7sfs-christmas-lights-strand _7sfs-christmas-lights-left"></div>
+                    </div>
+                    <!-- WHY: CITY_CHRISTMAS snow on Stone grey wall chrome. Paint is
+                         pure CSS on this layer; gap drifts are separate (::before on
+                         locations). Top tabs z-index 1 above snow; lights (2) may
+                         cross the icons — Eddie OK with that. -->
+                    <div id="city-christmas-snow" aria-hidden="true"></div>
 
                     <div id="city-ur-tower">
                         <svg width="33" height="33" viewBox="0 0 30 30" xmlns="http://www.w3.org/2000/svg">
