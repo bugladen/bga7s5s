@@ -2094,37 +2094,17 @@ trait StatesTrait
             return;
         }
 
-        // WHY live getCharacterById (not getDuelRoundOpponent): EndOfRound movers
-        // (e.g. Technique_01036) already ran. Check board state now — do NOT nullify
-        // threat here (that commit happened in stDuelEndOfRound while co-located).
-        //
-        // WHY actor-dead exception: leftover actor wounds can put the actor in the
-        // locker while adversary pool threat remains for next round. Locker != city
-        // would look like "not co-located" and wrongly end the duel. Continue when
-        // the actor is dead and the adversary is still present; end when the
-        // adversary is gone, or a living actor is no longer co-located (flee/split).
+        // WHY continue despite flee / Home / destroyed adversary: Comprehensive Rulebook
+        // (p.24–27) — a duel ends ONLY when neither pool has threat. Moving During a
+        // Duel (Hexenjagd Forced Home, Daniella 01036, etc.) takes the pool with the
+        // character; Absent Adversary only discards *new* threat being sent. Final
+        // Strike continues after an adversary is destroyed while pool threat remains.
+        // Location/presence must NOT abort here (Sept 2026 flee-ends was wrong vs book).
+        // New threat to a non-co-located / locker adversary is discarded in
+        // DB::updateRoundWithCombatStats.
         $this->theah->buildCity();
         $actor = $this->theah->getDuelRoundActor();
         $actorId = $actor->Id;
-        $adversaryId = $this->theah->getDuelOpponentId($actorId);
-        $adversary = $this->theah->getCharacterById($adversaryId);
-
-        $actorIsDead = $this->characterIsInDiscardOrLocker($actor);
-        $adversaryIsGone = $adversary === null || $this->characterIsInDiscardOrLocker($adversary);
-        $livingActorNotCoLocated = !$actorIsDead
-            && $adversary !== null
-            && $actor->Location != $adversary->Location;
-
-        if ($adversaryIsGone || $livingActorNotCoLocated)
-        {
-            $this->notifyAllPlayers("message", clienttranslate('The duel ends because ${adversary_name} is no longer present.'), [
-                'i18n' => ['adversary_name'],
-                'adversary_name' => $adversary !== null ? $adversary->Name : '',
-            ]);
-
-            $this->gamestate->nextState("endOfDuel");
-            return;
-        }
 
         $sql = "SELECT challenging_player_id, defending_player_id FROM duel where duel_id = $duelId";
         $result = $this->getObjectListFromDB($sql)[0];

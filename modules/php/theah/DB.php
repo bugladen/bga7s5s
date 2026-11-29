@@ -553,12 +553,17 @@ class DB
         $defenderThreatIsLethal = $result['defender_threat_is_lethal'];
         $wounds = 0;
 
-        // WHY live character (not getDuelRoundOpponent last-known): Riposte/Thrust put
-        // threat on the adversary. If they are in discard/locker they cannot receive it —
-        // discard instead. Last-known still has city Location/Engaged from before death.
+        // WHY live characters (not getDuelRoundOpponent last-known): Riposte/Thrust put
+        // threat on the adversary only when co-located (Absent Adversary, rulebook p.27).
+        // Discard/locker OR a different city/Home location → discard the sent threat.
+        // Last-known still has city Location/Engaged from before death, so live lookup.
         $adversaryId = ($actorId == $challengerId) ? $defenderId : $challengerId;
+        $actor = $this->game->theah->getCharacterById($actorId);
         $adversary = $this->game->theah->getCharacterById($adversaryId);
-        $adversaryAbsent = $adversary === null || $this->game->characterIsInDiscardOrLocker($adversary);
+        $adversaryAbsent = $adversary === null
+            || $this->game->characterIsInDiscardOrLocker($adversary)
+            || $actor === null
+            || $actor->Location !== $adversary->Location;
 
         // For maneuvers, start from scratch with starting threats and sum all R/P/T before applying
         if ($mode == 'maneuver')
@@ -780,7 +785,7 @@ class DB
         if ($actorId == $challengerId)
         {
             //Riposte sends threat back to adversary, only in the amount it reduced threat to the actor
-            // If adversary is absent (discard/locker), the bounced threat is discarded instead.
+            // If adversary is absent (locker or not co-located), the bounced threat is discarded.
             // WHY floor < 0: EventDuelCalculateCombatCardStats may store negative combat_*
             // as penalty debt for later Technique/Maneuver stacking; applying a negative
             // here would increase actor threat. Store raw event value in results/DB.
@@ -820,7 +825,7 @@ class DB
         else if ($actorId == $defenderId)
         {
             //Riposte sends threat back to adversary, only in the amount it reduced threat to the actor
-            // If adversary is absent (discard/locker), the bounced threat is discarded instead.
+            // If adversary is absent (locker or not co-located), the bounced threat is discarded.
             $riposte = $eventRiposte;
             if ($riposte > $endingDefenderThreat) 
                 $riposte = $endingDefenderThreat;

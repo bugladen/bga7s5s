@@ -315,39 +315,41 @@ class StatesTrait_DuelEnd_Test extends TestCase
                 }
             },
 
-            'stDuelNextPlayer ends the duel when the adversary has left play' => function () {
+            // WHY: Comprehensive Rulebook p.24–27 — duel ends only when pools are empty.
+            // Destroyed adversary (Final Strike) / flee-Home (Hexenjagd Forced) leave
+            // existing pool threat in place; next actor must mitigate or take it as wounds.
+            'stDuelNextPlayer continues when the adversary has left play but pool threat remains' => function () {
                 $game = new StatesTraitGame();
                 [, , $actor, $adversary] = $this->duel($game, true, ['ending_defender_threat' => 2]);
                 $game->discardOrLockerByCardId[$adversary->Id] = true;
 
                 $game->stDuelNextPlayer();
 
-                Assert::same(['endOfDuel'], $game->gamestate->transitions, 'transition');
-                Assert::contains('no longer present', $game->notify->messages[0]['message'], 'message');
+                Assert::same(['newRound'], $game->gamestate->transitions, 'Final Strike continues');
+                Assert::same([2], $game->gamestate->activePlayerChanges, 'defender next');
             },
 
-            'stDuelNextPlayer ends the duel when the adversary no longer exists' => function () {
+            'stDuelNextPlayer continues when a living actor fled (Hexenjagd Home) and adversary pool has threat' => function () {
                 $game = new StatesTraitGame();
-                $this->duel($game, true, ['ending_defender_threat' => 2]);
-                $game->theah->duelOpponent = null;
+                [, , $actor, $adversary] = $this->duel($game, true, ['ending_defender_threat' => 2]);
+                $actor->Location = Game::LOCATION_PLAYER_HOME;
 
                 $game->stDuelNextPlayer();
 
-                Assert::same(['endOfDuel'], $game->gamestate->transitions, 'transition');
+                Assert::same(['newRound'], $game->gamestate->transitions, 'flee does not end the duel');
+                Assert::same([2], $game->gamestate->activePlayerChanges, 'defender next');
             },
 
-            'stDuelNextPlayer ends the duel when a living actor is no longer co-located with the adversary' => function () {
+            'stDuelNextPlayer continues when participants are split across city locations' => function () {
                 $game = new StatesTraitGame();
                 [, , $actor, $adversary] = $this->duel($game, true, ['ending_defender_threat' => 2]);
                 $adversary->Location = 'Elsewhere';
 
                 $game->stDuelNextPlayer();
 
-                Assert::same(['endOfDuel'], $game->gamestate->transitions, 'flee/split ends the duel');
+                Assert::same(['newRound'], $game->gamestate->transitions, 'split locations continue');
             },
 
-            // WHY: a dead actor sits in the Locker, which never equals the adversary's city location;
-            // without the exception the duel would end while adversary threat is still pending.
             'stDuelNextPlayer continues when the actor died but the adversary is still present' => function () {
                 $game = new StatesTraitGame();
                 [, , $actor, $adversary] = $this->duel($game, true, ['ending_defender_threat' => 2]);
