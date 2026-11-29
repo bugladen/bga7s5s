@@ -1,0 +1,12 @@
+---
+description: Use the comprehensive rulebook text as the source of truth for game rules
+alwaysApply: true
+---
+
+# Game rules reference
+
+When looking up, citing, or resolving rules for **7th Sea: City of Five Sails**, use:
+
+`misc/Assets/7S5S-Comprehensive-Rulebook.txt`
+
+Prefer this over memory, card text alone, or other informal summaries when implementing mechanics, settling edge cases, or answering rules questions.
