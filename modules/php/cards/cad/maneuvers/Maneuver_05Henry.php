@@ -6,6 +6,7 @@ use Bga\Games\SeventhSeaCityOfFiveSails\cards\maneuvers\Maneuver;
 use Bga\Games\SeventhSeaCityOfFiveSails\EventFactory;
 use Bga\Games\SeventhSeaCityOfFiveSails\Game;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\Event;
+use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventDuelCalculateManeuverValues;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventResolveManeuver;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\Theah;
 
@@ -15,7 +16,7 @@ class Maneuver_05Henry extends Maneuver
     {
         parent::__construct();
 
-        $this->Name = "Wound the adversary. Put Carlo into play at this location";
+        $this->Name = "+1 Parry. Put Carlo into play at this location";
     }
 
     public function isAvailableToPlayer(int $playerId, Theah $theah): bool
@@ -40,7 +41,6 @@ class Maneuver_05Henry extends Maneuver
 
         // WHY: Combat-card Maneuver — Carlo must still be on the dueling line as this
         // round's combat card. After resolve he leaves the line into play.
-        // WHY no adversary-liveness gate: put-into-play remains useful if they already died.
         $owner = $this->getOwningCard($theah);
         if ($owner === null || $owner->Location != Game::LOCATION_DUELING_LINE)
         {
@@ -56,26 +56,23 @@ class Maneuver_05Henry extends Maneuver
 
         // EventManeuverCanceled handler not needed
 
+        // WHY: +1 Parry is a calculate-values effect (PlusOneParry / Maneuver_04046 / 05Thomas shape).
+        // Muster is a resolve effect (Coleman). Separate duel pipeline events — both fire
+        // for an activated Maneuver; no flag needed to link them.
+        if ($event instanceof EventDuelCalculateManeuverValues && $event->maneuverId == $this->Id)
+        {
+            $owner = $this->getOwningCard($event->theah);
+            $event->parry += 1;
+            $event->explanations[] = sprintf(
+                "%s adds 1 Parry.",
+                $owner->getInjectCode()
+            );
+        }
+
         if ($event instanceof EventResolveManeuver && $event->maneuverId == $this->Id)
         {
             $owner = $this->getOwningCard($event->theah);
             $actor = $event->theah->getDuelRoundActor();
-            $adversary = $event->theah->getDuelRoundOpponent();
-
-            // WHY: Printed order is Wound → Put into play. Queue wound first so FIFO
-            // processes it before muster. Skip wound only when adversary is already gone.
-            if ($adversary !== null && ! $event->theah->game->characterIsInDiscardOrLocker($adversary))
-            {
-                $woundEvent = EventFactory::createCharacterBeingWoundedEvent(
-                    $adversary->Id,
-                    $owner->Id,
-                    1,
-                    $owner->getInjectCode(),
-                    $this->Id
-                );
-                $event->theah->eventCheck($woundEvent);
-                $event->theah->queueEvent($woundEvent);
-            }
 
             // WHY: "this location" during a duel = the actor's (duel) location.
             // Muster from dueling line → city/Home location; createCharacterMusteredEvent
