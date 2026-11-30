@@ -21,10 +21,10 @@ class State_highDramaPhase05DabneyUS01 extends GameState
 
             // WHY: Prototype CAD — plain strings, no clienttranslate (hide from translators).
             description: '${actplayer} is choosing options to perform an Action.',
-            descriptionMyTurn: 'Valeri Mikhailov' . ': ${you} must choose an adjacent City location to move to:',
+            descriptionMyTurn: 'Valeri Mikhailov' . ': ${you} must choose an opposing non-Leader to challenge at an adjacent location:',
             transitions: [
                 "zombie" => States::HIGH_DRAMA_PLAYER_TURN_EVENTS,
-                "locationChosen" => States::HIGH_DRAMA_PLAYER_TURN_EVENTS,
+                "opponentChosen" => States::HIGH_DRAMA_PLAYER_TURN_EVENTS,
             ],
         );
     }
@@ -35,9 +35,9 @@ class State_highDramaPhase05DabneyUS01 extends GameState
     }
 
     #[PossibleAction]
-    public function actFromCardWithLocations(string $locations): void
+    public function actFromCardWithId(string $id): void
     {
-        $this->game->actFromCardWithLocations($locations);
+        $this->game->actFromCardWithId($id);
     }
 
     public function zombie(int $playerId): void

@@ -6,7 +6,7 @@ This pattern is **the same as in `create-city-character`'s Pattern C**. The acti
 
 ### Ability grammar reminder
 
-Cost left of `•`, effects right; effects L→R if possible (skip what cannot resolve). See **Ability grammar** in [SKILL.md](SKILL.md). Do not gate availability on a later effect that might fail when an earlier effect can still happen (Yepikhodov `Action_03051`, CAD Valeri `Action_05DabneyUS01`).
+Cost left of `•`, effects right; effects L→R if possible (skip what cannot resolve). See **Ability grammar** in [SKILL.md](SKILL.md). Do not gate availability on a later effect that might fail when an earlier effect can still happen (Yepikhodov `Action_03051`). When the print puts a target **before** the `•`, that target is a cost — gate availability on it (CAD Valeri `Action_05DabneyUS01` PTv0.5.1).
 
 ### Eligibility differences
 

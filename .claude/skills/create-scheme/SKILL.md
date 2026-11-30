@@ -105,7 +105,7 @@ Parse every printed ability with these rules **before** picking a pattern:
 2. **Effects are right of the `•`.** When there is no `•`, the whole line after the keyword is effects.
 3. **Effects resolve left to right if possible.** If an effect cannot resolve (no legal target, condition false, etc.), skip it and continue with the next effect. Do **not** gate the whole ability's availability on a later effect that might fail — earlier effects still happen.
 
-Examples: Yepikhodov `Action_03051` (move always; En Garde only if applicable); CAD Valeri `Action_05DabneyUS01` (move to adjacent always; challenge only if a legal opposing non-Leader remains).
+Examples: Yepikhodov `Action_03051` (move always; En Garde only if applicable). When the printed line puts a target **before** the `•`, that target is a cost — gate availability on it (CAD Valeri `Action_05DabneyUS01` PTv0.5.1).
 
 
 ## Pick the Right Ability Shape

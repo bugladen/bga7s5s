@@ -19,8 +19,8 @@ class _05DabneyUS01 extends Leader implements IHasActions
     {
         parent::__construct();
         $this->Name = "Valeri Mikhailov";
-        $this->Title = "A Lonely Bad Boy";
-        $this->Image = "05DabneyUS01.v5.jpg";
+        $this->Title = "Handsome Snake";
+        $this->Image = "05DabneyUS01.v5.1.jpg";
         $this->ExpansionName = "cad";
         $this->ExpansionNumber = 5;
         $this->CardNumber = 1;
@@ -44,9 +44,10 @@ class _05DabneyUS01 extends Leader implements IHasActions
         ];
 
         $this->Text = "<p><i>Covert</i> - During pressures at Valeri's location, add +2 to your total.
-<br>(<i>Covert Abilities may only be used at uncontrolled locations.</i>)</p>
-<p><b>City Action:</b> Move Valeri to an adjacent <b>City</b> location. He issues a [Combat] challenge to target opposing non-<b>Leader</b>.</p>
-<p><b>Technique:</b> +1[Parry], +1[Riposte], or gain Lethal.</p>";
+<br>(<i>Covert Abilities may only be used at uncontrolled City locations.</i>)</p>
+<p><b>City Action:</b> Target an enemy non-<b>Leader</b> at an adjacent <b>City</b> location • Move Valeri there. Then he issues them a [Combat] challenge.</p>
+<p><b>Technique:</b> +1[Parry], +1[Riposte], or gain Lethal.
+<br>(<i>Lethal ignores Restricted Hostilities until your next round.</i>)</p>";
 
         $this->resetCard();
 
