@@ -48,8 +48,9 @@ class Action_05Serenissima extends CharacterAction implements IAbilityThatTarget
     /**
      * Printed "target character" with no opposing/your — Engaged characters at Patricia's
      * location (Covert site). WHY Engaged for the picker/effect only: En Garde is right of
-     * • (effect), not a left-of-• cost — but Engarde only changes Engaged characters
-     * (01152a / 02051). Ready characters must not highlight.
+     * • (effect), not a left-of-• cost — Engarde only changes Engaged characters
+     * (01152a / 02051). Ready characters must not highlight. Offer is NOT gated on Engaged;
+     * empty targets get a Pass on step 2 so the discard cost can still be paid.
      *
      * @return list<Character>
      */
@@ -86,8 +87,9 @@ class Action_05Serenissima extends CharacterAction implements IAbilityThatTarget
             return false;
         }
 
-        return count($this->getEligibleDiscardCards($theah, $owner)) > 0
-            && count($this->getValidTargets($theah, $owner)) > 0;
+        // WHY: Left of • is the only cost (Bureaucracy/Discovery in discard). Engaged
+        // targets are the effect — missing them does not grey the Action (Pass on step 2).
+        return count($this->getEligibleDiscardCards($theah, $owner)) > 0;
     }
 
     public function isValidTargetForAbility(Game $game, Character $character): array
@@ -186,13 +188,9 @@ class Action_05Serenissima extends CharacterAction implements IAbilityThatTarget
                 throw new UserException("Card must be a Bureaucracy or Discovery.");
             }
 
-            if (count($this->getValidTargets($game->theah, $owner)) == 0)
-            {
-                throw new UserException("No engaged character at this location to En Garde.");
-            }
-
-            // WHY: Stash and defer locker until target pick — Back stays legal on the
-            // discard step (Corncob Weapon stash shape). Locker then Engarde at resolve.
+            // WHY: Stash and defer locker until target pick / Pass — Back stays legal on
+            // the discard step (Corncob Weapon stash shape). Empty Engaged → Pass pays
+            // locker without Engarde; with targets, locker+Engarde resolve together.
             $game->globals->set(Game::CHOSEN_CARD, $card->Id);
             $game->gamestate->nextState("cardChosen");
         }
@@ -268,6 +266,70 @@ class Action_05Serenissima extends CharacterAction implements IAbilityThatTarget
         }
     }
 
+    public function actFromActionPass(Game $game, int $state): void
+    {
+        parent::actFromActionPass($game, $state);
+
+        if ($state == States::HIGH_DRAMA_PLAYER_TURN_05SERENISSIMA_2)
+        {
+            $owner = $this->getOwningCharacter($game->theah);
+
+            // WHY: Pass is the empty-Engaged escape only — when targets exist the effect
+            // is mandatory (printed En Garde, not "you may").
+            if (count($this->getValidTargets($game->theah, $owner)) > 0)
+            {
+                throw new UserException("An engaged character is available to En Garde.");
+            }
+
+            if (! $this->isCovertSite($game->theah, $owner))
+            {
+                throw new UserException("Covert Actions can only be used at uncontrolled City locations.");
+            }
+
+            $batchId = $game->getNextEventBatchId();
+            $this->queueLockerCost($game, $owner, $batchId);
+
+            $game->notify->all("message", '${owner_inject_code}: no engaged character to En Garde.', [
+                "owner_inject_code" => $owner->getInjectCode(),
+            ]);
+
+            $game->theah->queueEvent(EventFactory::createActionResolvedEvent($owner->ControllerId));
+            $game->gamestate->nextState("pass");
+        }
+    }
+
+    /**
+     * Pay left-of-• cost: stash CHOSEN_CARD from own discard → Locker.
+     * Returns false if the card is gone (caller still resolves the Action).
+     */
+    private function queueLockerCost(Game $game, Character $owner, int $batchId): bool
+    {
+        $theah = $game->theah;
+        $discardCardId = (int)$game->globals->get(Game::CHOSEN_CARD);
+        $discardCard = $theah->getCardById($discardCardId) ?? $game->getCardObjectFromDb($discardCardId);
+        $discardName = $game->getPlayerDiscardDeckName($owner->ControllerId);
+
+        if ($discardCard === null || $discardCard->Location != $discardName)
+        {
+            return false;
+        }
+
+        $game->notify->all("message", '${owner_inject_code}: ${card_inject_code} is sent to The Locker from the discard pile.', [
+            "owner_inject_code" => $owner->getInjectCode(),
+            "card_inject_code" => $discardCard->getInjectCode(),
+        ]);
+
+        $removeEvent = EventFactory::createCardRemovedFromPlayerDiscardPileEvent($discardCard->OwnerId, $discardCard->Id);
+        $removeEvent->batchId = $batchId;
+        $theah->queueEvent($removeEvent);
+
+        $lockerEvent = EventFactory::createCardSentToLockerEvent($discardCard->OwnerId, $discardCard->Id);
+        $lockerEvent->batchId = $batchId;
+        $theah->queueEvent($lockerEvent);
+
+        return true;
+    }
+
     private function resolveTargeted(EventCharacterTargeted $event): void
     {
         $theah = $event->theah;
@@ -281,27 +343,10 @@ class Action_05Serenissima extends CharacterAction implements IAbilityThatTarget
 
         $batchId = $event->batchId ?? $game->getNextEventBatchId();
 
-        $discardCardId = (int)$game->globals->get(Game::CHOSEN_CARD);
-        $discardCard = $theah->getCardById($discardCardId) ?? $game->getCardObjectFromDb($discardCardId);
-        $discardName = $game->getPlayerDiscardDeckName($owner->ControllerId);
-
         // WHY: If the cost card left the discard pile while targeting resolved, the cost cannot
         // be paid — skip the effect but still resolve the action so the turn does not stall.
-        if ($discardCard !== null && $discardCard->Location == $discardName)
+        if ($this->queueLockerCost($game, $owner, $batchId))
         {
-            $game->notify->all("message", '${owner_inject_code}: ${card_inject_code} is sent to The Locker from the discard pile.', [
-                "owner_inject_code" => $owner->getInjectCode(),
-                "card_inject_code" => $discardCard->getInjectCode(),
-            ]);
-
-            $removeEvent = EventFactory::createCardRemovedFromPlayerDiscardPileEvent($discardCard->OwnerId, $discardCard->Id);
-            $removeEvent->batchId = $batchId;
-            $theah->queueEvent($removeEvent);
-
-            $lockerEvent = EventFactory::createCardSentToLockerEvent($discardCard->OwnerId, $discardCard->Id);
-            $lockerEvent->batchId = $batchId;
-            $theah->queueEvent($lockerEvent);
-
             // WHY createCardEngardedEvent (not Engaged): Engarde sets Engaged=false (02051).
             // Action_01152a incorrectly uses Engaged for an En Garde effect — do not copy it.
             $engardeEvent = EventFactory::createCardEngardedEvent(

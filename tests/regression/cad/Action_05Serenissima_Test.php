@@ -51,11 +51,11 @@ class Action_05Serenissima_Test extends TestCase
     public function tests(): array
     {
         return [
-            // WHY: Covert = uncontrolled City. Left of • = send Bureaucracy/Discovery from
-            // own discard (availability). Right of • = En Garde effect — Engaged is a
-            // valid-target filter for that effect (not a cost), and also gates offer so
-            // state 2 cannot softlock with empty ids. No Engage printed on the Action.
-            'is only offered at an uncontrolled city with discard card and Engaged target' => function () {
+            // WHY: Covert = uncontrolled City. Left of • = Bureaucracy/Discovery in own
+            // discard (only availability cost). Right of • = En Garde effect — Engaged
+            // filters the picker, but missing Engaged does NOT grey the Action (Pass on
+            // step 2). No Engage printed on the Action.
+            'is only offered at an uncontrolled city with a discard Bureaucracy/Discovery' => function () {
                 ['world' => $world, 'patricia' => $patricia, 'action' => $action, 'discovery' => $discovery, 'engaged' => $engaged] = $this->scene();
 
                 Assert::true($action->isAvailableToPlayer(1, $world->theah), 'baseline');
@@ -72,8 +72,9 @@ class Action_05Serenissima_Test extends TestCase
                 Assert::false($action->isAvailableToPlayer(1, $world->theah), 'not in discard');
                 $discovery->Location = $world->game->getPlayerDiscardDeckName(1);
 
+                // WHY: Engaged is effect-only — Action still offered with nobody to En Garde.
                 $engaged->Engaged = false;
-                Assert::false($action->isAvailableToPlayer(1, $world->theah), 'no Engaged target');
+                Assert::true($action->isAvailableToPlayer(1, $world->theah), 'no Engaged still offered');
                 $engaged->Engaged = true;
 
                 Assert::true($action->isAvailableToPlayer(1, $world->theah), 'restored');
@@ -157,6 +158,36 @@ class Action_05Serenissima_Test extends TestCase
                     $threw = true;
                 }
                 Assert::true($threw, 'Covert recheck');
+            },
+
+            // WHY: Empty Engaged → Pass pays locker cost, skips Engarde, resolves Action.
+            // Pass is rejected when an Engaged target exists (effect mandatory, not "you may").
+            'Pass with no Engaged pays locker without Engarde; Pass rejected when Engaged exists' => function () {
+                ['world' => $world, 'action' => $action, 'discovery' => $discovery, 'engaged' => $engaged] = $this->scene();
+
+                $action->actFromActionWithId($world->game, States::HIGH_DRAMA_PLAYER_TURN_05SERENISSIMA, '', $discovery->Id);
+
+                $threw = false;
+                try {
+                    $action->actFromActionPass($world->game, States::HIGH_DRAMA_PLAYER_TURN_05SERENISSIMA_2);
+                } catch (UserException) {
+                    $threw = true;
+                }
+                Assert::true($threw, 'Pass blocked while Engaged exists');
+
+                $engaged->Engaged = false;
+                $ids = $action->getArgsFromAction($world->game, States::HIGH_DRAMA_PLAYER_TURN_05SERENISSIMA_2, '')['ids'];
+                Assert::same([], $ids, 'empty Engaged ids');
+
+                $world->theah->queuedEvents = [];
+                $action->actFromActionPass($world->game, States::HIGH_DRAMA_PLAYER_TURN_05SERENISSIMA_2);
+
+                Assert::count(1, $world->theah->queuedOfType(EventCardRemovedFromPlayerDiscardPile::class), 'remove');
+                Assert::count(1, $world->theah->queuedOfType(EventCardSentToLocker::class), 'locker');
+                Assert::count(0, $world->theah->queuedOfType(EventCardEngarded::class), 'no Engarde');
+                Assert::count(0, $world->theah->queuedOfType(EventCharacterTargeted::class), 'no targeting');
+                Assert::count(1, $world->theah->queuedOfType(EventActionResolved::class), 'resolved');
+                Assert::same('pass', end($world->game->gamestate->transitions), 'pass transition');
             },
         ];
     }

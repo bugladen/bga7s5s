@@ -21,9 +21,10 @@ class State_highDramaPhase05Serenissima_2 extends GameState
 
             // WHY: Prototype CAD — plain strings, no clienttranslate (hide from translators).
             description: '${actplayer} is choosing options to perform an Action.',
-            descriptionMyTurn: 'Patricia Moustakas: ${you} must choose an engaged character to En Garde:',
+            descriptionMyTurn: 'Patricia Moustakas: ${you} must choose an engaged character to En Garde (Pass if none):',
             transitions: [
                 "characterChosen" => States::HIGH_DRAMA_PLAYER_TURN_EVENTS,
+                "pass" => States::HIGH_DRAMA_PLAYER_TURN_EVENTS,
                 "zombie" => States::HIGH_DRAMA_PLAYER_TURN_EVENTS,
             ],
             updateGameProgression: false,
@@ -40,6 +41,13 @@ class State_highDramaPhase05Serenissima_2 extends GameState
     public function actFromCardWithId(string $id): void
     {
         $this->game->actFromCardWithId($id);
+    }
+
+    // WHY: Empty Engaged escape — discard cost already stashed; Pass pays locker without Engarde.
+    #[PossibleAction]
+    public function actFromCardPass(): void
+    {
+        $this->game->actFromCardPass();
     }
 
     public function zombie(int $playerId): void

@@ -179,10 +179,17 @@
                 dojo.addClass('actChooseCardSelected', 'disabled');
             },
 
-            // WHY: No Back after cost card is chosen — locker+Engarde resolve together on target pick.
+            // WHY: No Back after cost card is chosen — locker+Engarde resolve together on
+            // target pick. Pass only when Engaged ids are empty (effect softlock escape;
+            // discard cost still paid). Args: OnUpdateActionButtons uses args.args.*
+            // (one less nest than OnEnteringState).
             'highDramaPhase05Serenissima_2': () => {
-                this.addActionButton(`actChooseCardSelected`, 'Confirm Selection', () => this.onChooseInPlayCardConfirmed());
-                dojo.addClass('actChooseCardSelected', 'disabled');
+                if (!args.args.ids || args.args.ids.length === 0) {
+                    this.statusBar.addActionButton('Pass', () => this.bgaPerformAction('actFromCardPass', {}), { id: 'actPass', color: 'alert' });
+                } else {
+                    this.addActionButton(`actChooseCardSelected`, 'Confirm Selection', () => this.onChooseInPlayCardConfirmed());
+                    dojo.addClass('actChooseCardSelected', 'disabled');
+                }
             },
 
             'duelChooseTechnique_05Serenissima': () => {
