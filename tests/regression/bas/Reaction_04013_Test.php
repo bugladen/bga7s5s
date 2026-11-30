@@ -108,6 +108,77 @@ class Reaction_04013_Test extends TestCase
                 $reaction->handleEvent($requeued);
                 Assert::false($requeued->canceled, 'second pass is not this reaction');
             },
+
+            // WHY: Multi-attachment death used to overwrite pending + stack another reaction
+            // transition → Accept/Decline left stage '' with a leftover transition (no buttons).
+            'queues a second discard while offering and offers it after decline' => function () {
+                $world = new TestWorld();
+                $tomas = $world->placeCharacter(new _04013(), Game::LOCATION_CITY_DOCKS, 1);
+                $ally = $world->placeCharacter(new GenericCharacter('Ally', ['Duelist']), Game::LOCATION_CITY_DOCKS, 1);
+                $first = $world->placeCard(new _04006(), Game::LOCATION_CITY_DOCKS, 1);
+                $first->WealthCost = 0;
+                $first->AttachedToId = $ally->Id;
+                $second = $world->placeCard(new _04006(), Game::LOCATION_CITY_DOCKS, 1);
+                $second->WealthCost = 0;
+                $second->AttachedToId = $ally->Id;
+                /** @var Reaction_04013 $reaction */
+                $reaction = $tomas->getReactions()[0];
+
+                foreach ([$first, $second] as $attachment) {
+                    $unequip = new EventAttachmentUnequipped();
+                    $unequip->attachmentId = $attachment->Id;
+                    $unequip->characterId = $ally->Id;
+                    $unequip->theah = $world->theah;
+                    $reaction->handleEvent($unequip);
+                }
+
+                $discardFirst = new EventCardDiscardedFromPlay();
+                $discardFirst->cardId = $first->Id;
+                $discardFirst->fromLocation = Game::LOCATION_CITY_DOCKS;
+                $discardFirst->theah = $world->theah;
+                $reaction->handleEvent($discardFirst);
+                Assert::true($discardFirst->canceled, 'first held');
+                Assert::count(1, $world->theah->queuedOfType(EventTransition::class), 'one transition');
+
+                $discardSecond = new EventCardDiscardedFromPlay();
+                $discardSecond->cardId = $second->Id;
+                $discardSecond->fromLocation = Game::LOCATION_CITY_DOCKS;
+                $discardSecond->theah = $world->theah;
+                $reaction->handleEvent($discardSecond);
+                Assert::true($discardSecond->canceled, 'second held in queue');
+                Assert::count(1, $world->theah->queuedOfType(EventTransition::class), 'no second transition');
+
+                $buttons = $reaction->getReactionButtonProperties($world->theah);
+                $ids = array_column($buttons, 'reaction');
+                Assert::true(in_array('equip_' . $ally->Id, $ids, true), 'equip for first');
+                Assert::true(in_array('decline', $ids, true), 'decline');
+                Assert::true(str_contains($reaction->getReactionDescription($world->theah), $first->Name), 'names first');
+                Assert::true(str_contains($reaction->getReactionDescription($world->theah), '1 more waiting'), 'queue count');
+
+                $world->theah->takeQueuedEvents();
+                $reaction->performReaction($world->game, 0, '', 'decline');
+                Assert::false($reaction->Used, 'decline does not burn');
+                Assert::same('reaction', $world->theah->queuedOfType(EventTransition::class)[0]->transition, 're-offer');
+                $buttons = $reaction->getReactionButtonProperties($world->theah);
+                Assert::true(in_array('equip_' . $ally->Id, array_column($buttons, 'reaction'), true), 'equip for second');
+                Assert::true(str_contains($reaction->getReactionDescription($world->theah), $second->Name), 'names second');
+                Assert::false(str_contains($reaction->getReactionDescription($world->theah), 'more waiting'), 'queue empty');
+
+                $world->theah->takeQueuedEvents();
+                $reaction->performReaction($world->game, 0, '', 'equip_' . $ally->Id);
+                Assert::true($reaction->Used, 'accept burns');
+                Assert::same($second->Id, $world->theah->queuedOfType(EventAttachmentEquipping::class)[0]->attachmentId, 'second equipped');
+                Assert::count(0, $world->theah->queuedOfType(EventTransition::class), 'transitions cleared');
+            },
+
+            'empty stage still exposes Decline so orphaned prompts are not buttonless' => function () {
+                $world = new TestWorld();
+                $tomas = $world->placeCharacter(new _04013(), Game::LOCATION_CITY_DOCKS, 1);
+                /** @var Reaction_04013 $reaction */
+                $reaction = $tomas->getReactions()[0];
+                $buttons = $reaction->getReactionButtonProperties($world->theah);
+                Assert::same(['decline'], array_column($buttons, 'reaction'), 'decline only');
+            },
         ];
     }
 }

@@ -36,6 +36,13 @@ class Reaction_04013 extends CardReaction
     private int $paidWealth = 0;
     private bool $paidHasWealthCard = false;
 
+    // WHY: Death / weapon-loss can discard several attachments in one drain. Each used
+    // to cancel + stackEvent(reaction) and overwrite pending/stage — after Accept/Decline
+    // leftover transitions reopen playerReaction with stage '' (prompt, no buttons).
+    // Hold extras here; offer on Decline, release on Accept (Used).
+    /** @var list<array{event: Event, attachmentId: int}> */
+    private array $pendingQueue = [];
+
     public function __construct()
     {
         parent::__construct();
@@ -58,6 +65,28 @@ class Reaction_04013 extends CardReaction
             );
         }
 
+        // WHY: Name the attachment — pick used to say only "the discarded attachment",
+        // which is ambiguous when several discards are held in pendingQueue.
+        if ($this->stage === 'pick')
+        {
+            $attachment = $theah->getAttachmentById($this->pendingAttachmentId);
+            $name = $attachment ? $attachment->Name : '';
+            $waiting = count($this->pendingQueue);
+            if ($waiting > 0)
+            {
+                return $base . sprintf(
+                    $theah->game->translate('${you} may equip %s to your character at this location, paying all costs (%d more waiting): '),
+                    $name,
+                    $waiting
+                );
+            }
+
+            return $base . sprintf(
+                $theah->game->translate('${you} may equip %s to your character at this location, paying all costs: '),
+                $name
+            );
+        }
+
         return $base . $theah->game->translate('${you} may equip the discarded attachment to your character at this location, paying all costs: ');
     }
 
@@ -70,6 +99,14 @@ class Reaction_04013 extends CardReaction
             return $array;
         }
 
+        // WHY: Orphaned reaction transitions (pre-queue fix, or race) reopen with stage ''.
+        // Always expose Decline so the table cannot soft-lock on a buttonless prompt.
+        if ($this->stage === '')
+        {
+            $array[] = $this->createButtonProperty($theah->game, $theah->game->translate('Decline'), 'decline');
+            return $array;
+        }
+
         if ($this->stage === 'pick')
         {
             $attachment = $theah->getAttachmentById($this->pendingAttachmentId);
@@ -79,7 +116,8 @@ class Reaction_04013 extends CardReaction
                 {
                     $cost = $this->equipCost($theah, $character, $attachment);
                     $label = sprintf(
-                        $theah->game->translate('Equip to %s (cost %d)'),
+                        $theah->game->translate('Equip %s to %s (cost %d)'),
+                        $attachment->Name,
                         $character->Name,
                         $cost
                     );
@@ -126,6 +164,8 @@ class Reaction_04013 extends CardReaction
         if ($event instanceof EventDuskEndOfDay)
         {
             $this->salvageableHosts = [];
+            $this->pendingQueue = [];
+            $this->pendingDiscardEvent = null;
             $this->resetState($this->getOwningCharacter($event->theah));
             return;
         }
@@ -262,8 +302,28 @@ class Reaction_04013 extends CardReaction
 
         $clone = clone $event;
         unset($clone->theah);
-        $this->pendingDiscardEvent = $clone;
-        $this->pendingAttachmentId = $attachment->Id;
+        $event->canceled = true;
+
+        // Already offering / paying — do not overwrite pending or stack another transition.
+        if ($this->stage !== '')
+        {
+            $this->pendingQueue[] = [
+                'event' => $clone,
+                'attachmentId' => $attachment->Id,
+            ];
+            $owner->IsUpdated = true;
+            return;
+        }
+
+        $this->beginOffer($owner, $clone, $attachment->Id);
+        $transition = EventFactory::createReactionTransitionEvent($owner->ControllerId, $owner->Id, $this->Id);
+        $event->theah->stackEvent($transition);
+    }
+
+    private function beginOffer(Character $owner, Event $discardClone, int $attachmentId): void
+    {
+        $this->pendingDiscardEvent = $discardClone;
+        $this->pendingAttachmentId = $attachmentId;
         $this->stage = 'pick';
         $this->chosenCharacterId = 0;
         $this->paidCardIds = [];
@@ -273,11 +333,6 @@ class Reaction_04013 extends CardReaction
         $this->paidExplanations = '';
         $this->paidCost = 0;
         $owner->IsUpdated = true;
-
-        $event->canceled = true;
-
-        $transition = EventFactory::createReactionTransitionEvent($owner->ControllerId, $owner->Id, $this->Id);
-        $event->theah->stackEvent($transition);
     }
 
     private function wasEquippedToYourCharacterHere(Theah $theah, Character $owner, Attachment $attachment): bool
@@ -532,6 +587,12 @@ class Reaction_04013 extends CardReaction
         $this->resetState($owner);
         $this->setUsed($game->theah, true);
 
+        // Reaction is spent — let every held discard finish for real (Tomas will not re-fire).
+        $this->releaseQueuedDiscards($game);
+        // WHY: Pre-queue stacks / races can leave sibling reaction transitions; Used skips
+        // them in Theah, but clearing avoids chooseNext noise and empty-stage prompts.
+        $game->theah->deleteTransitionEvents($this->Id);
+
         $game->gamestate->nextState("done");
     }
 
@@ -545,6 +606,51 @@ class Reaction_04013 extends CardReaction
         unset($this->salvageableHosts[$this->pendingAttachmentId]);
         $this->pendingDiscardEvent = null;
         $this->resetState($owner);
+
+        // Offer the next held discard if any (Decline does not burn Used).
+        if ($this->offerNextFromQueue($game, $owner))
+        {
+            return;
+        }
+
+        $game->theah->deleteTransitionEvents($this->Id);
+    }
+
+    private function offerNextFromQueue(Game $game, Character $owner): bool
+    {
+        while (count($this->pendingQueue) > 0)
+        {
+            $next = array_shift($this->pendingQueue);
+            $attachment = $game->theah->getAttachmentById($next['attachmentId']);
+            if (! $this->isSalvageableAttachment($attachment))
+            {
+                $next['event']->canceled = false;
+                $game->theah->queueEvent($next['event']);
+                continue;
+            }
+            if (count($this->getEligibleEquipTargets($game->theah, $owner, $attachment)) == 0)
+            {
+                $next['event']->canceled = false;
+                $game->theah->queueEvent($next['event']);
+                continue;
+            }
+
+            $this->beginOffer($owner, $next['event'], $next['attachmentId']);
+            $this->requeue($game, $owner);
+            return true;
+        }
+
+        return false;
+    }
+
+    private function releaseQueuedDiscards(Game $game): void
+    {
+        foreach ($this->pendingQueue as $entry)
+        {
+            $entry['event']->canceled = false;
+            $game->theah->queueEvent($entry['event']);
+        }
+        $this->pendingQueue = [];
     }
 
     private function requeue(Game $game, Character $owner): void
@@ -564,6 +670,7 @@ class Reaction_04013 extends CardReaction
         $this->paidDiscount = 0;
         $this->paidExplanations = '';
         $this->paidCost = 0;
+        // pendingQueue intentionally not cleared here — decline offers next; finalize releases.
         if ($owner !== null)
         {
             $owner->IsUpdated = true;
