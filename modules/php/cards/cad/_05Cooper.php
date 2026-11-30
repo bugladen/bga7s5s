@@ -28,17 +28,17 @@ class _05Cooper extends Leader implements IHasReactions
         parent::__construct();
         $this->Name = "Don Vissenta Scarpa";
         $this->Title = "Crownless Claimant";
-        $this->Image = "05Cooper.v4.1.jpg";
+        $this->Image = "05Cooper.v3.jpg";
         $this->ExpansionName = "cad";
         $this->ExpansionNumber = 5;
         $this->CardNumber = 2;
 
         $this->initializeFaction("Vodacce");
 
-        $this->Resolve = 7;
+        $this->Resolve = 5;
         $this->Combat = 3;
         $this->Finesse = 3;
-        $this->Influence = 2;
+        $this->Influence = 3;
 
         $this->CrewCap = 5;
         $this->Panache = 6;
@@ -51,10 +51,10 @@ class _05Cooper extends Leader implements IHasReactions
             "Vodacce"
         ];
 
-        $this->Text = "<p><b>Reaction</b> - When your participant at this location would activate a <b>Maneuver</b>, wound Vissenta • Ignore all costs.</p>
-<p>Your <b>Thugs</b> at this location gain:
-<br>'<b>Technique:</b> +1[Thrust]'</p>
-<p><b>Technique</b>: Move a wound from Vissenta to your <b>Red Hand</b> at this location • +1 [Riposte].</p>";
+        $this->Text = "<p><i>Reaction</i> - When an opponent's ability wounds Vissenta • Ignore that wound</p>
+<p>Your Thugs at this location gain:
+<br><b>Technique: +1[Thrust].</b></p>
+<p><b>Technique</b>: Wound your Red Hand at this location • +2[Riposte].</p>";
 
         $this->resetCard();
 

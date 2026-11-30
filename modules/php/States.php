@@ -713,6 +713,9 @@ class States
             const DUEL_CHOOSE_TECHNIQUE_05DABNEYUS01 = 52105001;
             // CAD — Don Vissenta Scarpa (_05Cooper). Exp 5 + card 2.
             const DUEL_CHOOSE_TECHNIQUE_05COOPER = 52105002;
+            // CAD — Don Vissenta Scarpa v4.1 (_05Cooper41). CardNumber still 2.
+            // WHY 521050021: sit past original 52105002 (Dandyv2 / 01035v2 pattern).
+            const DUEL_CHOOSE_TECHNIQUE_05COOPER41 = 521050021;
             // CAD — Rena Klingenhalter B-side (_05GaryFlipped). Exp 5 + card 7.
             const DUEL_CHOOSE_TECHNIQUE_05GARYFLIPPED = 52105007;
             // CAD — Patricia Moustakas (_05Serenissima). Exp 5 + card 16. Hand discard cost.

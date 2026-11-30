@@ -280,6 +280,11 @@
                 dojo.addClass('actChooseCardSelected', 'disabled');
             },
 
+            'duelChooseTechnique_05Cooper41': () => {
+                this.addActionButton(`actChooseCardSelected`, 'Confirm', () => this.onChooseInPlayCardConfirmed());
+                dojo.addClass('actChooseCardSelected', 'disabled');
+            },
+
             'highDramaPhase05Dandya': () => {
                 this.addActionButton('actFactionCardsSelected', 'Confirm', () => this.onPaymentConfirmedFromCard());
                 dojo.addClass('actFactionCardsSelected', 'disabled');

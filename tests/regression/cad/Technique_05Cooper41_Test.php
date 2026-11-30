@@ -11,29 +11,29 @@ use Bga\Games\SeventhSeaCityOfFiveSails\Tests\Harness\Assert;
 use Bga\Games\SeventhSeaCityOfFiveSails\Tests\Harness\GenericCharacter;
 use Bga\Games\SeventhSeaCityOfFiveSails\Tests\Harness\TestCase;
 use Bga\Games\SeventhSeaCityOfFiveSails\Tests\Harness\TestWorld;
-use Bga\Games\SeventhSeaCityOfFiveSails\cards\cad\_05Cooper;
-use Bga\Games\SeventhSeaCityOfFiveSails\cards\cad\techniques\Technique_05Cooper;
+use Bga\Games\SeventhSeaCityOfFiveSails\cards\cad\_05Cooper41;
+use Bga\Games\SeventhSeaCityOfFiveSails\cards\cad\techniques\Technique_05Cooper41;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventCharacterBeingHealed;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventCharacterBeingWounded;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventDuelCalculateTechniqueValues;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventResolveTechnique;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventTransition;
 
-class Technique_05Cooper_Test extends TestCase
+class Technique_05Cooper41_Test extends TestCase
 {
     public function name(): string
     {
-        return 'Technique_05Cooper';
+        return 'Technique_05Cooper41';
     }
 
     /**
      * Vissenta dueling with a co-located Red Hand; optional starting wounds.
      *
-     * @return array{0:_05Cooper,1:Technique_05Cooper,2:GenericCharacter}
+     * @return array{0:_05Cooper41,1:Technique_05Cooper41,2:GenericCharacter}
      */
     private function duel(TestWorld $world, int $vissentaWounds = 1): array
     {
-        $vissenta = $world->placeCharacter(new _05Cooper(), Game::LOCATION_CITY_DOCKS, 1);
+        $vissenta = $world->placeCharacter(new _05Cooper41(), Game::LOCATION_CITY_DOCKS, 1);
         $vissenta->Wounds = $vissentaWounds;
         $redHand = $world->placeCharacter(
             new GenericCharacter('Red Hand', ['Red Hand']),
@@ -46,7 +46,7 @@ class Technique_05Cooper_Test extends TestCase
         $world->theah->duelOpponent = $foe;
         $world->game->globals->set(Game::IN_DUEL, true);
 
-        /** @var Technique_05Cooper $technique */
+        /** @var Technique_05Cooper41 $technique */
         $technique = $vissenta->getTechniques()[0];
         return [$vissenta, $technique, $redHand];
     }
@@ -69,14 +69,14 @@ class Technique_05Cooper_Test extends TestCase
 
             'unavailable without a Red Hand at location' => function () {
                 $world = new TestWorld();
-                $vissenta = $world->placeCharacter(new _05Cooper(), Game::LOCATION_CITY_DOCKS, 1);
+                $vissenta = $world->placeCharacter(new _05Cooper41(), Game::LOCATION_CITY_DOCKS, 1);
                 $vissenta->Wounds = 1;
                 $world->placeCharacter(new GenericCharacter('Thug', ['Thug']), Game::LOCATION_CITY_DOCKS, 1);
                 $foe = $world->placeCharacter(new GenericCharacter('Foe'), Game::LOCATION_CITY_DOCKS, 2);
                 $world->theah->duelActor = $vissenta;
                 $world->theah->duelOpponent = $foe;
                 $world->game->globals->set(Game::IN_DUEL, true);
-                /** @var Technique_05Cooper $technique */
+                /** @var Technique_05Cooper41 $technique */
                 $technique = $vissenta->getTechniques()[0];
                 Assert::false($technique->isAvailableToPlayer(1, $world->theah), 'no Red Hand');
             },
@@ -88,7 +88,7 @@ class Technique_05Cooper_Test extends TestCase
                 Assert::false($technique->isAvailableToPlayer(1, $world->theah), 'not in duel');
             },
 
-            'resolve queues technique transition 05Cooper' => function () {
+            'resolve queues technique transition 05Cooper41' => function () {
                 $world = new TestWorld();
                 [$vissenta, $technique] = $this->duel($world);
 
@@ -100,7 +100,7 @@ class Technique_05Cooper_Test extends TestCase
 
                 $transitions = $world->theah->queuedOfType(EventTransition::class);
                 Assert::count(1, $transitions, 'transition');
-                Assert::same('05Cooper', $transitions[0]->transition, 'name');
+                Assert::same('05Cooper41', $transitions[0]->transition, 'name');
                 Assert::same($vissenta->Id, $transitions[0]->sourceId, 'source');
             },
 
@@ -131,8 +131,8 @@ class Technique_05Cooper_Test extends TestCase
 
                 $args = $technique->getArgsFromTechnique(
                     $world->game,
-                    States::DUEL_CHOOSE_TECHNIQUE_05COOPER,
-                    'duelChooseTechnique_05Cooper'
+                    States::DUEL_CHOOSE_TECHNIQUE_05COOPER41,
+                    'duelChooseTechnique_05Cooper41'
                 );
 
                 Assert::same($vissenta->Id, $args['performerId'], 'performer');
@@ -147,8 +147,8 @@ class Technique_05Cooper_Test extends TestCase
                 try {
                     $technique->actFromTechniqueWithId(
                         $world->game,
-                        States::DUEL_CHOOSE_TECHNIQUE_05COOPER,
-                        'duelChooseTechnique_05Cooper',
+                        States::DUEL_CHOOSE_TECHNIQUE_05COOPER41,
+                        'duelChooseTechnique_05Cooper41',
                         $vissenta->Id
                     );
                 } catch (UserException $e) {
@@ -171,8 +171,8 @@ class Technique_05Cooper_Test extends TestCase
                 try {
                     $technique->actFromTechniqueWithId(
                         $world->game,
-                        States::DUEL_CHOOSE_TECHNIQUE_05COOPER,
-                        'duelChooseTechnique_05Cooper',
+                        States::DUEL_CHOOSE_TECHNIQUE_05COOPER41,
+                        'duelChooseTechnique_05Cooper41',
                         $thug->Id
                     );
                 } catch (UserException $e) {
@@ -188,8 +188,8 @@ class Technique_05Cooper_Test extends TestCase
 
                 $technique->actFromTechniqueWithId(
                     $world->game,
-                    States::DUEL_CHOOSE_TECHNIQUE_05COOPER,
-                    'duelChooseTechnique_05Cooper',
+                    States::DUEL_CHOOSE_TECHNIQUE_05COOPER41,
+                    'duelChooseTechnique_05Cooper41',
                     $redHand->Id
                 );
 

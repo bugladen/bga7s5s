@@ -9,9 +9,9 @@ use Bga\Games\SeventhSeaCityOfFiveSails\Tests\Harness\Assert;
 use Bga\Games\SeventhSeaCityOfFiveSails\Tests\Harness\GenericCharacter;
 use Bga\Games\SeventhSeaCityOfFiveSails\Tests\Harness\TestCase;
 use Bga\Games\SeventhSeaCityOfFiveSails\Tests\Harness\TestWorld;
-use Bga\Games\SeventhSeaCityOfFiveSails\cards\cad\_05Cooper;
+use Bga\Games\SeventhSeaCityOfFiveSails\cards\cad\_05Cooper41;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\cad\_05Montoya;
-use Bga\Games\SeventhSeaCityOfFiveSails\cards\cad\reactions\Reaction_05Cooper;
+use Bga\Games\SeventhSeaCityOfFiveSails\cards\cad\reactions\Reaction_05Cooper41;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventCharacterBeingWounded;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventDuelEndOfRound;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventDuskEndOfDay;
@@ -19,18 +19,18 @@ use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventEnteringPayState;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventPlayerTurnEnd;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventTransition;
 
-class Reaction_05Cooper_Test extends TestCase
+class Reaction_05Cooper41_Test extends TestCase
 {
     public function name(): string
     {
-        return 'Reaction_05Cooper';
+        return 'Reaction_05Cooper41';
     }
 
     /**
      * @return array{
      *   world: TestWorld,
-     *   vissenta: _05Cooper,
-     *   reaction: Reaction_05Cooper,
+     *   vissenta: _05Cooper41,
+     *   reaction: Reaction_05Cooper41,
      *   actor: GenericCharacter,
      *   risk: _05Montoya
      * }
@@ -39,13 +39,13 @@ class Reaction_05Cooper_Test extends TestCase
     {
         $world = new TestWorld();
         $world->game->globals->set(Game::IN_DUEL, true);
-        $vissenta = $world->placeCharacter(new _05Cooper(), Game::LOCATION_CITY_DOCKS, 1);
+        $vissenta = $world->placeCharacter(new _05Cooper41(), Game::LOCATION_CITY_DOCKS, 1);
         $actor = $world->placeCharacter(new GenericCharacter('Participant'), $actorLocation, $actorPlayer);
         $adversary = $world->placeCharacter(new GenericCharacter('Foe'), Game::LOCATION_CITY_DOCKS, 2);
         $world->theah->duelActor = $actor;
         $world->theah->duelOpponent = $adversary;
         $risk = $world->placeCard(new _05Montoya(), Game::LOCATION_DUELING_LINE, 1);
-        /** @var Reaction_05Cooper $reaction */
+        /** @var Reaction_05Cooper41 $reaction */
         $reaction = $vissenta->getReactions()[0];
 
         return compact('world', 'vissenta', 'reaction', 'actor', 'risk');

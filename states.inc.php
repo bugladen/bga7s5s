@@ -2912,6 +2912,7 @@ $machinestates = [
                         "04033" => States::DUEL_CHOOSE_TECHNIQUE_04033,
                         "05DabneyUS01" => States::DUEL_CHOOSE_TECHNIQUE_05DABNEYUS01,
                         "05Cooper" => States::DUEL_CHOOSE_TECHNIQUE_05COOPER,
+                        "05Cooper41" => States::DUEL_CHOOSE_TECHNIQUE_05COOPER41,
                         "05GaryFlipped" => States::DUEL_CHOOSE_TECHNIQUE_05GARYFLIPPED,
                         "05Serenissima" => States::DUEL_CHOOSE_TECHNIQUE_05SERENISSIMA,
                         "05Pocketknife" => States::DUEL_CHOOSE_TECHNIQUE_05POCKETKNIFE,

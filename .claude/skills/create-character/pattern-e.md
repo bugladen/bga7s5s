@@ -337,7 +337,7 @@ The wound-event factory signature mirrors `Technique_01063`'s use: `($characterI
 
 ### Wound chosen ally • +N duel stat — "Wound your \<Trait\> / other character at this location • +N[Riposte]"
 
-For Red Scepter `Technique_02006`: **"Wound your other character … • +1 Parry"** (+ engage attachment).
+For CAD Vissenta `_05Cooper`: **"Technique: Wound your Red Hand at this location • +2[Riposte]."** Sibling: Red Scepter `Technique_02006` ("Wound your other character … • +1 Parry" + engage attachment).
 
 **This is NOT Daniella wound-before-transition.** Daniella wounds a **fixed** character (Owner) before the effect picker. When the wound **target is chosen**, wound must happen in `actFromTechniqueWithId` after the pick — otherwise there is no valid target at Resolve time.
 
@@ -351,11 +351,11 @@ For Red Scepter `Technique_02006`: **"Wound your other character … • +1 Parr
 
 **Calculate:** `$event->riposte += N` (or parry/thrust) + explanation + optional explicit `setUsed`.
 
-Reference: `Technique_02006`; fixed-self wound-before-picker contrast `Technique_03013`. **Move-wound variant** (heal Owner then wound destination): `Technique_05Cooper` — next section.
+Reference: `Technique_05Cooper` (+2 Riposte / Red Hand); engage+other sibling `Technique_02006`; fixed-self wound-before-picker contrast `Technique_03013`. **Move-wound variant** (heal Owner then wound destination): `Technique_05Cooper41` — next section.
 
 ### Move a wound from Owner to Trait • +N duel stat
 
-For CAD Vissenta `_05Cooper`: **"Technique: Move a wound from Vissenta to your Red Hand at this location • +1[Riposte]."**
+For CAD Vissenta v4.1 `_05Cooper41`: **"Technique: Move a wound from Vissenta to your Red Hand at this location • +1[Riposte]."**
 
 Same picker / `createTechniqueTransitionEvent` / Calculate shape as wound-chosen-ally, but:
 
@@ -365,7 +365,7 @@ Same picker / `createTechniqueTransitionEvent` / Calculate shape as wound-chosen
 
 **Calculate:** `$event->riposte += 1` (or printed N).
 
-Reference: `Technique_05Cooper`; move-wound Action siblings `Action_02010` / `Action_03001`; wound-only picker sibling `Technique_02006`.
+Reference: `Technique_05Cooper41`; move-wound Action siblings `Action_02010` / `Action_03001`; wound-only picker sibling `Technique_02006` / `Technique_05Cooper`.
 
 ### Swap mechanics inline in `actFromTechniqueWithId` — challenge vs duel context
 

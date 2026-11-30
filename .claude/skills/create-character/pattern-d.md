@@ -926,6 +926,7 @@ Reference: `Reaction_04043`; phase sibling `Reaction_01045`; claim sibling `Reac
 
 | Card | Host | Target | Cost |
 |---|---|---|---|
+| `Reaction_05Cooper` (Vissenta) | Character | Owner only | None |
 | `Reaction_02059` (Cascade) | Risk in hand | Any controlled character | Wealth pay via entering-pay |
 | `Reaction_04053` (Leather Spaulders) | Attachment | Equipped host only | Engage this card |
 
@@ -945,11 +946,11 @@ Reference: `Reaction_04043`; phase sibling `Reaction_01045`; claim sibling `Reac
 
 No state / no JS / no `HIGH_PRIORITY` (wound canceled immediately on BeingWounded).
 
-Reference: `Reaction_02059`; attachment sibling `Reaction_04053`.
+Reference: `Reaction_05Cooper`; Risk sibling `Reaction_02059`; attachment sibling `Reaction_04053`.
 
 ### Wound Owner • Ignore Maneuver costs
 
-For CAD Vissenta `_05Cooper`: **`<i>Reaction</i> — When your participant at this location would activate a Maneuver, wound Vissenta • Ignore all costs.`**
+For CAD Vissenta v4.1 `_05Cooper41`: **`<i>Reaction</i> — When your participant at this location would activate a Maneuver, wound Vissenta • Ignore all costs.`**
 
 **Trigger:** `EventEnteringPayState` with `payStateType == PAY_STATE_USE_MANEUVER_FROM_COMBAT_CARD` (stDuelGetManeuverFromCombatCardCost — "would activate" is pre-pay, not `EventManeuverActivated`).
 
@@ -970,4 +971,4 @@ For CAD Vissenta `_05Cooper`: **`<i>Reaction</i> — When your participant at th
 
 No states / no JS. Do **not** hook `EventManeuverActivated` (too late — costs already paid).
 
-Reference: `Reaction_05Cooper`; pay-offer sibling `Reaction_01116b`; full-cost discount sibling `Action_01133`.
+Reference: `Reaction_05Cooper41`; pay-offer sibling `Reaction_01116b`; full-cost discount sibling `Action_01133`.
