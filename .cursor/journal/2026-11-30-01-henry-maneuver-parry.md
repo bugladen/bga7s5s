@@ -1,23 +1,25 @@
-# Maneuver_05Henry → +1 Parry (match printed Text)
+# Henry / Thomas Duelist Maneuver swap
 
 ## Ask
-Eddie: Maneuver_05Henry has changed. Check card text and update.
+Eddie: Maneuver_05Henry has changed → update from card Text.
+Follow-up: Conversely Maneuver_05Thomas has also changed → same.
 
 ## What / Why
-`_05Henry::$Text` already reads **Duelist Maneuver: +1 [Parry]. Put Carlo into play at this location.** Maneuver still did the old **Wound the adversary → muster** path.
+Printed effects swapped between the two Recruit Brutes:
 
-Updated `Maneuver_05Henry` to the Bruno `Maneuver_05Thomas` shape:
-- Name: `+1 Parry. Put Carlo into play at this location`
-- `EventDuelCalculateManeuverValues`: `$event->parry += 1` + explanation
-- `EventResolveManeuver`: muster at actor location (unchanged)
-- Dropped wound + adversary-liveness skip
+| Card | Name | Maneuver |
+|---|---|---|
+| `_05Henry` | Carlo | **+1 [Parry]. Put Carlo into play…** |
+| `_05Thomas` | Danno (was Bruno) | **Wound the adversary. Put Danno into play…** |
 
-Availability gates unchanged (IN_DUEL, Duelist actor via queryCard, owner on DUELING_LINE).
+`Maneuver_05Henry` was still wounding; flipped to Thomas/PlusOneParry shape (Calculate +1 Parry + Resolve muster).
 
-Also fixed `pattern-e.md` which still documented Henry as the wound+muster exemplar — would re-break this next time an agent mirrors the skill.
+`Maneuver_05Thomas` was still +1 Parry / Bruno; flipped to former Henry wound+muster shape, Name/comments → Danno. Also fixed leftover `Bruno cannot…` UserExceptions / WHY on `_05Thomas`.
+
+Skill docs (`pattern-e`, SKILL shape table, checklist 108, references) updated so agents don't re-swap them.
 
 ## Not touched
-Card stats / Traits / intervene / hand→play bans — only asked for Maneuver. Image vision also claimed Wound + different Riposte/Parry strip; trusted `$this->Text` per ask.
+Test comments still say "Bruno" in Reaction_01014 etc. — variable/comment fiction only, no Name assertion. Stats/Traits already matched Text on both cards.
 
 ## Unfinished
-No `Maneuver_05Henry` regression suite yet (Thomas/Coleman also lack dedicated suites).
+No dedicated Maneuver_05Henry / Maneuver_05Thomas regression suites.
