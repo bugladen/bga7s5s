@@ -20,9 +20,9 @@ class _05Thomas extends Brute implements IHasManeuvers
     {
         parent::__construct();
 
-        $this->Name = "Danno";
+        $this->Name = "Bruno";
         $this->Title = "Ruffian";
-        $this->Image = "05Thomas.v4.1.jpg";
+        $this->Image = "05Thomas.v3.jpg";
         $this->ExpansionName = "cad";
         $this->ExpansionNumber = 5;
         $this->CardNumber = 5;
@@ -33,12 +33,12 @@ class _05Thomas extends Brute implements IHasManeuvers
 
         $this->Resolve = 2;
         $this->Combat = 2;
-        $this->Finesse = 1;
+        $this->Finesse = 2;
         $this->Influence = 0;
         $this->DashedInfluence = true;
 
-        $this->Riposte = 0;
-        $this->Parry = 3;
+        $this->Riposte = 2;
+        $this->Parry = 0;
         $this->Thrust = 1;
 
         $this->Traits = [
@@ -51,9 +51,9 @@ class _05Thomas extends Brute implements IHasManeuvers
         ];
 
         $this->Text = "<p><b>Brute</b></p>
-<p>Danno cannot intervene.</p>
-<p>Danno cannot enter play from hand except during a duel.</p>
-<p><b>Duelist Maneuver</b>: Wound the adversary. Put Danno into play at this location.</p>";
+<p>Bruno cannot intervene.</p>
+<p>Bruno cannot enter play from hand except during a duel.</p>
+<p><b>Duelist Maneuver</b>: +1[Parry]. Put Bruno into play at this location.</p>";
 
         $this->resetCard();
 
@@ -62,7 +62,7 @@ class _05Thomas extends Brute implements IHasManeuvers
         ];
     }
 
-    // WHY: Play Brute is High Drama only — never during a duel. Danno's printed
+    // WHY: Play Brute is High Drama only — never during a duel. Bruno's printed
     // exception is the in-duel Maneuver (and other during-duel hand→play effects),
     // not the Brute menu action.
     public function canBePlayedAsBruteFromHand(): bool
@@ -82,7 +82,7 @@ class _05Thomas extends Brute implements IHasManeuvers
         // WHY: Penya hard-ban shape — predicate filters UI; eventCheck backstops bypass paths.
         if ($event instanceof EventCharacterIntervened && $event->newTargetId == $this->Id)
         {
-            throw new UserException("Danno cannot intervene.");
+            throw new UserException("Bruno cannot intervene.");
         }
 
         // WHY: At check time fromLocation is still empty; Location is still the pre-muster
@@ -96,7 +96,7 @@ class _05Thomas extends Brute implements IHasManeuvers
             && $this->Location == Game::LOCATION_HAND
             && ! $this->canEnterPlayFromHand($event->theah->game))
         {
-            throw new UserException("Danno cannot enter play from hand except during a duel.");
+            throw new UserException("Bruno cannot enter play from hand except during a duel.");
         }
     }
 }
