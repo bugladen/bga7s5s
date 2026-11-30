@@ -34,8 +34,8 @@ class Action_01055 extends RiskCityAction implements IAbilityThatTargetsCharacte
             $opposingCharacters = $theah->getCharactersAtLocation($character->Location);
             $opposingCharacters = array_filter($opposingCharacters, fn($character) => $character->isNotControlledByPlayer($playerId));
 
-            // WHY: countsAsEquippedWithRangedWeapon so a fiction (Eleanor) satisfies
-            // "if your performer is equipped with a Ranged Weapon" for this player.
+            // WHY: countsAsEquippedWithRangedWeapon — real Weapon+Ranged, or a
+            // controller fiction override, for this player's ability checks.
             if ($character->countsAsEquippedWithRangedWeapon($theah, $playerId) && (count($opposingCharacters) > 0))
             {
                 $validPerformers[] = $character;

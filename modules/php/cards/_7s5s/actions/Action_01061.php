@@ -26,8 +26,8 @@ class Action_01061 extends RiskAction
             return false;
 
         $characters = $theah->getCharactersInPlayByPlayerId($playerId);
-        // WHY: countsAsEquipped so a Ranged Weapon fiction (Eleanor) satisfies
-        // "equipped performer" for this player's own Well-Equipped Action.
+        // WHY: countsAsEquipped — real attachments, or a Ranged fiction override,
+        // for this player's own Well-Equipped Action.
         $characters = array_filter($characters, fn($character) => $character->countsAsEquipped($theah, $playerId) && $character->Engaged);
         return count($characters) > 0;
     }

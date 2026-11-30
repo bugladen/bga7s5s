@@ -34,8 +34,8 @@ class Maneuver_01055 extends Maneuver implements IRangedAbility
             return false;
         }
 
-        // WHY: same fiction hook as the City Action — participant may count as
-        // equipped without a real Ranged Weapon when this player is using the Maneuver.
+        // WHY: same hook as the City Action — real Weapon+Ranged or a controller
+        // fiction override when this player is using the Maneuver.
         return $actor->countsAsEquippedWithRangedWeapon($theah, $playerId);
     }
 

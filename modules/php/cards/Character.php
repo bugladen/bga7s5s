@@ -724,10 +724,10 @@ abstract class Character extends Card implements IHasTechniques
         return false;
     }
 
-    // WHY: Positive "equipped performer/character" gates (Well-Equipped Action) used
-    // to check Attachments only. A Ranged Weapon fiction (Eleanor) still means
-    // "equipped" for the acting player's own abilities. Do not invert this for
-    // "unequipped" requirements — "may" is permission for if-equipped benefits.
+    // WHY: Positive "equipped performer/character" gates (Well-Equipped Action).
+    // Chains through countsAsEquippedWithRangedWeapon so a future controller-only
+    // Ranged fiction still counts as "equipped" for the acting player's abilities.
+    // Do not invert for "unequipped" requirements — "may" is permission for if-equipped benefits.
     public function countsAsEquipped(Theah $theah, int $actingPlayerId = 0): bool
     {
         if (count($this->Attachments) > 0)
@@ -738,9 +738,9 @@ abstract class Character extends Card implements IHasTechniques
         return $this->countsAsEquippedWithRangedWeapon($theah, $actingPlayerId);
     }
 
-    // WHY: "equipped with a Weapon" (Well-Equipped Maneuver) includes a fiction that
-    // counts as a Ranged Weapon — Ranged Weapon ⊆ Weapon. Real Weapons stay via
-    // hasWeaponEquipped; the fiction only applies for the acting player's checks.
+    // WHY: "equipped with a Weapon" (Well-Equipped Maneuver) — real Weapons via
+    // hasWeaponEquipped; Ranged Weapon ⊆ Weapon so a fiction override of
+    // countsAsEquippedWithRangedWeapon still satisfies Weapon gates for the acting player.
     public function countsAsEquippedWithWeapon(Theah $theah, int $actingPlayerId = 0): bool
     {
         if ($this->hasWeaponEquipped($theah))
@@ -751,12 +751,11 @@ abstract class Character extends Card implements IHasTechniques
         return $this->countsAsEquippedWithRangedWeapon($theah, $actingPlayerId);
     }
 
-    // WHY: "equipped with a Ranged Weapon" gates (Long Shot, Vantage Point) used to
-    // walk Attachments inline. A character can count as equipped without a real
-    // attachment (Eleanor). $actingPlayerId is the player using the ability —
-    // fictions that say "while using your abilities" only apply for that player.
-    // A real Weapon+Ranged attachment still counts for anyone. This does not
-    // invent an attachment that can be engaged or destroyed.
+    // WHY: "equipped with a Ranged Weapon" gates (Long Shot, Vantage Point).
+    // Override for a controller-only fiction ("while using your abilities…") —
+    // $actingPlayerId is the player using the ability. A real Weapon+Ranged
+    // attachment still counts for anyone. This does not invent an attachment
+    // that can be engaged or destroyed (Katain still needs a real card id).
     public function countsAsEquippedWithRangedWeapon(Theah $theah, int $actingPlayerId = 0): bool
     {
         foreach ($this->Attachments as $attachmentId)

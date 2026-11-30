@@ -253,6 +253,25 @@ WHY skip `FakeAttachment`:
 
 Button shape: Draw/Pass (`Reaction_03028`, `Reaction_01146a`). Pass early-returns before `setUsed`.
 
+### After Owner equips a Ranged Weapon → Draw
+
+For Eleanor `_05Sniper43`: **"<b>Reaction:</b> After Eleanor equips a Ranged Weapon • Draw a card."**
+
+**Trigger:** `EventAttachmentEquipped`. Self only — `$event->characterId == $owner->Id` (Philip `Reaction_01039` shape, not Térence's any-character).
+
+**Gates:**
+
+1. `$this->isAvailable()` — once per day
+2. `cardInPlay` (plain Reaction — Home legal) + not discard/locker
+3. Attachment exists, not `FakeAttachment`
+4. `hasTrait("Weapon")` **and** `hasTrait("Ranged")` — "Ranged Weapon" matches `Character::countsAsEquippedWithRangedWeapon`
+
+**Buttons:** Draw/Pass (`Reaction_03028` / `Reaction_01146a`). Draw queues `createCardDrawnEvent` then `setUsed`. Pass does not `setUsed`. No states / no JS.
+
+Contrast: `Reaction_01146a` gates Weapon only (no Ranged) and any controlled character equipping for a Scheme owner. Contrast: `Reaction_03028` is location-scoped any-character equip.
+
+Reference: `Reaction_05Sniper43a`.
+
 ### After the Owner herself moves to a city location
 
 For "After <Owner> moves to a city location • Reaction: do X" (`_03025` Angeline). The trigger filter is the OPPOSITE of `Reaction_03016b` — gate on `cardId == $owner->Id`, not `!=`. The full gate set:
@@ -855,7 +874,7 @@ Reference: `Reaction_04031`; fuller sibling `Reaction_01203`.
 
 ### Challenge issued here or adjacent → wound one participant
 
-For Eleanor `_05Sniper`: **"<b>Reaction:</b> When a challenge is issued at this location or an adjacent one • Wound the challenger or the challenged character."**
+For Eleanor `_05Sniper` / `_05Sniper43`: **"<b>Reaction:</b> When a challenge is issued at this location or an adjacent one • Wound the challenger or the challenged character."**
 
 **Trigger:** `EventChallengeIssued` (Odette `Reaction_03027b` — issued, before intervention). Not `EventChallengeAccepted`. Fields: `$event->challengerId`, `$event->defenderId`. The challenge location is the challenger's `Location` (both participants are there when it is issued). Skip `$event->canceled`.
 
@@ -876,7 +895,7 @@ She may wound herself when she is a participant. The text does not exclude that.
 
 No states / no JS.
 
-Reference: `Reaction_05Sniper`.
+Reference: `Reaction_05Sniper` / `Reaction_05Sniper43b`.
 
 ### End of High Drama → claim uncontrolled location
 

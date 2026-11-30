@@ -193,7 +193,7 @@ Contrast **"you may consider <Owner> equipped with a Ranged Weapon"** below — 
 
 ### Consider equipped with a Ranged Weapon
 
-For **"While using your abilities, you may consider <Owner> to be equipped with a Ranged Weapon"** (`_05Sniper` Eleanor):
+For **"While using your abilities, you may consider <Owner> to be equipped with a Ranged Weapon"** (`_05Sniper` Eleanor; `_05Sniper43` dropped this for an equip→draw Reaction):
 
 This is a boolean fiction for "if equipped with a Ranged Weapon" gates. It is **not** a FakeAttachment (those show up for unequip, engage, destroy, and opponent checks) and **not** Rena's Weapon count-transition (that changes a stat while a real Weapon is attached).
 

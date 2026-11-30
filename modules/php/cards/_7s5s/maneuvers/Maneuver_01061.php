@@ -27,8 +27,8 @@ class Maneuver_01061 extends Maneuver
             $event->explanations[] = sprintf($event->theah->game->translate("%s adds 1 Riposte."), $owner->getInjectCode());
 
             $actor = $event->theah->getCharacterById($event->actorId);
-            // WHY: countsAsEquippedWithWeapon so a Ranged Weapon fiction (Eleanor)
-            // satisfies "equipped with a Weapon" for this player's Maneuver.
+            // WHY: countsAsEquippedWithWeapon — real Weapons, or a Ranged fiction
+            // override, for this player's Maneuver.
             if ($actor->countsAsEquippedWithWeapon($event->theah, $owner->ControllerId))
             {
                 $game = $event->theah->game;

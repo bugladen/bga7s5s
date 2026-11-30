@@ -106,7 +106,7 @@ Printed (Dietrich Blade `_05Excalibur` PTv0.4.3): **`<b>Reaction:</b> When the e
 
 **CAD free co-printed `Technique: +1 [Riposte]`:** Pattern E plain free Technique. Prototype CAD → own class with plain Name/explanations (`Technique_05Excalibur`), same `IN_DUEL`-only availability as `Technique_PlusOneRiposte` (Riposte has no challenge-threat branch). Do **not** `PlusOneRiposte` + `setId` on CAD test cards — that class wraps `clienttranslate` / `translate()`.
 
-References: `Reaction_05Excalibur` (canonical), `Reaction_05Sniper` (`wound-{id}` buttons), `Reaction_01022` (ChallengeIssued AttachmentReaction bones — engage/location shape only), `Technique_PlusOneRiposte` / `Technique_05Robin` (CAD plain-string Technique sibling).
+References: `Reaction_05Excalibur` (canonical), `Reaction_05Sniper` / `Reaction_05Sniper43b` (`wound-{id}` buttons), `Reaction_01022` (ChallengeIssued AttachmentReaction bones — engage/location shape only), `Technique_PlusOneRiposte` / `Technique_05Robin` (CAD plain-string Technique sibling).
 
 ### Engage as a cost — gate the trigger on `! $owner->Engaged`
 

@@ -527,7 +527,7 @@ class Reaction_04020 extends RiskReaction implements IAbilityThatTargetsCharacte
 
     private function hasRangedWeaponEquipped(Character $character, Theah $theah, int $actingPlayerId): bool
     {
-        // WHY: Character hook — real Weapon+Ranged, or a controller fiction such as Eleanor.
+        // WHY: Character hook — real Weapon+Ranged, or a controller fiction override.
         return $character->countsAsEquippedWithRangedWeapon($theah, $actingPlayerId);
     }
 
