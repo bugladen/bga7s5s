@@ -4,16 +4,14 @@ namespace Bga\Games\SeventhSeaCityOfFiveSails\cards\faf\reactions;
 
 use Bga\GameFramework\UserException;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\Character;
-use Bga\Games\SeventhSeaCityOfFiveSails\cards\IAbilityThatTargetsCharacters;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\reactions\CardReaction;
 use Bga\Games\SeventhSeaCityOfFiveSails\EventFactory;
 use Bga\Games\SeventhSeaCityOfFiveSails\Game;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\Event;
-use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventCharacterTargeted;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventSorcererAbilityPlayed;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\Theah;
 
-class Reaction_03001 extends CardReaction implements IAbilityThatTargetsCharacters
+class Reaction_03001 extends CardReaction
 {
     public function __construct()
     {
@@ -42,28 +40,6 @@ class Reaction_03001 extends CardReaction implements IAbilityThatTargetsCharacte
         $array[] = $this->createButtonProperty($theah->game, $theah->game->translate('Pass'), 'pass');
 
         return $array;
-    }
-
-    public function isValidTargetForAbility(Game $game, Character $character): array
-    {
-        $cesca = $this->getOwningCharacter($game->theah);
-
-        if ($character->ControllerId == $cesca->ControllerId)
-        {
-            return [false, $game->translate("You cannot wound a character that is controlled by you.")];
-        }
-
-        if ($character->Location != $cesca->Location)
-        {
-            return [false, $game->translate("Character is not at Cesca's location.")];
-        }
-
-        if (! $character->canBeWoundedByOpponentAbilities())
-        {
-            return [false, $game->translate("Opponents' abilities cannot wound this character.")];
-        }
-
-        return [true, ""];
     }
 
     public function handleEvent(Event $event)
@@ -98,20 +74,6 @@ class Reaction_03001 extends CardReaction implements IAbilityThatTargetsCharacte
             $transition = EventFactory::createReactionTransitionEvent($cesca->ControllerId, $cesca->Id, $this->Id);
             $event->theah->queueEvent($transition);
         }
-
-        if ($event instanceof EventCharacterTargeted && $event->abilityId == $this->Id && ! $event->canceled)
-        {
-            $cesca = $this->getOwningCharacter($event->theah);
-            $target = $event->theah->getCharacterById($event->targetId);
-            if ($cesca === null || $target === null)
-            {
-                return;
-            }
-
-            $woundEvent = EventFactory::createCharacterBeingWoundedEvent($target->Id, $cesca->Id, 1, $cesca->getInjectCode(), $this->Id);
-            $woundEvent->batchId = $event->batchId ?? $event->theah->game->getNextEventBatchId();
-            $event->theah->queueEvent($woundEvent);
-        }
     }
 
     public function performReaction(Game $game, int $state, string $internalId, string $reactionId): void
@@ -129,23 +91,14 @@ class Reaction_03001 extends CardReaction implements IAbilityThatTargetsCharacte
                 throw new UserException($game->translate("Invalid character to wound."));
             }
 
-            [$isValid, $errorMessage] = $this->isValidTargetForAbility($game, $target);
+            // WHY: Printed text is "Wound an opposing character" — no "target". Do not
+            // emit EventCharacterTargeted / IAbilityThatTargetsCharacters (Vittoria,
+            // Cloud Bottle, UL). Wound directly like Sniper Eleanor.
+            [$isValid, $errorMessage] = $this->isValidWoundCandidate($game, $target);
             if (! $isValid)
             {
                 throw new UserException($errorMessage);
             }
-
-            // WHY: Fire targeting alone here. The wound emits from handleEvent only when
-            // EventCharacterTargeted survives (Cloud Bottle / UL / Maryam cancel that hook).
-            $targetedEvent = EventFactory::createCharacterTargetedEvent(
-                $cesca->ControllerId,
-                $target->Id,
-                $cesca->Id,
-                $this->Id
-            );
-            $targetedEvent->batchId = $game->getNextEventBatchId();
-            $game->theah->eventCheck($targetedEvent);
-            $game->theah->queueEvent($targetedEvent);
 
             $game->notify->all("message", clienttranslate('${reaction_inject_code}: ${player_name} used City Reaction to wound ${character_inject_code}.'), [
                 "reaction_inject_code" => $cesca->getInjectCode(),
@@ -153,10 +106,44 @@ class Reaction_03001 extends CardReaction implements IAbilityThatTargetsCharacte
                 "character_inject_code" => $target->getInjectCode(),
             ]);
 
+            $woundEvent = EventFactory::createCharacterBeingWoundedEvent(
+                $target->Id,
+                $cesca->Id,
+                1,
+                $cesca->getInjectCode(),
+                $this->Id
+            );
+            $game->theah->eventCheck($woundEvent);
+            $game->theah->queueEvent($woundEvent);
+
             $this->setUsed($game->theah, true);
         }
 
         $game->gamestate->nextState("done");
+    }
+
+    // WHY not isValidTargetForAbility: that name belongs to IAbilityThatTargetsCharacters.
+    // Printed reaction never says "target".
+    private function isValidWoundCandidate(Game $game, Character $character): array
+    {
+        $cesca = $this->getOwningCharacter($game->theah);
+
+        if ($character->ControllerId == $cesca->ControllerId)
+        {
+            return [false, $game->translate("You cannot wound a character that is controlled by you.")];
+        }
+
+        if ($character->Location != $cesca->Location)
+        {
+            return [false, $game->translate("Character is not at Cesca's location.")];
+        }
+
+        if (! $character->canBeWoundedByOpponentAbilities())
+        {
+            return [false, $game->translate("Opponents' abilities cannot wound this character.")];
+        }
+
+        return [true, ""];
     }
 
     private function getOpposingCharactersAtLocation(Theah $theah, Character $cesca): array
