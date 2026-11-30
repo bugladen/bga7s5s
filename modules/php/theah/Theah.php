@@ -420,6 +420,21 @@ class Theah
 
     public function runEvents(bool $skipTransitions = false)
     {
+        // WHY: Coalesce locationInfluenceTotalsUpdated to one notify per drain.
+        // Per-event notify was fine for single moves, but the last High Drama Pass
+        // auto-chains HD end → Plunder → Dusk cleanup in one request. Dusk alone
+        // queues a CardMoved (home) + CardEngaged per character/attachment — each
+        // used to re-send the full locationInfluenceTotals map and push the BGA
+        // 128k notification packet over the limit (game stuck on Pass).
+        $influenceTotalsDirty = false;
+        $flushInfluenceTotals = function () use (&$influenceTotalsDirty): void {
+            if (! $influenceTotalsDirty) {
+                return;
+            }
+            $influenceTotalsDirty = false;
+            $this->game->notifyLocationInfluenceTotals();
+        };
+
         while (true) 
         {
             // WHY: First — promote First Player's chosen reaction (runImmediately) ahead of
@@ -447,6 +462,7 @@ class Theah
                             continue;
                         }
 
+                        $flushInfluenceTotals();
                         $this->game->gamestate->changeActivePlayer($firstPlayerId);
                         // WHY: Opponents only see the status bar; log the same fogged
                         // button labels so everyone knows what is on the table.
@@ -505,10 +521,10 @@ class Theah
             if ($event->runEventHubAfterCards)
                 $this->handleEvent($event);
 
-            // WHY: After hub+cards so Location/Engaged/Controller are final. Replaces
-            // turn-end refresh — labels track board as characters move in/out of city.
+            // WHY: After hub+cards so Location/Engaged/Controller are final. Mark dirty
+            // instead of notifying immediately — see $flushInfluenceTotals above.
             if ($this->game->eventAffectsLocationInfluenceTotals($event)) {
-                $this->game->notifyLocationInfluenceTotals();
+                $influenceTotalsDirty = true;
             }
 
             foreach ($this->cards as $card) {
@@ -585,6 +601,7 @@ class Theah
                     $this->game->recordEndOfGameStats(Game::VICTORY_ASSASSINATION);
                 }
 
+                $flushInfluenceTotals();
                 $this->game->gamestate->nextState($event->transition);
                 return;
             }
@@ -600,6 +617,8 @@ class Theah
         }
 
         $this->restoreCanonicalActivePlayer($skipTransitions);
+
+        $flushInfluenceTotals();
 
         if ($skipTransitions) return;
 
@@ -1534,6 +1553,20 @@ class Theah
 
     function cardInCity(Card $card): bool
     {
+        // WHY: card_location is authority (see repairDiscardPileLocations). parkCard /
+        // moveCardInDeck can leave Card->Location stale at a city site while the
+        // row sits in City Deck / Discard / Purgatory. City-site Forceds (Festival
+        // of Fools, Equal Claim) must not fire from those ghosts.
+        $deck = $this->game->getGameDeckObject();
+        if ($deck !== null && is_callable([$deck, 'getCard']))
+        {
+            $row = $deck->getCard($card->Id);
+            if (is_array($row) && isset($row['location']) && $row['location'] !== '')
+            {
+                return $this->locationInCity((string) $row['location']);
+            }
+        }
+
         return $this->locationInCity($card->Location);
     }
 

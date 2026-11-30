@@ -1433,6 +1433,8 @@ trait UtilitiesTrait
 
     public function notifyLocationInfluenceTotals(): void
     {
+        // WHY: Call sites should prefer Theah::runEvents dirty-flag coalesce.
+        // Direct calls (setup / rare one-offs) still send a single map.
         $this->notify->all("locationInfluenceTotalsUpdated", '', [
             'locationInfluenceTotals' => $this->getLocationInfluenceTotalsData(),
         ]);

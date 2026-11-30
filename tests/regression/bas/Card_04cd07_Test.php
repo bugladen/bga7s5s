@@ -85,6 +85,17 @@ class Card_04cd07_Test extends TestCase
                 $world->fireOn($card, $end);
                 Assert::count(0, $world->theah->queuedOfType(EventCardDrawn::class), 'discarded');
             },
+
+            // WHY: Same silent gate as discard — City Deck is not a city site.
+            // Guarding against Location-property drift ghosts that still say Forum.
+            'end of high drama is silent while still in the City Deck' => function () {
+                $world = new TestWorld();
+                $card = $world->placeCard(new _04cd07(), Game::LOCATION_CITY_DECK, 0);
+                $world->placeCharacter(new GenericCharacter('Mine'), Game::LOCATION_CITY_FORUM, 2);
+                $end = new EventHighDramaPhaseEnd();
+                $world->fireOn($card, $end);
+                Assert::count(0, $world->theah->queuedOfType(EventCardDrawn::class), 'in deck');
+            },
         ];
     }
 }

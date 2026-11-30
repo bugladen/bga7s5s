@@ -896,6 +896,22 @@ class Game
                 return $rows;
             }
 
+            // WHY: Theah::cardInCity prefers deck-row location over Card->Location
+            // (parkCard / moveCardInDeck drift). Mirror Location from dbCards.
+            public function getCard($id): ?array
+            {
+                foreach ($this->game->dbCards as $card) {
+                    if ((int) $card->Id === (int) $id) {
+                        return [
+                            'id' => $card->Id,
+                            'location' => $card->Location,
+                            'location_arg' => $card->ControllerId,
+                        ];
+                    }
+                }
+                return null;
+            }
+
             public function getPlayerHand($playerId): array
             {
                 return $this->getCardsInLocation(Game::LOCATION_HAND, $playerId);
