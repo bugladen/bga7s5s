@@ -95,6 +95,7 @@ Parse the printed comparison literally — the operator **and which side has mor
 | "your participant has more … than the adversary" / "more … than" (participant subject) | `$actor->ModifiedX > $adversary->ModifiedX` |
 | **"the adversary has more … than your participant"** | `$adversary->ModifiedX > $actor->ModifiedX` — **do not** invert to actor-greater (`_05Glass`) |
 | "equal or greater … than" / "equal or lower … than" (on the *target*) | `>=` / `<=` |
+| **"adversary has equal or more Renown than you"** | `$game->getPlayerReknown($adversary->ControllerId) >= $game->getPlayerReknown($playerId)` — Renown is a **player** resource, not `Modified*` / card `$Reknown` (`Maneuver_05Glass51`) |
 
 ```php
 $actor = $theah->getDuelRoundActor();
@@ -105,9 +106,12 @@ return $actor->ModifiedInfluence > $adversary->ModifiedInfluence;
 return $adversary->ModifiedInfluence > $actor->ModifiedInfluence;
 // "equal or greater Influence than" → >=
 return $actor->ModifiedInfluence >= $adversary->ModifiedInfluence;
+// "adversary has equal or more Renown than you" → player Renown >=
+return $theah->game->getPlayerReknown($adversary->ControllerId)
+    >= $theah->game->getPlayerReknown($playerId);
 ```
 
-Use **modified** stats (`ModifiedInfluence`, `ModifiedFinesse`, etc.), not the printed base — the comparison must honor live modifiers. Bullet-**If** comparisons are **availability filters** (hide when false), not silent resolve no-ops — same discipline as A.4 / A.6. Reference: `Maneuver_01115` (Finesse comparison), `Maneuver_03008` / `Maneuver_01033` (actor "more" → `>`), `Maneuver_05Glass` (adversary "more" → inverted `>`), `Maneuver_03033` ("equal or greater" → `>=`), `Technique_01196` (equal-or-greater Combat+Influence).
+Use **modified** stats (`ModifiedInfluence`, `ModifiedFinesse`, etc.), not the printed base — the comparison must honor live modifiers. **Exception:** printed **Renown** (victory resource) uses `getPlayerReknown` on controllers — do not invent `ModifiedRenown` or compare card `$Reknown` tokens. Bullet-**If** comparisons are **availability filters** (hide when false), not silent resolve no-ops — same discipline as A.4 / A.6. Reference: `Maneuver_01115` (Finesse comparison), `Maneuver_03008` / `Maneuver_01033` (actor "more" → `>`), `Maneuver_05Glass` (adversary "more" → inverted `>`), `Maneuver_05Glass51` (player Renown `>=`), `Maneuver_03033` ("equal or greater" → `>=`), `Technique_01196` (equal-or-greater Combat+Influence).
 
 When the resolve effect wounds the adversary, also gate availability on `! $theah->game->characterIsInDiscardOrLocker($adversary)` so the maneuver is not offered against an already-destroyed opponent.
 
