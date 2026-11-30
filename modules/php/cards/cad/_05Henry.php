@@ -21,8 +21,8 @@ class _05Henry extends Brute implements IHasManeuvers
         parent::__construct();
 
         $this->Name = "Carlo";
-        $this->Title = "Blaggard";
-        $this->Image = "05Henry.v4.1.jpg";
+        $this->Title = "Blackguard";
+        $this->Image = "05Henry.v4.jpg";
         $this->ExpansionName = "cad";
         $this->ExpansionNumber = 5;
         $this->CardNumber = 4;
@@ -33,19 +33,20 @@ class _05Henry extends Brute implements IHasManeuvers
 
         $this->Resolve = 2;
         $this->Combat = 2;
-        $this->Finesse = 2;
+        $this->Finesse = 1;
         $this->Influence = 0;
         $this->DashedInfluence = true;
 
-        $this->Riposte = 2;
-        $this->Parry = 0;
+        $this->Riposte = 0;
+        $this->DashedRiposte = true;
+        $this->Parry = 3;
         $this->Thrust = 1;
 
         $this->Traits = [
             "Red Hand",
             "Thug",
             "Recruit",
-            "Seaborn",
+            "Vodacce",
             "Unique",
             "Brute",
         ];
@@ -53,7 +54,7 @@ class _05Henry extends Brute implements IHasManeuvers
         $this->Text = "<p><b>Brute</b></p>
 <p>Carlo cannot intervene.</p>
 <p>Carlo cannot enter play from hand except during a duel.</p>
-<p><b>Duelist Maneuver</b>: +1 [Parry]. Put Carlo into play at this location.</p>";
+<p><b>Duelist Maneuver</b>: Wound the adversary. Put Carlo into play at this location.</p>";
 
         $this->resetCard();
 
