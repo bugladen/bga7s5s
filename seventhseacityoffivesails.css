@@ -826,6 +826,108 @@ body._7sfs-halloween {
     display: none;
 }
 
+/* WHY: CITY_CHRISTMAS top clearance — sleigh (~53px) lands on the top wall and
+   the speech balloon sits above it. Default #city margin-top 20px only clears
+   the tree crowns. MUST be #city._7sfs-city-christmas — a bare class loses to
+   #city { margin: 20px 0 ... } (ID > class), so earlier 78/120/160 bumps did
+   nothing visible. */
+#city._7sfs-city-christmas {
+    margin-top: 80px;
+}
+
+/* WHY: Santa flyby — absolute on #city, anchored at 0,0; Holiday.js moves it
+   with transform:translate (not left/top). WHY transform: left/top transitions
+   were jumping to the end pose on refresh (enter/exit invisible; only the
+   parked center read). Transform tweening matches modern animation practice
+   and leaves left/top free. Sprite child owns scaleX so facing doesn't mirror
+   the speech balloon. visibility toggled in JS so the pre-boot anchor isn't
+   seen at the city origin. */
+#city-christmas-sleigh {
+    display: none;
+    position: absolute;
+    top: 0;
+    left: 0;
+    box-sizing: border-box;
+    width: 200px;
+    height: 53px;
+    pointer-events: none;
+    visibility: hidden;
+    transform: translate(-220px, -72px);
+    will-change: transform;
+    /* WHY: Above city chrome / player panels while crossing the browser stage;
+       still under typical BGA menu stacking. */
+    z-index: 20;
+}
+
+._7sfs-city-christmas #city-christmas-sleigh {
+    display: block;
+}
+
+#city-christmas-sleigh-sprite {
+    position: absolute;
+    inset: 0;
+    background-image: url('img/holiday/christmas/santa-sleigh.png');
+    background-size: contain;
+    background-repeat: no-repeat;
+    background-position: center bottom;
+    /* WHY: Soft bob while parked / flying — top not transform so JS scaleX stays free. */
+    animation: _7sfs-christmas-sleigh-bob 0.7s ease-in-out infinite;
+}
+
+#city-christmas-sleigh-balloon {
+    display: none;
+    position: absolute;
+    left: 50%;
+    bottom: calc(100% + 6px);
+    transform: translateX(-50%);
+    box-sizing: border-box;
+    /* WHY: Longer SANTA_LINES (e.g. Angelo present) overflowed at 160px + nowrap.
+       Wrap inside a wider cap so the bubble grows with the quip. */
+    width: max-content;
+    max-width: 280px;
+    padding: 6px 10px;
+    background: #fffef8;
+    color: #1a1510;
+    border: 2px solid #1a1510;
+    border-radius: 12px;
+    font-family: Georgia, 'Times New Roman', serif;
+    font-size: 11px;
+    font-weight: bold;
+    line-height: 1.3;
+    white-space: normal;
+    text-align: center;
+    z-index: 1;
+}
+
+#city-christmas-sleigh-balloon::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 100%;
+    margin-left: -6px;
+    border: 6px solid transparent;
+    border-top-color: #fffef8;
+}
+
+#city-christmas-sleigh-balloon::before {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 100%;
+    margin-left: -8px;
+    border: 8px solid transparent;
+    border-top-color: #1a1510;
+}
+
+._7sfs-city-christmas #city-christmas-sleigh-balloon._7sfs-christmas-sleigh-balloon-visible {
+    display: block;
+}
+
+@keyframes _7sfs-christmas-sleigh-bob {
+    0%, 100% { margin-top: 0; }
+    50% { margin-top: -3px; }
+}
+
 /* WHY: CITY_CHRISTMAS === 1 adds _7sfs-city-christmas on #city (Holiday.js).
    Circular turret chrome stays 33×33 (same FLIP origins). Tree is a ::after
    sprite — taller than the disc, overflow visible — so the star/crown sticks

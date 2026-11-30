@@ -500,6 +500,12 @@
                         <div id="city-christmas-lights-bottom" class="_7sfs-christmas-lights-strand _7sfs-christmas-lights-bottom"></div>
                         <div id="city-christmas-lights-left" class="_7sfs-christmas-lights-strand _7sfs-christmas-lights-left"></div>
                     </div>
+                    <!-- WHY: Santa flyby shell — Holiday.js animates left/top. Sprite is
+                         a child so scaleX facing doesn't mirror the speech balloon. -->
+                    <div id="city-christmas-sleigh" aria-hidden="true">
+                        <div id="city-christmas-sleigh-sprite"></div>
+                        <div id="city-christmas-sleigh-balloon"></div>
+                    </div>
                     <!-- WHY: CITY_CHRISTMAS snow on Stone grey wall chrome. Paint is
                          pure CSS on this layer; gap drifts are separate (::before on
                          locations). Top tabs z-index 1 above snow; lights (2) may

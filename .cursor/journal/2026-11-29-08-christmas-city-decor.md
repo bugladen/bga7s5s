@@ -35,7 +35,7 @@ Eddie asked for C9-style outdoor strings along all 4 city walls (the black `#cit
 - JS measures strand length via offsetWidth/Height (BGA zoom lesson from Halloween chase — not GBR), places ~14px-spaced bulbs, SVG wire with quadratic sag
 - WHY sagSign per wall: hang must read as outdoor / exterior. Left wall sags left (negative); others sag toward the outside of the strand box
 - WHY CORNER_INSET 20px: towers are 33px @ -11px; inset keeps bulbs from painting over the tree discs. Towers z-index 2 over lights z-index 1
-- Colors cycle red/green/gold/blue/white; soft matching box-shadow glow; staggered opacity/brightness twinkle
+- Colors cycle red/green/gold/blue/orange (white dropped — washes out on snow); soft matching box-shadow glow; staggered opacity/brightness twinkle
 - Pure CSS repeating gradients were considered — rejected because fixed bulb counts don't adapt to player-count city widths, and sag per wall is awkward without per-bulb positions
 
 ## Snow drifts
@@ -196,3 +196,59 @@ Eddie: Christmas chase characters run off the edge of the table.
 - Reserve Yukon's ahead overhang in endpoints: `leftX = PAD + YUKON_AHEAD_LEFT`, `rightX = width - (YUKON_AHEAD_RIGHT + YUKON_W) - PAD`. Constants shared with `aheadOf` so offset drift can't reintroduce the bug.
 - WHY not shrink the ahead gaps instead: the staggered pack read is intentional; shortening the travel range keeps formation.
 - Scenery `overflow: hidden` as belt-and-suspenders (clip if a future offset misses).
+
+## Follow-up: Santa sleigh flyby on city top wall
+Eddie: when Christmas is active, Santa + full reindeer team enter stage left, land center of top wall, speech balloon after 3s ("Still naughty!" from a string array), then after 3s more take off and exit stage right. Later: appear immediately on load; 1 minute before next visit. Also noted padding above city may be needed for the sleigh.
+
+### Approach
+- Shell in Templates.js: `#city-christmas-sleigh` with sprite + balloon children. WHY sprite is a child: native art faces left; `scaleX(-1)` for rightward travel must not mirror the speech text.
+- Asset: AI gen on green chroma → GDI+ G-dominant key + fringe + tight ~1.5% crop → `santa-sleigh.png` (1260×336). Base kept as `santa-sleigh-base.jpg`. Nine reindeer single-file (Rudolph lead) + Santa waving — wide aspect reads at ~200×53 on the wall.
+- `setupChristmasSleigh()` from `setupHolidayFeatures`. Sequence: snap off-stage left at fly height → ease to center/land → park 3s → random line from `SANTA_LINES` → speech 3s → hide balloon → ease off stage right at fly height → wait 60s → repeat.
+- WHY immediate first `visit()` (no boot delay): Eddie wants Santa on screen load. WHY fixed 60s between visits (not random 18–35s): treat, not airshow.
+- `SANTA_LINES = [_('Still naughty!')]` — push more strings anytime; `pickLine()` is random each visit.
+- CSS: `._7sfs-city-christmas { margin-top: 78px }` — default 20px only cleared tree crowns; sleigh (~53px) + balloon need sky above the wall. z-index 4 above towers/lights.
+- Speech balloon: classic white bubble with ::before/::after tail; toggled via `_7sfs-christmas-sleigh-balloon-visible`.
+
+### Unfinished / watch
+- Live visual: land top (-48) / fly top (-72) / 200px width may need nudge once Eddie sees it on BGA; margin-top 78 may be tight or generous depending on balloon height.
+
+### Follow-up: first refresh flyby broken, 1-min revisit OK
+Eddie screenshot: on refresh sleigh hugs stage left / doesn't center or exit cleanly; after the 60s wait the next visit lands correctly.
+
+### Cause
+`visit()` ran immediately while `#city` still had a stub layout width. `centerX` / `exitX` collapsed near 0 — short hop from off-left to left edge, exit barely moved. Second visit worked because the city was fully laid out.
+
+### Fix
+- Boot polls until `cityWidth >= SLEIGH_W * 2` and two consecutive 50ms readings match, then `visit()`. Still feels immediate (usually <300ms), no fixed delay.
+- Enter at `-SLEIGH_W`; exit at `width + SLEIGH_W` so the whole team clears the right wall.
+- `transitionend` only resolves on `left` (not also `top`) to avoid double-finish.
+
+### Follow-up: enter/exit still invisible after width fix
+Eddie: after width boot fix, center landing works but still doesn't start off stage left (x < 0) or exit stage right — pops at center.
+
+### Cause
+`left`/`top` CSS transitions were jumping to the end pose on refresh (enter + exit invisible; only the parked center read). Exact browser quirk unclear — Halloween chase only tweens `left` while already on-stage and uses a 50ms post-snap gap; Santa snapped off-stage and immediately tweened both `left` and `top` in the same tick.
+
+### Fix
+- Anchor shell at `left:0; top:0`; drive pose with `transform: translate(x, y)`. Sprite still owns `scaleX(-1)` facing.
+- 50ms wait after off-stage snap before enabling the transform transition (Halloween boot pattern).
+- `visibility: hidden` until posed off-stage left / again after exit — no pre-boot flash at city origin, no mid-wait flash.
+- Enter x = `-SLEIGH_W` (< 0); exit x = `cityWidth + SLEIGH_W` (past stage right).
+
+### Follow-up: Christmas top margin bumps did nothing
+Eddie: no noticeable difference after 78 → 120 → 160px margin-top.
+
+### Cause
+Rule was `._7sfs-city-christmas { margin-top: Npx }`. `#city { margin: 20px 0 ... }` (ID) beats a bare class, so the shorthand kept margin-top at 20px the whole time.
+
+### Fix
+`#city._7sfs-city-christmas { margin-top: 160px; }` — ID+class wins. WHY comment in CSS so nobody "simplifies" it back to a bare class.
+
+### Follow-up: stage left/right = browser edges
+Eddie: stage left/right means browser 0 and width, not the framework/#city edges.
+
+### Fix
+- Keep sleigh absolute under `#city` (transform pose).
+- Convert viewport X → city-local via `getBoundingClientRectIgnoreZoom(city).left` (fallback native GBR). `enterX = -cityLeft - SLEIGH_W`, `exitX = viewWidthLayout - cityLeft`. Landing still `(cityWidth - SLEIGH_W) / 2`.
+- `viewWidthLayout = innerWidth * (ignoreZoomWidth / nativeWidth)` so mobile autoscale keeps the exit on the real browser right edge.
+- z-index 20 so he paints over player panels while crossing the viewport.

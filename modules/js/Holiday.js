@@ -55,6 +55,7 @@ return declare('seventhseacityoffivesails.holiday', null, {
     {
         if (this.isHolidayChristmas()) {
             this.setupChristmasLights();
+            this.setupChristmasSleigh();
             // WHY: Duel chase boots from displayDuelTable — duel DOM isn't on the board yet.
             return;
         }
@@ -85,7 +86,8 @@ return declare('seventhseacityoffivesails.holiday', null, {
             this._christmasLightsResizeObserver = null;
         }
 
-        const COLORS = ['#e53935', '#43a047', '#fdd835', '#1e88e5', '#f5f5f5'];
+        // WHY: No white — washes out against the wall/gap snow drifts.
+        const COLORS = ['#e53935', '#43a047', '#fdd835', '#1e88e5', '#fb8c00'];
         const BULB_SPACING = 14;
         const SAG_PX = 7;
         // WHY: Clear the 33px Christmas-tree towers at the corners (towers sit at
@@ -233,6 +235,207 @@ return declare('seventhseacityoffivesails.holiday', null, {
             ro.observe(city);
             this._christmasLightsResizeObserver = ro;
         }
+    },
+
+    // WHY: CITY_CHRISTMAS ambient Santa flyby along the city top wall. Client-only.
+    // Enter stage left → land center of top wall → speech balloon → take off →
+    // exit stage right. Lines live in an array so new quips are one push away.
+    setupChristmasSleigh: function()
+    {
+        const sleigh = $('city-christmas-sleigh');
+        const sprite = $('city-christmas-sleigh-sprite');
+        const balloon = $('city-christmas-sleigh-balloon');
+        const city = $('city');
+        if (!sleigh || !sprite || !balloon || !city) {
+            return;
+        }
+
+        // WHY: Re-entry guard — setup() can refresh; don't stack flyby timers.
+        if (sleigh.dataset.sleighBooted === '1') {
+            return;
+        }
+        sleigh.dataset.sleighBooted = '1';
+
+        // Easy to extend — pick one at random each visit.
+        const SANTA_LINES = [
+            _('Everyone in this City is still at the top of the Naughty list!'),
+            _('I have a present for Angelo.... Is he here?'),
+            _('Carl Mathers is a naughty boy!'),
+        ];
+
+        const SLEIGH_W = 200;
+        // Native art faces left — flip for left→right travel.
+        const FACE_RIGHT = 'scaleX(-1)';
+        const FLY_TOP = -72;
+        const LAND_TOP = -48;
+        const ARRIVE_MS = 4500;
+        const DEPART_MS = 4000;
+        const PARK_MS = 3000;
+        // WHY: 3s was too short to read longer SANTA_LINES (Angelo quip); +1s.
+        const SPEECH_MS = 4000;
+        // WHY: Later visits wait a full minute so the flyby stays a treat.
+        const BETWEEN_MS = 60000;
+        // WHY: Eddie — first appearance 30–60s after load (not immediate).
+        const FIRST_DELAY_MS_MIN = 10000;
+        const FIRST_DELAY_MS_MAX = 30000;
+
+        const cityWidth = () => city.clientWidth || city.offsetWidth || 0;
+
+        // WHY: Sleigh is 200px; a real city (even 2-player) is far wider. First paint
+        // after refresh often reports a stub width — landing/exit then hug stage left
+        // (matches Eddie's report: first visit broken, 1-minute revisit fine).
+        const MIN_CITY_W = SLEIGH_W * 2;
+
+        // WHY: Eddie's "stage left/right" = browser viewport edges (0 / innerWidth),
+        // not #city edges. Sleigh is still absolute under #city, so convert viewport
+        // X → city-local translate via IgnoreZoom (same layout px as transform;
+        // native GBR breaks under BGA mobile autoscale — Halloween chase lesson).
+        const cityViewportRect = () => (typeof this.getBoundingClientRectIgnoreZoom === 'function'
+            ? this.getBoundingClientRectIgnoreZoom(city)
+            : city.getBoundingClientRect());
+
+        const viewWidthLayout = () => {
+            const ign = cityViewportRect();
+            const native = city.getBoundingClientRect();
+            // WHY: When autoscale zoom ≠ 1, innerWidth is viewport CSS px while
+            // IgnoreZoom left is layout px — scale so exit lines up with the
+            // real browser right edge.
+            const scale = native.width > 0 ? ign.width / native.width : 1;
+            return window.innerWidth * scale;
+        };
+
+        const viewportToCityX = (viewportX) => viewportX - cityViewportRect().left;
+
+        // Land on the center of the city top wall (city-local).
+        const centerX = () => Math.max(0, (cityWidth() - SLEIGH_W) / 2);
+
+        // Fully off the browser: left edge at -SLEIGH_W / at viewWidth.
+        const enterX = () => viewportToCityX(0) - SLEIGH_W;
+        const exitX = () => viewportToCityX(viewWidthLayout());
+
+        const pickLine = () => SANTA_LINES[Math.floor(Math.random() * SANTA_LINES.length)];
+
+        const hideBalloon = () => {
+            dojo.removeClass(balloon, '_7sfs-christmas-sleigh-balloon-visible');
+            balloon.innerHTML = '';
+        };
+
+        const showBalloon = () => {
+            balloon.innerHTML = pickLine();
+            dojo.addClass(balloon, '_7sfs-christmas-sleigh-balloon-visible');
+        };
+
+        const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+        // WHY: Pose via transform on the sleigh shell (sprite keeps scaleX facing).
+        // left/top CSS transitions were committing the end pose immediately on
+        // refresh — no visible enter/exit. Transform transitions tween reliably.
+        const applyPose = (x, y) => {
+            sleigh.style.transform = `translate(${x}px, ${y}px)`;
+        };
+
+        // WHY: Arrive keeps ease-in-out (settle onto the wall). Depart is linear —
+        // ease-in-out was visibly braking as he left stage right (Eddie: don't).
+        const moveTo = (x, y, durationMs, easing = 'ease-in-out') => new Promise((resolve) => {
+            if (!document.body.contains(sleigh)) {
+                resolve();
+                return;
+            }
+            let done = false;
+            const finish = () => {
+                if (done) {
+                    return;
+                }
+                done = true;
+                sleigh.removeEventListener('transitionend', onEnd);
+                // WHY: Commit the end pose into the style so the next transition:none
+                // snap doesn't fall back to the stylesheet's initial translate.
+                applyPose(x, y);
+                sleigh.style.transition = 'none';
+                resolve();
+            };
+            const onEnd = (event) => {
+                if (event.target !== sleigh || event.propertyName !== 'transform') {
+                    return;
+                }
+                finish();
+            };
+            sleigh.addEventListener('transitionend', onEnd);
+            sleigh.style.transition = `transform ${durationMs}ms ${easing}`;
+            applyPose(x, y);
+            setTimeout(finish, durationMs + 50);
+        });
+
+        const visit = async () => {
+            if (!document.body.contains(sleigh)) {
+                return;
+            }
+
+            hideBalloon();
+            sprite.style.transform = FACE_RIGHT;
+            sleigh.style.transition = 'none';
+            applyPose(enterX(), FLY_TOP);
+            // WHY: Force layout so the upcoming transform transition isn't coalesced
+            // into this off-stage snap (same lesson as Halloween chase boot).
+            void sleigh.offsetWidth;
+            sleigh.style.visibility = 'visible';
+
+            // WHY: 50ms gap after snap — Halloween chase uses this; same-tick
+            // transition:none → transition:transform was still jumping on refresh.
+            await wait(50);
+
+            await moveTo(centerX(), LAND_TOP, ARRIVE_MS);
+            if (!document.body.contains(sleigh)) {
+                return;
+            }
+
+            await wait(PARK_MS);
+            if (!document.body.contains(sleigh)) {
+                return;
+            }
+
+            showBalloon();
+            await wait(SPEECH_MS);
+            if (!document.body.contains(sleigh)) {
+                return;
+            }
+
+            hideBalloon();
+            await moveTo(exitX(), FLY_TOP, DEPART_MS, 'linear');
+            if (!document.body.contains(sleigh)) {
+                return;
+            }
+
+            // WHY: Hide while waiting so a layout blip can't flash him on-stage.
+            sleigh.style.visibility = 'hidden';
+            await wait(BETWEEN_MS);
+            visit();
+        };
+
+        // WHY: Poll until #city has a real laid-out width (two stable readings),
+        // then wait 30–60s before the first visit. Width gate still matters —
+        // without it a cold-load centerX was wrong even after a long delay if
+        // visit() somehow raced; cheap to keep.
+        let lastReadyW = -1;
+        const boot = () => {
+            if (!document.body.contains(sleigh)) {
+                return;
+            }
+            const width = cityWidth();
+            if (width < MIN_CITY_W) {
+                setTimeout(boot, 50);
+                return;
+            }
+            if (width !== lastReadyW) {
+                lastReadyW = width;
+                setTimeout(boot, 50);
+                return;
+            }
+            const firstDelay = FIRST_DELAY_MS_MIN
+                + Math.floor(Math.random() * (FIRST_DELAY_MS_MAX - FIRST_DELAY_MS_MIN));
+            setTimeout(visit, firstDelay);
+        };
+        boot();
     },
 
     // WHY: Deck-picker banner gets a festival blurb when Halloween is on.
