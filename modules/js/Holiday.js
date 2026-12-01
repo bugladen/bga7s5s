@@ -17,6 +17,9 @@
 // Only one holiday should be 1 at a time; Christmas wins if both are set.
 window.CITY_HALLOWEEN = 0;
 window.CITY_CHRISTMAS = 1;
+// WHY: Flip to 1 while tuning Santa — zeroes first/between delays so the flyby
+// starts as soon as #city width is ready. Leave 0 for production.
+window.SANTA_DEBUG_IMMEDIATE = 0;
 
 define(['dojo', 'dojo/_base/declare'], (dojo, declare) => {
 return declare('seventhseacityoffivesails.holiday', null, {
@@ -271,17 +274,16 @@ return declare('seventhseacityoffivesails.holiday', null, {
 
         // Easy to extend — pick one at random each visit.
         const SANTA_LINES = [
-            _('Everyone in Five Sails is at the top of the Naughty list!'),
             _('I have a present for Angelo... Is he here?'),
             _("The Red Hand Gang is in this City?  I'm not stopping here!"),
             _("Merry Christmas to all, and to all a good night!"),
             _("Ho, ho, ho!  Merry Christmas!"),
             _("Don't arrest those children. It was my fault. I gave them the toys."),
             _("Watch out for that dolly. She's a hardened criminal, I hear."),
-            _("Well, why's everybody standing around? There's work to be done. Load up the sleigh! Harness the team! Fetch my coat!"),
+
+            //From Carmello
             _("Buratino's been a naughty boy. Only coal for him this year!"),
             _("Prince of Thieves? Soline is getting dangerously close to being on the naughty list."),
-            _("Don't let them catch you. They'll take you away to the North Pole!"),
             _("Is El Gato on the naughty list? Ho, ho, ho! Of course not. The cat's in the bag!"),
             _("I gave Andriana a marionette once, she fashioned the wires into a garrot..."),
             _("Toy soldiers are wasted on Odette - she's already got her musketeers."),
@@ -295,6 +297,42 @@ return declare('seventhseacityoffivesails.holiday', null, {
             _("Urraca can have anything she wants! She's the only nice person in town!"),
             _("Penya, stay out of my sleigh!"),
             _("If you behave, Yevgeni, I'll even give you Rudolf's red syrneth nose!"),
+
+            //From Discord
+            _("Santa knows who's been Villainous and Heroic!"),
+            _("I know when you've Engaged, I know when you're En Garde, I know who has been Villainous, so be Heroic for goodness' sake!"),
+
+            //From Gemini
+            _("Ho, ho, ho! Navigating the five harbors without a Guild license is a risky business, even for an old sailor like me. Good thing the Flying Sleigh doesn't pay dockage fees!"),
+            _("You've got five quarters in this city, and not a single one of them agrees on who's been naughty or nice! Though I suppose when you're dealing with the Vodacce Princes and the Eisen Iron Guard, 'nice' is a relative term."),
+            _("I see plenty of locked doors, hidden coves, and secret passages down in the Sinker. Just remember, lads: I’m the only one permitted to sneak down chimneys in the dead of night!"),
+            _("To the fine fellows of the Explorer’s Society — leave the Syrneth artifacts under the floorboards tonight. I’m bringing clockwork toys, not ancient, world-ending relics!"),
+            _("Put away the rapiers, my friends! On Christmas Eve, the only 'riposte' I want to see is a polite 'thank you' for the ginger biscuits and warm cider!"),
+            _("Castille? Don't mind the red coat and the white beard, Father — I’m not a Sorcerer, I’m just very efficient with my logistics!"),
+            _("Merry Christmas to all, and to all a fair wind! Keep your powder dry, your cutlasses sharp, and your stockings hung by the hearth!"),
+            _("Now, my good Vendel friends, these gifts aren't an investment, there’s no Guild tax on them, and I won’t accept a promissory note! Just take the wooden train and say 'Merry Christmas' before I audit your ledgers!"),
+            _("I’ve seen some long scrolls in my time, Captain, but the ledger for the Brotherhood of the Coast is longer than the anchor chain on a Montaigne galleon! You're getting enough coal to fuel a foundry!"),
+            _("Ah, Monsieur le Marquis! Put down the velvet fan and step away from the mirror. No, Porté magic won't let you tear a hole in the fabric of reality just to peek inside your presents early!"),
+            _("Ho, ho, ho! Ussurans! Now here are folks who know how to handle a proper winter! Though I must admit, Matushka’s sleigh is a bit more terrifying than mine—fewer bells, more wolves!"),
+            _("Avalon? A bit of Sidhe Glamour in the air tonight, eh? Well, those fair folk can keep their illusions—my reindeer really do fly, and these peppermint sticks are entirely real!"),
+            _("Easy on the rum, lads! Leave out a mug of spiced cider and a mince pie instead, or Rudolph’s nose won't be the only thing glowing red by morning!"),
+            _("Mercenaries? Stand down, boys! You don’t need a musket or a halberd to guard the rooftops tonight—unless you’re trying to keep the neighborhood kids from spotting the sleigh!"),
+            _("Ah, Castille! My time in your City taught me a thing or two about your famous apple brandy. Let’s toast to the end of the year with a bottle of 'Granada'!"),
+            _("Five factions fighting for control of one city? Sounds like my workshop on the twenty-third of December when the elves run out of green paint!"),
+            _("Vodacce Fate Witches? Now see here, Signora — don't you go pulling on those red threads of fate to see what I put in your stocking! It ruins the surprise, and frankly, it gives me a terrible headache!"),
+            _("Five districts, a hundred canals, and twice as many bridges — and every single one of them has a tollbooth! Good thing Dasher and Dancer don't have to touch the cobblestones!"),
+            _("Swordsman's Guild? A lovely lunge, Master Swordsman, truly textbook! Though I think you'll find a candy cane is slightly less effective for parrying a Donovan riposte."),
+            _("I hear the spies in this city know every secret from Kirk to Charouse. Well, they can keep their whispers—I’m the only one who truly knows when you’ve been sleeping and knows when you’re awake!"),
+            _("A sea monster? Ho, ho, ho! Down, boy! Back to the depths with you! You're far too big for a stocking, and I certainly didn't pack enough peppermint for a creature of the deep!"),
+            _("Rose and Cross? Keep up the good deeds, my noble friends! You make my job much easier—though I must admit, you're terrible for the coal mining industry!"),
+            _("Now, now, gentlemen! If you're going to throw each other through the tavern windows, at least wait until I've finished putting the presents under the tree!"),
+
+            //Promo Codes
+            _("Merry Christmas from Pine Box Entertainment!  Use code 05Serenissima in your games to see the next Castille Leader card from the Cloak and Dagger expansion!"),
+            _("Merry Christmas from Pine Box Entertainment!  Use code 05Gary in your games to see the next Eisen Leader card from the Cloak and Dagger expansion!"),
+            _("Merry Christmas from Pine Box Entertainment!  Use code 05DabneyUS01 in your games to see the next Ussura Leader card from the Cloak and Dagger expansion!"),
+            _("Merry Christmas from Pine Box Entertainment!  Use code 05Cooper41 in your games to see the next Vodacce Leader card from the Cloak and Dagger expansion!"),
+            _("Merry Christmas from Pine Box Entertainment!  Use code 05Dandy43 in your games to see the next Montaigne Leader card from the Cloak and Dagger expansion!"),
         ];
 
         const SLEIGH_W = 200;
@@ -307,13 +345,16 @@ return declare('seventhseacityoffivesails.holiday', null, {
         const DEPART_MS = 4000;
         const METEOR_MS = 450;
         const PARK_MS = 3000;
-        // WHY: 3s was too short to read longer SANTA_LINES (Angelo quip); +1s.
-        const SPEECH_MS = 4000;
-        // WHY: Later visits wait a full minute so the flyby stays a treat.
-        const BETWEEN_MS_MIN = 60000;
-        const BETWEEN_MS_MAX = 120000;
-        // WHY: 2s after width-ready so Santa is obviously alive (was 10–30s).
-        const FIRST_DELAY_MS = 2000;
+        // WHY: Longer SANTA_LINES (promo codes / Vodacce-Eisen quip) need more
+        // dwell; was 4s, now 10s.
+        const SPEECH_MS = 10000;
+        // WHY: Later visits wait 2-3 minutes so the flyby stays a treat.
+        const BETWEEN_MS_MIN = 120000;
+        const BETWEEN_MS_MAX = 180000;
+        // WHY: Eddie — first visit 1–2 min after width-ready (was 2s for visibility
+        // testing; too in-your-face on every table boot).
+        const FIRST_DELAY_MS_MIN = 60000;
+        const FIRST_DELAY_MS_MAX = 120000;
 
         // WHY: Click-to-meteor invalidates the in-flight visit without cancelling
         // its Promises mid-flight (that hung the loop). Old moveTo finish checks
@@ -434,8 +475,19 @@ return declare('seventhseacityoffivesails.holiday', null, {
             setTimeout(finish, durationMs + 50);
         });
 
-        const betweenDelay = () => BETWEEN_MS_MIN
-            + Math.floor(Math.random() * (BETWEEN_MS_MAX - BETWEEN_MS_MIN));
+        // WHY: SANTA_DEBUG_IMMEDIATE skips the long waits so we can re-test enter/
+        // land/speech/exit without sitting through 1–3 minute timers.
+        const santaImmediate = window.SANTA_DEBUG_IMMEDIATE === 1;
+
+        const betweenDelay = () => santaImmediate
+            ? 0
+            : BETWEEN_MS_MIN
+                + Math.floor(Math.random() * (BETWEEN_MS_MAX - BETWEEN_MS_MIN));
+
+        const firstDelay = () => santaImmediate
+            ? 0
+            : FIRST_DELAY_MS_MIN
+                + Math.floor(Math.random() * (FIRST_DELAY_MS_MAX - FIRST_DELAY_MS_MIN));
 
         const visit = async () => {
             if (!document.body.contains(sleigh)) {
@@ -531,7 +583,7 @@ return declare('seventhseacityoffivesails.holiday', null, {
                 return;
             }
             booted = true;
-            setTimeout(visit, FIRST_DELAY_MS);
+            setTimeout(visit, firstDelay());
         };
         const boot = () => {
             if (!document.body.contains(sleigh)) {
