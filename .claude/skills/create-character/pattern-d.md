@@ -612,6 +612,30 @@ WHY no opponent-effect gate: text does not say "by an opponent's effect." WHY Co
 
 Reference: `Reaction_05Seadog`; move Decline sibling `Reaction_04041`; Covert location gate `Action_05Overcoat` / `Action_05DabneyUS01`.
 
+### Pressure at this location → +1 to your total
+
+Printed (Steward `_05Steward`): **"<b>Reaction:</b> When a pressure is initiated at this location • Add +1 to your total."**
+
+Button-based Pattern D on **`EventPressureOccuring`** — no state class / no JS. This is the **player-choice** +1 flag shape (Loyal / Wardogb), **not** Orel's unconditional Pattern A aura and **not** FunkyCheese's wound Reaction.
+
+| Piece | Notes |
+|---|---|
+| Trigger | `EventPressureOccuring` + `isAvailable()` |
+| Location | `$event->location == $owner->Location` ("at this location") |
+| Scope | Plain Reaction → Home legal; **no** Covert/City uncontrolled gate unless printed |
+| Initiator | Do **not** require `$event->playerId == owner.ControllerId` — "+1 to your total" also defends (Loyal / Wardog / Meeting) |
+| Flag | Mint a **new** `Game::*_PRESSURE_TYPE` power-of-two + `*_PLAYER_ID` global — do **not** reuse `WARDOG` / `LOYAL` / `OREL` |
+| Resolve | `setGlobalFlag(PRESSURE_TYPE, …)` + `globals->set(PLAYER_ID, controller)`; Pass does not `setUsed` |
+| Wire | `UtilitiesTrait::pressureLocation` add +1 outside the per-stat loop; delete player-id in `stNextPlayer`; mirror constants on `FakeGame` |
+
+WHY not Orel `_05Orel`: Orel's +1 is a **passive** (`handleEvent` sets the flag with no prompt). A printed **Reaction** needs Add+1 / Pass buttons and once-per-day `setUsed`.
+
+WHY not FunkyCheese: that Covert Reaction **wounds** — it must not mint a pressure-total bit.
+
+Covert adjacent sibling: Wardogb (`Reaction_05Wardogb`) — same flag machinery but Covert + adjacent City (not Owner's location).
+
+Reference: `Reaction_05Steward`; `Reaction_05Wardogb`; Risk Loyal `Reaction_03035`; Meeting Academics `Reaction_04035`.
+
 ### Covert pressure → wound Owner and target opposing non-Leader
 
 Printed (Geistliche Leichenberg `_05FunkyCheese`): **"<b>Covert Reaction:</b> When a pressure occurs at this location • Wound Leichenberg and target opposing non-Leader."**
@@ -620,7 +644,7 @@ Button-based Pattern D on **`EventPressureOccuring`** — no state class / no JS
 
 | Piece | Mirror | Notes |
 |---|---|---|
-| Trigger | Claude `Reaction_01184` / Wardogb `Reaction_05Wardogb` | `EventPressureOccuring` + `isAvailable()` |
+| Trigger | Claude `Reaction_01184` / Wardogb `Reaction_05Wardogb` / Steward `Reaction_05Steward` | `EventPressureOccuring` + `isAvailable()` |
 | Covert gate | Seadog / Wardogb / Valeri | `cardInCity` + city location **uncontrolled**; re-check in `performReaction` (claim mid-reaction must fail) |
 | Location | "at this location" | `$event->location == $owner->Location` |
 | Dual wound | Excalibur `Reaction_05Excalibur` | Wound **Owner first**, then chosen target; Pass does not `setUsed` |
@@ -632,11 +656,11 @@ Button-based Pattern D on **`EventPressureOccuring`** — no state class / no JS
 
 **Resolve:** Covert recheck → validate target → notify → `createCharacterBeingWoundedEvent` on Owner, then on target (`sourceId` = owner id, `abilityId` = reaction id) → `setUsed(true)`.
 
-WHY not Claude/Loyal/Wardogb `PRESSURE_TYPE` bits: those Reactions change the pressure total. This Reaction wounds characters mid-pressure; the pressure math continues normally after the reaction window.
+WHY not Claude/Loyal/Wardogb/Steward `PRESSURE_TYPE` bits: those Reactions change the pressure total. This Reaction wounds characters mid-pressure; the pressure math continues normally after the reaction window.
 
 WHY Excalibur order (self then target): printed "Wound Leichenberg and target …" — left-to-right. Self-wound may flip the Leader-vs-Owner Influence passive in the same batch.
 
-Reference: `Reaction_05FunkyCheese`; dual-wound sibling `Reaction_05Excalibur`; Covert pressure sibling `Reaction_05Wardogb`; target interface `Reaction_03001`.
+Reference: `Reaction_05FunkyCheese`; dual-wound sibling `Reaction_05Excalibur`; Covert pressure sibling `Reaction_05Wardogb`; +1-total sibling `Reaction_05Steward`; target interface `Reaction_03001`.
 
 ### Covert discard Discovery/Alquimia → wound opposing
 

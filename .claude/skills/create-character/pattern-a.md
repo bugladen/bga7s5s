@@ -1146,6 +1146,33 @@ Novel printed trait strings (e.g. **Razor** on Iago's scaffold) must also be add
 
 Reference: `_04033` Iago; participation sibling `_03028` Térence; equip-grant sibling `_03043`; opposing-tag sibling `Action_03013`.
 
+### Copy co-located controlled traits onto Owner
+
+Printed (Steward `_05Steward`): **"While you control a Diplomat or Merchant at Steward's location, they gain that trait."**
+
+**Grammar first:**
+
+| Phrase | Meaning |
+|---|---|
+| **"they"** | **Owner** (Steward) — if "they" were the Diplomat/Merchant, "gain that trait" is tautological |
+| **"that trait"** | Diplomat and/or Merchant — whichever controlled source(s) are present |
+| **"you control … at Steward's location"** | Other characters with `ControllerId == Owner.ControllerId` at Owner's location |
+
+**Implementation:**
+
+1. Per-trait bool flags (`$GrantedDiplomat`, `$GrantedMerchant`) — only `removeTrait` what this passive granted (Iago shape).
+2. Sync helper recounts presence of each named trait among **controlled** characters at `$location`, then apply/clear on flag transition via `addTrait` / `removeTrait`.
+3. **Exclude `$this->Id` from the source scan.** A granted Diplomat on Steward would otherwise keep the condition true forever after the real Diplomat leaves.
+4. Lifecycle = Axelle `_04022` / Angeline `_03026` location-counting: `EventCardMoved` (self + others in/out) + `EventCharacterMustered` + `EventApproachCharacterPlayed` (self + others at Home) + `EventCharacterDestroyed` (others) + `EventCharacterRecruited`. Thread `EventCardMoved` for stale-DB (`runEventHubAfterCards = true`).
+5. Home: `getCharactersAtHomeByPlayerId` — never `getCharactersAtLocation(HOME)` (shared string).
+6. **`onAbilitiesBlanked` / `onAbilitiesUnblanked`** — clear grants on blank; re-sync on unblank (Fate's Silence skips `handleEvent`).
+
+Do **not** override `hasTrait` for this — the traits are real stamps on Owner (pressure / ability gates must see them without a `$queryCard`). Contrast Serenissima/Uwe fiction and Daniella opposing tags.
+
+Novel traits on the card itself (**Valet**, **Clerk**) → `TraitNames::$TraitsJson`.
+
+Reference: `_05Steward`; location lifecycle `_04022` Axelle; self-grant flags `_04033` Iago.
+
 ### "You may consider <Owner> to have any trait" — hasTrait override on Owner (Uwe receiver shape)
 
 Printed: **"You may consider Patricia to have any trait when you use abilities or pay costs."** (`_05Serenissima`).
@@ -1378,7 +1405,41 @@ Printed variants (often stacked on Familiars / Brutes / Damned):
 
 **Do not** sprinkle `instanceof _05Orel` through equip/performer paths — override the predicates on the card and let the framework hooks do the filtering.
 
-Reference: `_05Orel` (all three); Approach-only sibling `_02032` Damned; Brute Approach via default `!hasTrait("Brute")`.
+Reference: `_05Orel` (all three); Approach-only sibling `_02032` Damned; Brute Approach via default `!hasTrait("Brute")`; Attendant / any-deck `_05Steward`.
+
+### DeckValidator out-of-play / Attendant bans
+
+Printed **"cannot be included in any decks"** (Attendant) or cards that only enter play via out-of-play muster (Snow White Orel/Volk, Nevermore Klim) need **explicit card-id hardcodes** in `DeckValidator` — not only the predicate / non-Brute Character rule.
+
+| Pile | Pattern | Message style |
+|---|---|---|
+| Approach | Early `continue` after id match (Overcoat shape) | Plain string: `'05Steward - Steward cannot be included in a deck.'` — no `clienttranslate` for prototype CAD |
+| Faction | Early `continue` after id match (Timebomb shape) | Same message string for Steward / Orel / Volk |
+
+WHY hardcode when `canEnterApproachDeck` / non-Brute already reject: clearer player-facing copy ("any deck" / Attendant), and Faction's generic "must have the Brute trait" message is wrong for Familiars/Attendants that were never meant as Brute combat cards. Klim still needs the Faction hardcode because B-side Porcelain Heart is a legal-looking Attachment without it.
+
+Also keep `canEnterApproachDeck() → false` so in-game PutIntoApproachDeck / Object of Wonder still filter.
+
+Reference: `DeckValidator` bans for `05Steward` / `05Orel` / `05Volk`; siblings `05Overcoat` (Approach), `05Timebomb`/`05TimebombB` (Faction).
+
+### Attendant: destroy → out of play (Purgatory)
+
+Printed: **`<b>Attendant</b> (This character cannot be included in any decks, and is placed out of play when destroyed)`**.
+
+Two halves — deck bans above, plus destroy destination:
+
+1. In `handleEvent` on `EventCharacterDestroyed` when `characterId == $this->Id`: `$event->canceled = true`, then park out of play. **Return before `parent::handleEvent`**. Same cancel timing as Timebomb (`runEventHubAfterCards = true` — hub locker recreate is skipped).
+2. Unequip when `!$this->IsDying` (wound-threshold already unequipped; direct destroy may not).
+3. `moveCard` → `Game::LOCATION_PURGATORY`; `instantiateCard` same Id; `ControllerId = 0`; keep `OwnerId` (remuster ownership); `addCardToWorld`.
+4. Client: notify `cardRemovedFromPlay` — **not** `characterDestroyed` (locker fly).
+5. Challenge-participant cleanup mirrors EventHub / Timebomb (`clearChallengeParticipantMarkers` when `!IN_DUEL`).
+6. **Silence:** Theah skips `handleEvent` while blanked → normal locker destroy (Attendant text is blanked).
+
+WHY Purgatory not locker: remuster Actions/Reactions (Dandy Valet, Snow White) look for out-of-play copies via locker/discard **or** `!cardInPlay` world cards — Purgatory is already on that path (`Reaction_05SnowWhite::findOutOfPlayAnimal`). Fresh recreate wipes wounds/traits the way locker recreate would.
+
+**Contrast Timebomb:** cancel + flip to Attachment still in play. **Contrast Brute:** destroy → discard. Attendant → Purgatory out of play.
+
+Reference: `_05Steward`; cancel sibling `_05Timebomb`; remuster find `_05SnowWhite`.
 
 ### Destroy → flip Character to Attachment
 
@@ -1395,7 +1456,7 @@ Printed: **`Forced: When <Name> would be destroyed • Flip him.`** with a doubl
 
 Contrast Gary `_05Gary` (Leader→Leader, stays in play as character, flips on wound threshold not destroy). B-side permanence / Forced Parry live on `_05TimebombFlipped`.
 
-Reference: `_05Timebomb` / `_05TimebombFlipped`.
+Reference: `_05Timebomb` / `_05TimebombFlipped`. Contrast Attendant Purgatory `_05Steward`.
 
 ### Covert pressure aura (+N at Owner's uncontrolled location)
 

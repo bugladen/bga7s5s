@@ -846,6 +846,16 @@ trait UtilitiesTrait
             }
         }
 
+        // WHY: Steward Reaction — +1 at his location (Loyal / Wardog shape; any pressure type).
+        if ($this->isGlobalFlagSet(Game::PRESSURE_TYPE, Game::STEWARD_PRESSURE_TYPE))
+        {
+            $stewardPlayerId = $this->globals->get(Game::STEWARD_PLAYER_ID, 0);
+            if ($stewardPlayerId && isset($playerInfluences[$stewardPlayerId]))
+            {
+                $playerInfluences[$stewardPlayerId]['influence'] += 1;
+            }
+        }
+
         //Get the player with the most influence
         $maxInfluence = 0;
         $maxPlayerId = 0;

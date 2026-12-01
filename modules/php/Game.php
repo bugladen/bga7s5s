@@ -249,6 +249,8 @@ class Game extends \Bga\GameFramework\Table
     final const OREL_WIN_TIES_PRESSURE_TYPE = 1048576;
     // WHY: Wardog Covert Reaction — +1 to chosen player's pressure total at adjacent City.
     final const WARDOG_PRESSURE_TYPE = 2097152;
+    // WHY: Steward Reaction — +1 at Steward's location (Loyal / Wardog shape; any pressure type).
+    final const STEWARD_PRESSURE_TYPE = 4194304;
     final const SOLOMONIA_ID = "solomoniaId";
     final const LOYAL_PLAYER_ID = "loyalPlayerId";
     final const VANTAGE_POINT_PLAYER_ID = "vantagePointPlayerId";
@@ -256,6 +258,7 @@ class Game extends \Bga\GameFramework\Table
     final const VALERI_ID = "valeriId";
     final const OREL_ID = "orelId";
     final const WARDOG_PLAYER_ID = "wardogPlayerId";
+    final const STEWARD_PLAYER_ID = "stewardPlayerId";
 
     //Player action global variables
     //Delete these in stNextPlayer

@@ -35,7 +35,8 @@ Pressure / Influence-label (Pattern A Covert and standing chips):
 - Non-Covert **+N + initiator win-ties** (Orel): **two** bits — aura always at Owner's location (no uncontrolled gate); win-ties bit only when `$event->playerId == Owner.ControllerId`. Standing chips recompute +N without uncontrolled skip.
 
 Character host-ban predicates (Pattern A; override on the card — framework already wires consumers):
-- `$character->canEnterApproachDeck(): bool` — default `!hasTrait("Brute")`. Deck construction + PutIntoApproachDeck.
+- `$character->canEnterApproachDeck(): bool` — default `!hasTrait("Brute")`. Deck construction + PutIntoApproachDeck. Attendant / out-of-play muster cards override `false` **and** need explicit `DeckValidator` Approach+Faction id bans (`_05Steward` / `_05Orel` / `_05Volk`).
+- `Game::LOCATION_PURGATORY` — holding zone for Attendant destroy→out-of-play (`_05Steward`) and first-create muster tokens (Snow White). Remuster finders treat `!cardInPlay` world cards as out-of-play fodder.
 - `$character->canReceiveAttachments(): bool` — default `true`. Equip paths + `Attachment::canAttachTo`.
 - `$character->canPerformRiskAndSchemeAbilities(): bool` — default `true`. Risk/Scheme performer filters.
 

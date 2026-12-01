@@ -333,6 +333,9 @@ class Game
     // WHY: Reaction_05Wardogb ORs this onto PRESSURE_TYPE. Must match Game.php (2097152).
     final const WARDOG_PRESSURE_TYPE = 2097152;
     final const WARDOG_PLAYER_ID = 'wardogPlayerId';
+    // WHY: Reaction_05Steward ORs this onto PRESSURE_TYPE. Must match Game.php (4194304).
+    final const STEWARD_PRESSURE_TYPE = 4194304;
+    final const STEWARD_PLAYER_ID = 'stewardPlayerId';
     final const EVENT_BATCH_ID = 'eventBatchId';
     final const CHALLENGE_LAST_KNOWN_CHALLENGER = 'challengeLastKnownChallenger';
     final const CHALLENGE_LAST_KNOWN_DEFENDER = 'challengeLastKnownDefender';
