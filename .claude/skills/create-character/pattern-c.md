@@ -169,6 +169,31 @@ Two-step Pattern C. Printed **target** → `IAbilityThatTargetsCharacters`. Plai
 
 Reference: `Action_05Quack`; opponent-hand sibling `Action_04032`; hand-picker UX `Action_01069` / Pattern C "Hand-card picker".
 
+### Wound your character + target another • heal N
+
+Printed (Dmitri `_05Sawbones`): **`<b>City Action:</b> Wound your character at this location and target another character at this location • The targeted character heals two wounds.`**
+
+Parse the `•` before copying Cesca or Quack:
+
+| Print | Grammar | Seat |
+|---|---|---|
+| Cesca `Action_03001` "Move a wound from Strega to opposing…" | Heal + wound are **both effects** of a move | Both on `EventCharacterTargeted` survive |
+| Quack `Action_05Quack` "Target heals • controller discards" | Heal then mandatory discard | Heal on survive → EVENTS discard step |
+| Sawbones `Action_05Sawbonesa` "Wound your character and target another • heals N" | **Wound + target left of `•` (costs); heal right (effect)** | Wound **unbatched in `act`**; heal + `ActionResolved` only on survive |
+
+**Cost vs cancel (Dante / `Action_01026`):** Cloud Bottle cancels **effects**. Queue the wound **unbatched** in `actFromActionWithId` at target confirm (same reason as Dante destroy — `deleteEventBatch` would strip a batched cost). Fire `EventCharacterTargeted` alone afterward. Heal + `ActionResolved` emit from `handleEvent` only when targeting survives. Contrast Serenissima defer-locker: that cost is deferred **with** the effect so a canceled hook does not permanently lose a discard card for nothing — opposite of a printed wound/destroy cost that must stay paid.
+
+| Piece | Notes |
+|---|---|
+| Availability | `cardInCity` + ≥1 controlled at Owner's location + ≥1 **other** character there. Do **not** gate on the heal target having wounds (effects L→R if possible). |
+| Step 1 | Your characters at location → stash `Game::CHOSEN_CARD`. Back → dispatch. |
+| Step 2 | Printed **target** / **another** → `IAbilityThatTargetsCharacters`. Exclude the wound source. **No opposing gate** unless printed. Back → step 1 (cost not paid yet). |
+| On target confirm | Notify → unbatched `createCharacterBeingWoundedEvent(source, …, 1, …)` → batched `EventCharacterTargeted` → `nextState("targetChosen")` → EVENTS. |
+| Survive | `createCharacterBeingHealedEvent(target, …, N, …)` (skip if discard/locker) + unbatched `ActionResolved`. |
+| JS | Cesca `03001` / `03001_2` shape — mark `sourceId` `_7sfs-chosen` on step 2. |
+
+Reference: `Action_05Sawbonesa`; cost siblings `Action_01026` / `Action_01020` Dante; move-wound contrast `Action_03001`; heal-then-discard contrast `Action_05Quack`.
+
 ### In-play Action: Pay N Wealth
 
 For **`<b>Action:</b> / `<b>City Action:</b> / `<b>Covert Action:</b> Pay [N Wealth] • <effect>`** on a character already in play (`Action_05Dandya` City Action pay 1 then move to a City where you control a character; `Action_05Dandyb` Covert Action pay 2 then Collect). This is not a Reaction and not an in-hand card. City/Covert Actions still use the hand-pick pay flow — City adds `cardInCity`; Covert adds `cardInCity` + uncontrolled (`!$cityLocation->isControlled()`), re-checked at resolve.
@@ -523,6 +548,8 @@ Reference: `Action_04032`; Pass/prevent sibling `Action_02036a`; move-both sibli
 | `Action_05Overcoat` | **Covert Action:** Engage + Resolve pressure (NORMAL — no win-ties) → mandatory claim-or-move-adjacent-Renown. Uncontrolled gate; hybrid Claim button + location picker. |
 | `Action_05Corncob` | **Covert Action:** Weapon from any discard → equip paying costs. Uncontrolled; no Engage (Back legal); merged chooseList; pile from Location; Teens `PAY_STATE_EQUIP_ATTACHMENT`. |
 | `Action_05Serenissima` | **Covert Action:** own-discard Bureaucracy/Discovery → Locker • En Garde Engaged at location. Engarde = `createCardEngardedEvent`; Engaged is effect valid-target (not left-of-• cost). |
+| `Action_05Sawbonesa` | **City Action:** Wound your character (cost, unbatched) + target another • heal N on CharacterTargeted survive. Not Cesca move-wound; not Quack heal→discard. |
+| `Action_05Sawbonesb` | **Covert Action:** one-step own-discard **Character** → Locker • Draw. No trait filter; no CharacterTargeted; contrast Serenissima two-step Engarde. |
 | `Action_04032` | En Garde City Action: target → Reveal Hand/Pass → Owner chooseList ack → hand-owner discard **or** adjacent move-both. ACTIVE_PLAYER chooseList (not multi-ack). |
 | `Action_04042` | En Garde Action: control Artifact at location → move opposing **engaged** to City location you do not control. Two-step Makepeace + location picker; not city Kaj `_01180`. |
 
@@ -680,6 +707,22 @@ Do **not** copy `Action_01152a` — its Name says En Garde but it calls `createC
 JS: step 1 = Corncob chooseList + Back; step 2 = Vulture `highlightCardsAsSelectable(ids)` (no Back after cost card chosen).
 
 Reference: `Action_05Serenissima`; locker `_02053`; Engarde `Action_02051`; Covert no-Engage `Action_05Vulture` / `Action_05Corncob`.
+
+### Covert Action: discard character to Locker • Draw
+
+Printed (Dmitri `_05Sawbones`): **`<b>Covert Action:</b> Send a character in your discard pile to The Locker • Draw a card.`**
+
+**One-step** Pattern C — do **not** copy Serenissima's two-step Engarde flow onto this print.
+
+| Piece | Notes |
+|---|---|
+| Covert | `cardInCity` + uncontrolled; **recheck at resolve**. |
+| Availability | ≥1 `instanceof Character` in **your** discard. Do **not** gate on being able to draw (effects L→R). Attachments/Risks in discard do not count. |
+| UI | chooseList of Character `getPropertyArray` (`array_values`); Back legal (no Engage). Named `"done"` transition (cannot use bare `""` alongside `"back"`). |
+| On pick | Notify → `createCardRemovedFromPlayerDiscardPileEvent` → `createCardSentToLockerEvent` (cost) → `createCardDrawnEvent` (effect) → unbatched `ActionResolved` → `nextState("done")`. |
+| No targeting | Print has no "target" → **no** `EventCharacterTargeted`, **no** defer-locker. Serenissima defers locker only because Engarde targeting can cancel; here locker+draw resolve together. |
+
+Reference: `Action_05Sawbonesb`; locker `_02053`; chooseList UX `Action_05Serenissima` step 1; Covert no-Engage `Action_05Vulture`.
 
 ### Move-a-wound recipe
 

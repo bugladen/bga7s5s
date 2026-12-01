@@ -231,6 +231,39 @@
                 }
             },
 
+            'highDramaPhase05Sawbonesa': () => {
+                if (this.isCurrentPlayerActive()) {
+                    this.unhighlightCharacterChosen(this.clientStateArgs.performerId);
+                    this.unhighlightCards(this.clientStateArgs.ids);
+                    this.clientStateArgs = {};
+                }
+            },
+
+            'highDramaPhase05Sawbonesa_2': () => {
+                if (this.isCurrentPlayerActive()) {
+                    this.unhighlightCharacterChosen(this.clientStateArgs.performerId);
+                    if (this.clientStateArgs.sourceId) {
+                        const sourceCard = this.cardProperties[this.clientStateArgs.sourceId];
+                        if (sourceCard) {
+                            dojo.removeClass($(`${sourceCard.divId}_image`), '_7sfs-chosen');
+                        }
+                    }
+                    this.unhighlightCards(this.clientStateArgs.ids);
+                    this.clientStateArgs = {};
+                }
+            },
+
+            'highDramaPhase05Sawbonesb': () => {
+                if (this.isCurrentPlayerActive()) {
+                    this.unhighlightCharacterChosen(this.clientStateArgs.performerId);
+                    dojo.addClass('choose_container', 'hidden');
+                    dojo.addClass('chooseList', 'hidden');
+                    this.chooseList.removeAll();
+                    this.chooseList.setSelectionMode(0);
+                    this.clientStateArgs = {};
+                }
+            },
+
             'highDramaPhase05Quack': () => {
                 if (this.isCurrentPlayerActive()) {
                     this.unhighlightCharacterChosen(this.clientStateArgs.performerId);

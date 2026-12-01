@@ -160,6 +160,27 @@
                 dojo.addClass('actChooseCardSelected', 'disabled');
             },
 
+            // WHY: City Action, no Engage — Back legal on wound-source pick.
+            'highDramaPhase05Sawbonesa': () => {
+                this.statusBar.addActionButton('<', () => this.bgaPerformAction('actBack', {}), { id: 'actBack', color: 'alert' });
+                this.addActionButton(`actChooseCardSelected`, 'Confirm Selection', () => this.onChooseInPlayCardConfirmed());
+                dojo.addClass('actChooseCardSelected', 'disabled');
+            },
+
+            // WHY: Wound cost not paid until target confirm — Back re-picks wound source.
+            'highDramaPhase05Sawbonesa_2': () => {
+                this.statusBar.addActionButton('<', () => this.bgaPerformAction('actBack', {}), { id: 'actBack', color: 'alert' });
+                this.addActionButton(`actChooseCardSelected`, 'Confirm Selection', () => this.onChooseInPlayCardConfirmed());
+                dojo.addClass('actChooseCardSelected', 'disabled');
+            },
+
+            // WHY: Covert Action — no Engage printed, so Back is legal on the discard pick.
+            'highDramaPhase05Sawbonesb': () => {
+                this.statusBar.addActionButton('<', () => this.bgaPerformAction('actBack', {}), { id: 'actBack', color: 'alert' });
+                this.addActionButton(`actChooseCardSelected`, 'Confirm Selection', () => this.onChooseListCardConfirmed());
+                dojo.addClass('actChooseCardSelected', 'disabled');
+            },
+
             // WHY: Plain Action, no Engage — Back legal on target pick. No Back on discard (heal already flushed).
             'highDramaPhase05Quack': () => {
                 this.statusBar.addActionButton('<', () => this.bgaPerformAction('actBack', {}), { id: 'actBack', color: 'alert' });

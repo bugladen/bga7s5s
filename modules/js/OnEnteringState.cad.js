@@ -359,6 +359,50 @@
             },
 
             // WHY: Prototype CAD - plain strings, no _() (hide from translators).
+            'highDramaPhase05Sawbonesa': () => {
+                if (this.isCurrentPlayerActive()) {
+                    this.numberOfCardsSelectable = 1;
+                    this.highlightCharacterChosen(args.args.args.performerId);
+                    this.clientStateArgs.performerId = args.args.args.performerId;
+
+                    this.clientStateArgs.ids = args.args.args.ids;
+                    this.highlightCardsAsSelectable(args.args.args.ids);
+                }
+            },
+
+            'highDramaPhase05Sawbonesa_2': () => {
+                if (this.isCurrentPlayerActive()) {
+                    this.numberOfCardsSelectable = 1;
+                    this.highlightCharacterChosen(args.args.args.performerId);
+                    this.clientStateArgs.performerId = args.args.args.performerId;
+                    this.clientStateArgs.sourceId = args.args.args.sourceId;
+
+                    const sourceCard = this.cardProperties[args.args.args.sourceId];
+                    if (sourceCard) {
+                        dojo.addClass($(`${sourceCard.divId}_image`), '_7sfs-chosen');
+                    }
+
+                    this.clientStateArgs.ids = args.args.args.ids;
+                    this.highlightCardsAsSelectable(args.args.args.ids);
+                }
+            },
+
+            'highDramaPhase05Sawbonesb': () => {
+                if (this.isCurrentPlayerActive()) {
+                    this.highlightCharacterChosen(args.args.args.performerId);
+                    this.clientStateArgs.performerId = args.args.args.performerId;
+
+                    dojo.removeClass('choose_container', 'hidden');
+                    dojo.removeClass('chooseList', 'hidden');
+                    (args.args.args.cards || []).forEach((card) => {
+                        this.addCardToDeck(this.chooseList, card);
+                    });
+                    $('choose_container_name').innerHTML = 'Character in your discard:';
+                    this.chooseList.setSelectionMode(1);
+                }
+            },
+
+            // WHY: Prototype CAD - plain strings, no _() (hide from translators).
             'highDramaPhase05Quack': () => {
                 if (this.isCurrentPlayerActive()) {
                     this.numberOfCardsSelectable = 1;
