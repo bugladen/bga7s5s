@@ -76,7 +76,9 @@ class Action_01020_Test extends TestCase
                 Assert::same('01020', $world->theah->queuedOfType(EventTransition::class)[0]->transition, 'transition');
             },
 
-            'act destroys Dante and moves target to Dante location' => function () {
+            // WHY: destroying Dante is the COST (always applies); move + ActionResolved wait for
+            // EventCharacterTargeted so Cloud Bottle / UL can cancel the effect only.
+            'act destroys Dante (cost) and queues only CharacterTargeted for the effect' => function () {
                 $world = new TestWorld();
                 $dante = $world->placeCharacter(new _01020(), Game::LOCATION_CITY_DOCKS, 1);
                 $far = $world->placeCharacter(new GenericCharacter('Far'), Game::LOCATION_CITY_FORUM, 2);
@@ -90,38 +92,50 @@ class Action_01020_Test extends TestCase
                     $far->Id
                 );
 
+                Assert::same($dante->Id, $world->theah->queuedOfType(EventCharacterDestroyed::class)[0]->characterId, 'destroy');
+                Assert::same(Game::LOCATION_CITY_DOCKS, $world->game->globals->get(Game::CHOSEN_LOCATION), 'stashed loc');
+
                 $targeted = $world->theah->queuedOfType(EventCharacterTargeted::class);
                 Assert::count(1, $targeted, 'targeting hook');
                 Assert::same($far->Id, $targeted[0]->targetId, 'target');
                 Assert::same($action->Id, $targeted[0]->abilityId, 'ability');
                 Assert::true($targeted[0]->batchId !== null, 'batch');
-                Assert::count(0, $world->theah->queuedOfType(EventCharacterDestroyed::class), 'no destroy beside pick');
                 Assert::count(0, $world->theah->queuedOfType(EventCardMoving::class), 'no move beside pick');
                 Assert::count(0, $world->theah->queuedOfType(EventActionResolved::class), 'no resolved beside pick');
                 Assert::same(['characterChosen'], $world->game->gamestate->transitions, 'nextState');
+            },
 
-                $world->theah->takeQueuedEvents();
-                $hook = $targeted[0];
+            'surviving CharacterTargeted moves target to stashed Dante location and resolves' => function () {
+                $world = new TestWorld();
+                $dante = $world->placeCharacter(new _01020(), Game::LOCATION_CITY_DOCKS, 1);
+                $far = $world->placeCharacter(new GenericCharacter('Far'), Game::LOCATION_CITY_FORUM, 2);
+                $world->game->globals->set(Game::CHOSEN_LOCATION, Game::LOCATION_CITY_DOCKS);
+
+                /** @var Action_01020 $action */
+                $action = $dante->getActions()[0];
+                $hook = new EventCharacterTargeted();
+                $hook->targetId = $far->Id;
+                $hook->abilityId = $action->Id;
+                $hook->batchId = 9;
                 $hook->canceled = false;
                 $hook->theah = $world->theah;
                 $action->handleEvent($hook);
 
-                $destroys = $world->theah->queuedOfType(EventCharacterDestroyed::class);
-                Assert::same($dante->Id, $destroys[0]->characterId, 'destroy');
-                Assert::same($hook->batchId, $destroys[0]->batchId, 'destroy shares batch');
+                Assert::count(0, $world->theah->queuedOfType(EventCharacterDestroyed::class), 'destroy already paid');
                 $moves = $world->theah->queuedOfType(EventCardMoving::class);
                 Assert::count(1, $moves, 'move');
                 Assert::same($far->Id, $moves[0]->cardId, 'target moves');
                 Assert::same(Game::LOCATION_CITY_DOCKS, $moves[0]->toLocation, 'to Dante loc');
-                Assert::same($hook->batchId, $moves[0]->batchId, 'move shares batch');
+                Assert::same(9, $moves[0]->batchId, 'move shares batch');
                 Assert::count(1, $world->theah->queuedOfType(EventActionResolved::class), 'resolved');
             },
 
-            // WHY: Cloud Bottle / UL cancel the hook — Dante must NOT be destroyed for nothing.
-            'canceled CharacterTargeted does not destroy, move or resolve' => function () {
+            // WHY: Cloud Bottle / UL cancel the hook — effect is stripped, but the cost already paid.
+            'canceled CharacterTargeted queues no move or resolve' => function () {
                 $world = new TestWorld();
                 $dante = $world->placeCharacter(new _01020(), Game::LOCATION_CITY_DOCKS, 1);
                 $far = $world->placeCharacter(new GenericCharacter('Far'), Game::LOCATION_CITY_FORUM, 2);
+                $world->game->globals->set(Game::CHOSEN_LOCATION, Game::LOCATION_CITY_DOCKS);
                 /** @var Action_01020 $action */
                 $action = $dante->getActions()[0];
                 $hook = new EventCharacterTargeted();

@@ -53,9 +53,9 @@ class Action_01019 extends CharacterAction implements IAbilityThatTargetsCharact
             $event->theah->queueEvent($transitionEvent);
         }
 
-        // WHY: Destroy + wound + resolve are all resolution effects, so all are gated on the
-        // targeting surviving. A canceled action must not destroy Buratino for nothing.
-        // unEquipAllAttachments mutates state, so it lives on the surviving path only.
+        // WHY: Wound + ActionResolved only when EventCharacterTargeted survives. Cloud Bottle /
+        // UL cancel that hook. Destroying Buratino is the COST (before •) and stays in
+        // actFromActionWithId — it always happens even if the targeting is canceled.
         if ($event instanceof EventCharacterTargeted && $event->abilityId == $this->Id && ! $event->canceled)
         {
             $theah = $event->theah;
@@ -67,11 +67,6 @@ class Action_01019 extends CharacterAction implements IAbilityThatTargetsCharact
             }
 
             $batchId = $event->batchId ?? $theah->game->getNextEventBatchId();
-
-            $owner->unEquipAllAttachments($theah);
-            $destroyEvent = EventFactory::createCharacterDestroyedEvent($owner->ControllerId, $owner->Id, $owner->getInjectCode());
-            $destroyEvent->batchId = $batchId;
-            $theah->queueEvent($destroyEvent);
 
             $woundEvent = EventFactory::createCharacterBeingWoundedEvent($target->Id, $owner->Id, 1, $owner->getInjectCode(), $this->Id);
             $woundEvent->batchId = $batchId;
@@ -142,8 +137,13 @@ class Action_01019 extends CharacterAction implements IAbilityThatTargetsCharact
                 "target_inject_code" => $target->getInjectCode(),
             ]);
 
-            // WHY: Fire targeting alone here. Destroy Buratino + wound + ActionResolved emit from
-            // handleEvent only when EventCharacterTargeted survives (Cloud Bottle / UL / Maryam).
+            // WHY: Destroy Buratino above is the cost (rulebook: additional costs before • are
+            // paid before effects). Wound + ActionResolved emit from handleEvent only when
+            // EventCharacterTargeted survives — Cloud Bottle cancels effects, not costs.
+            $owner->unEquipAllAttachments($game->theah);
+            $destroyEvent = EventFactory::createCharacterDestroyedEvent($owner->ControllerId, $owner->Id, $owner->getInjectCode());
+            $game->theah->queueEvent($destroyEvent);
+
             $targetedEvent = EventFactory::createCharacterTargetedEvent(
                 $owner->ControllerId,
                 $target->Id,

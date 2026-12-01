@@ -74,9 +74,9 @@ class Action_01019_Test extends TestCase
                 Assert::same('01019', $world->theah->queuedOfType(EventTransition::class)[0]->transition, 'transition');
             },
 
-            // WHY: pick queues ONLY CharacterTargeted so Cloud Bottle / UL / Maryam can cancel
-            // before Buratino is destroyed (same seat as Action_01015 / Action_01160).
-            'pick queues only CharacterTargeted' => function () {
+            // WHY: destroying Buratino is the COST (always applies); wound + ActionResolved wait
+            // for EventCharacterTargeted so Cloud Bottle / UL can cancel the effect only.
+            'act destroys Buratino (cost) and queues only CharacterTargeted for the effect' => function () {
                 $world = new TestWorld();
                 $buratino = $world->placeCharacter(new _01019(), Game::LOCATION_CITY_DOCKS, 1);
                 $foe = $world->placeCharacter(new GenericCharacter('Foe'), Game::LOCATION_CITY_DOCKS, 2);
@@ -90,13 +90,14 @@ class Action_01019_Test extends TestCase
                     $foe->Id
                 );
 
+                Assert::same($buratino->Id, $world->theah->queuedOfType(EventCharacterDestroyed::class)[0]->characterId, 'destroy');
+
                 $targeted = $world->theah->queuedOfType(EventCharacterTargeted::class);
                 Assert::count(1, $targeted, 'one targeting');
                 Assert::same($foe->Id, $targeted[0]->targetId, 'target');
                 Assert::same($buratino->Id, $targeted[0]->sourceId, 'source');
                 Assert::same($action->Id, $targeted[0]->abilityId, 'ability');
                 Assert::true($targeted[0]->batchId > 0, 'batched');
-                Assert::count(0, $world->theah->queuedOfType(EventCharacterDestroyed::class), 'no destroy yet');
                 Assert::count(0, $world->theah->queuedOfType(EventCharacterBeingWounded::class), 'no wound yet');
                 Assert::count(0, $world->theah->queuedOfType(EventActionResolved::class), 'not resolved');
                 Assert::contains('targets ${target_inject_code}', $world->game->notify->messages[0]['message'], 'log names the target');
@@ -104,7 +105,7 @@ class Action_01019_Test extends TestCase
                 Assert::same(['characterChosen'], $world->game->gamestate->transitions, 'nextState');
             },
 
-            'surviving CharacterTargeted destroys Buratino, wounds target, resolves' => function () {
+            'surviving CharacterTargeted wounds target and resolves' => function () {
                 $world = new TestWorld();
                 $buratino = $world->placeCharacter(new _01019(), Game::LOCATION_CITY_DOCKS, 1);
                 $foe = $world->placeCharacter(new GenericCharacter('Foe'), Game::LOCATION_CITY_DOCKS, 2);
@@ -119,9 +120,7 @@ class Action_01019_Test extends TestCase
                 $targeted->theah = $world->theah;
                 $action->handleEvent($targeted);
 
-                $destroys = $world->theah->queuedOfType(EventCharacterDestroyed::class);
-                Assert::same($buratino->Id, $destroys[0]->characterId, 'destroy');
-                Assert::same(77, $destroys[0]->batchId, 'destroy shares batch');
+                Assert::count(0, $world->theah->queuedOfType(EventCharacterDestroyed::class), 'destroy already paid');
                 $wounds = $world->theah->queuedOfType(EventCharacterBeingWounded::class);
                 Assert::same($foe->Id, $wounds[0]->characterId, 'wound');
                 Assert::same($action->Id, $wounds[0]->abilityId, 'ability');
@@ -129,7 +128,7 @@ class Action_01019_Test extends TestCase
                 Assert::count(1, $world->theah->queuedOfType(EventActionResolved::class), 'resolved');
             },
 
-            'canceled CharacterTargeted queues nothing (Buratino survives)' => function () {
+            'canceled CharacterTargeted queues no wound or resolve' => function () {
                 $world = new TestWorld();
                 $buratino = $world->placeCharacter(new _01019(), Game::LOCATION_CITY_DOCKS, 1);
                 $foe = $world->placeCharacter(new GenericCharacter('Foe'), Game::LOCATION_CITY_DOCKS, 2);
@@ -143,7 +142,7 @@ class Action_01019_Test extends TestCase
                 $targeted->theah = $world->theah;
                 $action->handleEvent($targeted);
 
-                Assert::count(0, $world->theah->queuedEvents, 'no destroy / wound / resolve');
+                Assert::count(0, $world->theah->queuedEvents, 'no wound / resolve');
             },
 
             'CharacterTargeted for another ability is ignored' => function () {

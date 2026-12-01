@@ -51,6 +51,9 @@ class Action_01017 extends CharacterAction implements IAbilityThatTargetsCharact
             $event->theah->queueEvent($transitionEvent);
         }
 
+        // WHY: Engage + ActionResolved only when EventCharacterTargeted survives. Cloud Bottle /
+        // UL cancel that hook. Destroying Alcee is the COST (before •) and stays in
+        // actFromActionWithId — it always happens even if the targeting is canceled.
         if ($event instanceof EventCharacterTargeted && $event->abilityId == $this->Id && ! $event->canceled)
         {
             $theah = $event->theah;
@@ -62,11 +65,6 @@ class Action_01017 extends CharacterAction implements IAbilityThatTargetsCharact
             }
 
             $batchId = $event->batchId ?? $theah->game->getNextEventBatchId();
-
-            $owner->unEquipAllAttachments($theah);
-            $destroyEvent = EventFactory::createCharacterDestroyedEvent($owner->ControllerId, $owner->Id, $owner->getInjectCode());
-            $destroyEvent->batchId = $batchId;
-            $theah->queueEvent($destroyEvent);
 
             $engageEvent = EventFactory::createCardEngagedEvent($owner->ControllerId, $target->Id, $owner->Id, $this->Id);
             $engageEvent->batchId = $batchId;
@@ -127,9 +125,13 @@ class Action_01017 extends CharacterAction implements IAbilityThatTargetsCharact
                 throw new UserException($errorMessage);
             }
 
-            // WHY: Fire targeting alone here. Destroy Alcee (the "cost") + engage + ActionResolved
-            // all emit from handleEvent only when EventCharacterTargeted survives — a canceled
-            // targeting must not leave Alcee destroyed for nothing (Action_01015 / 01019 seat).
+            // WHY: Destroy Alcee above is the cost (rulebook: additional costs before • are paid
+            // before effects). Engage + ActionResolved emit from handleEvent only when
+            // EventCharacterTargeted survives — Cloud Bottle cancels effects, not costs.
+            $owner->unEquipAllAttachments($game->theah);
+            $destroyEvent = EventFactory::createCharacterDestroyedEvent($owner->ControllerId, $owner->Id, $owner->getInjectCode());
+            $game->theah->queueEvent($destroyEvent);
+
             $targetedEvent = EventFactory::createCharacterTargetedEvent($owner->ControllerId, $target->Id, $owner->Id, $this->Id);
             $targetedEvent->batchId = $game->getNextEventBatchId();
             $game->theah->eventCheck($targetedEvent);

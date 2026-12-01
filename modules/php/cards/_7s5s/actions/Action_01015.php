@@ -67,33 +67,27 @@ class Action_01015 extends SchemeCityAction implements IAbilityThatTargetsCharac
             $event->queueEvent($transitionEvent);            
         }
 
-        // WHY: Destroy + wound + resolve are ALL resolution effects of the action, so all are
-        // gated on the targeting surviving. If targeting is canceled, the performer must not be
-        // destroyed while the wound is stripped.
+        // WHY: Wound + ActionResolved only when EventCharacterTargeted survives. Cloud Bottle /
+        // UL cancel that hook. Destroying the performer is the COST (before •) and stays in
+        // actFromActionWithId — it always happens even if the targeting is canceled.
         if ($event instanceof EventCharacterTargeted && $event->abilityId == $this->Id && ! $event->canceled)
         {
             $theah = $event->theah;
             $scheme = $this->getOwningCard($theah);
             $target = $theah->getCharacterById($event->targetId);
-            $performerId = $theah->game->globals->get(Game::CHOSEN_PERFORMER);
-            $performer = $theah->getCharacterById($performerId);
-            if ($scheme === null || $target === null || $performer === null)
+            if ($scheme === null || $target === null)
             {
                 return;
             }
 
             $batchId = $event->batchId ?? $theah->game->getNextEventBatchId();
 
-            $performer->unEquipAllAttachments($theah);
-            $destroyEvent = EventFactory::createCharacterDestroyedEvent($performer->ControllerId, $performer->Id, $scheme->getInjectCode());
-            $destroyEvent->batchId = $batchId;
-            $theah->queueEvent($destroyEvent);
-
             $woundEvent = EventFactory::createCharacterBeingWoundedEvent($target->Id, $scheme->Id, 1, $scheme->getInjectCode(), $this->Id);
             $woundEvent->batchId = $batchId;
             $theah->queueEvent($woundEvent);
 
-            $actionResolvedEvent = EventFactory::createActionResolvedEvent($performer->ControllerId);
+            // WHY: ControllerId from the Scheme (performer may already be destroyed by now).
+            $actionResolvedEvent = EventFactory::createActionResolvedEvent($scheme->ControllerId);
             $theah->queueEvent($actionResolvedEvent);
         }
     }
@@ -164,9 +158,20 @@ class Action_01015 extends SchemeCityAction implements IAbilityThatTargetsCharac
                 "character_inject_code" => $character->getInjectCode(),
             ]);
 
-            // WHY: Fire targeting alone here. Destroy performer + wound + ActionResolved emit from
-            // handleEvent only when EventCharacterTargeted is not canceled (Cloud Bottle / UL / Maryam).
-            // Queuing them beside the pick meant "when targeted" reactions never saw this action.
+            // WHY: Destroy performer above is the cost (rulebook: additional costs before • are
+            // paid before effects). Wound + ActionResolved emit from handleEvent only when
+            // EventCharacterTargeted survives — Cloud Bottle cancels effects, not costs.
+            $performerId = $game->globals->get(Game::CHOSEN_PERFORMER);
+            $performer = $game->theah->getCharacterById($performerId);
+            if ($performer == null)
+            {
+                throw new UserException($game->translate("Performer not found"));
+            }
+
+            $performer->unEquipAllAttachments($game->theah);
+            $destroyEvent = EventFactory::createCharacterDestroyedEvent($performer->ControllerId, $performer->Id, $scheme->getInjectCode());
+            $game->theah->queueEvent($destroyEvent);
+
             $targetedEvent = EventFactory::createCharacterTargetedEvent(
                 $scheme->ControllerId,
                 $character->Id,

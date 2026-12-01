@@ -53,24 +53,26 @@ class Action_01020 extends CharacterAction implements IAbilityThatTargetsCharact
             $event->theah->queueEvent($transition);
         }
 
+        // WHY: Move + ActionResolved only when EventCharacterTargeted survives. Cloud Bottle /
+        // UL cancel that hook. Destroying Dante is the COST (before •) and stays in
+        // actFromActionWithId — it always happens even if the targeting is canceled.
+        // Destination rides CHOSEN_LOCATION because Dante may already be destroyed by the
+        // time this hook runs (destroy is queued ahead of CharacterTargeted).
         if ($event instanceof EventCharacterTargeted && $event->abilityId == $this->Id && ! $event->canceled)
         {
             $theah = $event->theah;
+            $game = $theah->game;
             $owner = $this->getOwningCharacter($theah);
             $target = $theah->getCharacterById($event->targetId);
-            if ($owner === null || $target === null)
+            $location = (string)$game->globals->get(Game::CHOSEN_LOCATION, '');
+            if ($owner === null || $target === null || $location === '')
             {
                 return;
             }
 
-            $batchId = $event->batchId ?? $theah->game->getNextEventBatchId();
+            $batchId = $event->batchId ?? $game->getNextEventBatchId();
 
-            $owner->unEquipAllAttachments($theah);
-            $destroyEvent = EventFactory::createCharacterDestroyedEvent($owner->ControllerId, $owner->Id, $owner->getInjectCode());
-            $destroyEvent->batchId = $batchId;
-            $theah->queueEvent($destroyEvent);
-
-            $moveEvent = EventFactory::createCardMovingEvent($owner->ControllerId, $target->Id, $target->Location, $owner->Location, false, $owner->Id, $this->Id);
+            $moveEvent = EventFactory::createCardMovingEvent($owner->ControllerId, $target->Id, $target->Location, $location, false, $owner->Id, $this->Id);
             $moveEvent->batchId = $batchId;
             $theah->queueEvent($moveEvent);
 
@@ -129,9 +131,16 @@ class Action_01020 extends CharacterAction implements IAbilityThatTargetsCharact
                 throw new UserException($errorMessage);
             }
 
-            // WHY: Fire targeting alone here. Destroy Dante (the "cost") + the move + ActionResolved
-            // all emit from handleEvent only when EventCharacterTargeted survives — a canceled
-            // targeting must not leave Dante destroyed for nothing (Action_01015 / 01019 seat).
+            // WHY: Destroy Dante above is the cost (rulebook: additional costs before • are paid
+            // before effects). Move + ActionResolved emit from handleEvent only when
+            // EventCharacterTargeted survives — Cloud Bottle cancels effects, not costs.
+            // CHOSEN_LOCATION captures Dante's city slot before destroy relocates him.
+            $game->globals->set(Game::CHOSEN_LOCATION, $owner->Location);
+
+            $owner->unEquipAllAttachments($game->theah);
+            $destroyEvent = EventFactory::createCharacterDestroyedEvent($owner->ControllerId, $owner->Id, $owner->getInjectCode());
+            $game->theah->queueEvent($destroyEvent);
+
             $targetedEvent = EventFactory::createCharacterTargetedEvent($owner->ControllerId, $target->Id, $owner->Id, $this->Id);
             $targetedEvent->batchId = $game->getNextEventBatchId();
             $game->theah->eventCheck($targetedEvent);

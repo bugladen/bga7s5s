@@ -126,9 +126,9 @@ class Action_01015_Test extends TestCase
                 Assert::same('01015', $world->theah->queuedOfType(EventTransition::class)[0]->transition, 'transition');
             },
 
-            // WHY: pick queues ONLY CharacterTargeted so Cloud Bottle / UL / Maryam can cancel
-            // before destroy + wound are emitted (same seat as Action_01160 Bleed Out).
-            'pick queues only CharacterTargeted' => function () {
+            // WHY: destroying the performer is the COST (always applies); wound + ActionResolved
+            // wait for EventCharacterTargeted so Cloud Bottle / UL can cancel the effect only.
+            'act destroys performer (cost) and queues only CharacterTargeted for the effect' => function () {
                 $world = new TestWorld();
                 [$scheme, $action, $performer, $ally] = $this->scene($world);
 
@@ -139,21 +139,22 @@ class Action_01015_Test extends TestCase
                     $ally->Id
                 );
 
+                Assert::same($performer->Id, $world->theah->queuedOfType(EventCharacterDestroyed::class)[0]->characterId, 'destroy');
+
                 $targeted = $world->theah->queuedOfType(EventCharacterTargeted::class);
                 Assert::count(1, $targeted, 'one targeting');
                 Assert::same($ally->Id, $targeted[0]->targetId, 'target');
                 Assert::same($scheme->Id, $targeted[0]->sourceId, 'source');
                 Assert::same($action->Id, $targeted[0]->abilityId, 'ability');
                 Assert::true($targeted[0]->batchId > 0, 'batched');
-                Assert::count(0, $world->theah->queuedOfType(EventCharacterDestroyed::class), 'no destroy yet');
                 Assert::count(0, $world->theah->queuedOfType(EventCharacterBeingWounded::class), 'no wound yet');
                 Assert::count(0, $world->theah->queuedOfType(EventActionResolved::class), 'not resolved');
                 Assert::same(['characterChosen'], $world->game->gamestate->transitions, 'nextState');
             },
 
-            'surviving CharacterTargeted destroys performer, wounds target, resolves' => function () {
+            'surviving CharacterTargeted wounds target and resolves' => function () {
                 $world = new TestWorld();
-                [$scheme, $action, $performer, $ally] = $this->scene($world);
+                [$scheme, $action, , $ally] = $this->scene($world);
 
                 $targeted = new EventCharacterTargeted();
                 $targeted->abilityId = $action->Id;
@@ -164,10 +165,7 @@ class Action_01015_Test extends TestCase
                 $targeted->theah = $world->theah;
                 $action->handleEvent($targeted);
 
-                $destroys = $world->theah->queuedOfType(EventCharacterDestroyed::class);
-                Assert::count(1, $destroys, 'destroy');
-                Assert::same($performer->Id, $destroys[0]->characterId, 'performer destroyed');
-                Assert::same(77, $destroys[0]->batchId, 'destroy shares batch');
+                Assert::count(0, $world->theah->queuedOfType(EventCharacterDestroyed::class), 'destroy already paid');
 
                 $wounds = $world->theah->queuedOfType(EventCharacterBeingWounded::class);
                 Assert::count(1, $wounds, 'wound');
@@ -177,7 +175,7 @@ class Action_01015_Test extends TestCase
                 Assert::count(1, $world->theah->queuedOfType(EventActionResolved::class), 'resolved');
             },
 
-            'canceled CharacterTargeted queues nothing' => function () {
+            'canceled CharacterTargeted queues no wound or resolve' => function () {
                 $world = new TestWorld();
                 [, $action, , $ally] = $this->scene($world);
 
@@ -188,7 +186,7 @@ class Action_01015_Test extends TestCase
                 $targeted->theah = $world->theah;
                 $action->handleEvent($targeted);
 
-                Assert::count(0, $world->theah->queuedEvents, 'no destroy / wound / resolve');
+                Assert::count(0, $world->theah->queuedEvents, 'no wound / resolve');
             },
 
             'CharacterTargeted for another ability is ignored' => function () {
