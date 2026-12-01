@@ -70,6 +70,9 @@ class Reaction_01137_Test extends TestCase
                 Assert::same($risk->Id, $transitions[0]->sourceId, 'source');
                 Assert::same($reaction->Id, $transitions[0]->internalId, 'reaction id');
                 Assert::same(1, $transitions[0]->playerId, 'controller');
+                Assert::same([
+                    ['from' => Game::LOCATION_CITY_DOCKS, 'to' => Game::LOCATION_CITY_FORUM, 'targetId' => $foe->Id],
+                ], $reaction->PendingMoves, 'pending');
             },
 
             'does not offer when the mover is controlled by you' => function () {
@@ -153,43 +156,82 @@ class Reaction_01137_Test extends TestCase
                 Assert::true(in_array('pass', $ids, true), 'pass');
             },
 
-            // WHY: setUsed happens after wealth pay (framework), not on the Follow click.
-            'follow queues pay without marking Used' => function () {
+            // WHY: two enemy leavers each queue a transition; PendingMoves keeps both
+            // targets so the first prompt still wounds the first leaver (Eko pattern).
+            'queues a pending move per enemy leaver' => function () {
+                $world = new TestWorld();
+                [, $reaction, , $foe] = $this->scene($world);
+                $second = $world->placeCharacter(new GenericCharacter('Second'), Game::LOCATION_CITY_FORUM, 2);
+
+                $reaction->handleEvent($this->moved($world, $foe->Id, Game::LOCATION_CITY_DOCKS, Game::LOCATION_CITY_FORUM));
+                $reaction->handleEvent($this->moved($world, $second->Id, Game::LOCATION_CITY_DOCKS, Game::LOCATION_CITY_BAZAAR));
+
+                Assert::count(2, $reaction->PendingMoves, 'two pending');
+                Assert::same($foe->Id, $reaction->PendingMoves[0]['targetId'], 'first target');
+                Assert::same($second->Id, $reaction->PendingMoves[1]['targetId'], 'second target');
+                Assert::count(2, $world->theah->queuedOfType(EventTransition::class), 'two offers');
+            },
+
+            // WHY: setUsed + deleteTransitionEvents at Follow — releaseHandReactionsFromOnePlayer
+            // marks sibling prompts runImmediately, so the second offer would open before pay
+            // while Used was still false (reported double Predatory Pursuit play).
+            'follow marks Used, clears pending siblings, and queues pay' => function () {
                 $world = new TestWorld();
                 [$risk, $reaction, $pursuer, $foe] = $this->scene($world);
+                $second = $world->placeCharacter(new GenericCharacter('Second'), Game::LOCATION_CITY_FORUM, 2);
                 $reaction->handleEvent($this->moved($world, $foe->Id, Game::LOCATION_CITY_DOCKS, Game::LOCATION_CITY_FORUM));
-                $world->theah->takeQueuedEvents();
+                $reaction->handleEvent($this->moved($world, $second->Id, Game::LOCATION_CITY_DOCKS, Game::LOCATION_CITY_BAZAAR));
+                Assert::count(2, $world->theah->queuedOfType(EventTransition::class), 'two offers before follow');
 
+                // Leave both reaction transitions queued so deleteTransitionEvents is observable.
                 $reaction->performReaction($world->game, 0, $reaction->Id, "follow-{$pursuer->Id}");
 
+                Assert::true($reaction->Used, 'used');
+                Assert::false($reaction->isAvailable(), 'unavailable');
+                Assert::same([], $reaction->PendingMoves, 'pending cleared');
                 Assert::count(1, $world->theah->queuedOfType(EventEnteringPayState::class), 'EnteringPay');
-                $pays = array_filter(
+
+                $reactionOffers = array_filter(
+                    $world->theah->queuedOfType(EventTransition::class),
+                    fn($t) => $t->transition === 'reaction'
+                );
+                Assert::count(0, $reactionOffers, 'sibling reaction transitions deleted');
+
+                $pays = array_values(array_filter(
                     $world->theah->queuedOfType(EventTransition::class),
                     fn($t) => $t->transition === 'pay'
-                );
+                ));
                 Assert::count(1, $pays, 'pay');
-                Assert::same($risk->Id, array_values($pays)[0]->sourceId, 'source');
-                Assert::false($reaction->Used, 'not used yet');
+                Assert::same($risk->Id, $pays[0]->sourceId, 'source');
                 Assert::same(['done'], $world->game->gamestate->transitions, 'done');
             },
 
-            'pass finishes without pay or Used' => function () {
+            // WHY: pass does not spend the Risk; shift so the next queued leave keeps its target.
+            'pass shifts the current pending move without marking Used' => function () {
                 $world = new TestWorld();
                 [, $reaction, , $foe] = $this->scene($world);
+                $second = $world->placeCharacter(new GenericCharacter('Second'), Game::LOCATION_CITY_FORUM, 2);
                 $reaction->handleEvent($this->moved($world, $foe->Id, Game::LOCATION_CITY_DOCKS, Game::LOCATION_CITY_FORUM));
+                $reaction->handleEvent($this->moved($world, $second->Id, Game::LOCATION_CITY_DOCKS, Game::LOCATION_CITY_BAZAAR));
                 $world->theah->takeQueuedEvents();
 
                 $reaction->performReaction($world->game, 0, $reaction->Id, 'pass');
 
-                Assert::count(0, $world->theah->queuedOfType(EventEnteringPayState::class), 'no pay');
                 Assert::false($reaction->Used, 'not used');
+                Assert::true($reaction->isAvailable(), 'available');
+                Assert::same([
+                    ['from' => Game::LOCATION_CITY_DOCKS, 'to' => Game::LOCATION_CITY_BAZAAR, 'targetId' => $second->Id],
+                ], $reaction->PendingMoves, 'second remains');
+                Assert::count(0, $world->theah->queuedOfType(EventEnteringPayState::class), 'no pay');
                 Assert::same(['done'], $world->game->gamestate->transitions, 'done');
             },
 
-            'triggered follow moves the pursuer without engage and wounds the enemy' => function () {
+            'triggered follow moves the pursuer without engage and wounds the first enemy' => function () {
                 $world = new TestWorld();
                 [$risk, $reaction, $pursuer, $foe] = $this->scene($world);
+                $second = $world->placeCharacter(new GenericCharacter('Second'), Game::LOCATION_CITY_FORUM, 2);
                 $reaction->handleEvent($this->moved($world, $foe->Id, Game::LOCATION_CITY_DOCKS, Game::LOCATION_CITY_FORUM));
+                $reaction->handleEvent($this->moved($world, $second->Id, Game::LOCATION_CITY_DOCKS, Game::LOCATION_CITY_BAZAAR));
                 $world->theah->takeQueuedEvents();
                 $reaction->performReaction($world->game, 0, $reaction->Id, "follow-{$pursuer->Id}");
                 $world->theah->takeQueuedEvents();
@@ -204,14 +246,14 @@ class Reaction_01137_Test extends TestCase
                 Assert::count(1, $moves, 'move');
                 Assert::same($pursuer->Id, $moves[0]->cardId, 'pursuer');
                 Assert::same(Game::LOCATION_CITY_DOCKS, $moves[0]->fromLocation, 'from');
-                Assert::same(Game::LOCATION_CITY_FORUM, $moves[0]->toLocation, 'to');
+                Assert::same(Game::LOCATION_CITY_FORUM, $moves[0]->toLocation, 'to first foe');
                 Assert::false($moves[0]->engage, 'no engage');
                 Assert::same($risk->Id, $moves[0]->sourceId, 'source');
                 Assert::same($reaction->Id, $moves[0]->abilityId, 'ability');
 
                 $wounds = $world->theah->queuedOfType(EventCharacterBeingWounded::class);
                 Assert::count(1, $wounds, 'wound');
-                Assert::same($foe->Id, $wounds[0]->characterId, 'foe');
+                Assert::same($foe->Id, $wounds[0]->characterId, 'first foe not overwritten');
                 Assert::same(1, $wounds[0]->wounds, 'one');
                 Assert::same($risk->Id, $wounds[0]->sourceId, 'source');
                 Assert::same($reaction->Id, $wounds[0]->abilityId, 'ability');

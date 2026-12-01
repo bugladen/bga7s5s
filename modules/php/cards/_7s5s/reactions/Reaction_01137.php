@@ -12,9 +12,18 @@ use Bga\Games\SeventhSeaCityOfFiveSails\theah\Theah;
 
 class Reaction_01137 extends RiskReaction
 {
-    private string $FromLocation;
-    private string $ToLocation;
+    /**
+     * WHY array (not single TargetCharacterId): two enemies leaving the same city
+     * location each queue a reaction transition. A single field was overwritten by the
+     * second mover, so the first prompt wound the wrong character. Mirror Eko
+     * (Reaction_01182 TargetCharacterIds).
+     *
+     * @var list<array{from: string, to: string, targetId: int}>
+     */
+    public array $PendingMoves = [];
+
     private int $TargetCharacterId;
+    private string $ToLocation;
     private int $FollowCharacterId;
 
     public function __construct()
@@ -22,8 +31,10 @@ class Reaction_01137 extends RiskReaction
         parent::__construct();
 
         $this->Name = clienttranslate("Follow Enemy Character and Wound Them");
+        $this->PendingMoves = [];
         $this->ToLocation = "";
         $this->TargetCharacterId = 0;
+        $this->FollowCharacterId = 0;
     }
     
     public function getReactionDescription(Theah $theah): string
@@ -35,9 +46,10 @@ class Reaction_01137 extends RiskReaction
     {
         $array = parent::getReactionButtonProperties($theah);
         $owner = $this->getOwningCard($theah);
-        if ($this->FromLocation != "")
+        $fromLocation = $this->PendingMoves[0]['from'] ?? '';
+        if ($fromLocation != "")
         {
-            $charactersAtLocation = $theah->getCharactersAtLocationByPlayerId($this->FromLocation, $owner->ControllerId);
+            $charactersAtLocation = $theah->getCharactersAtLocationByPlayerId($fromLocation, $owner->ControllerId);
             foreach ($charactersAtLocation as $character)
             {
                 $array[] = $this->createButtonProperty($theah->game, sprintf($theah->game->translate('Follow with %s'), $character->Name), "follow-{$character->Id}");
@@ -65,9 +77,11 @@ class Reaction_01137 extends RiskReaction
                 && $event->toLocation != Game::LOCATION_PLAYER_HOME 
                 && count($charactersAtLocation) > 0)
                 {
-                    $this->FromLocation = $event->fromLocation;
-                    $this->ToLocation = $event->toLocation;
-                    $this->TargetCharacterId = $event->cardId;
+                    $this->PendingMoves[] = [
+                        'from' => $event->fromLocation,
+                        'to' => $event->toLocation,
+                        'targetId' => $event->cardId,
+                    ];
                     $owner->IsUpdated = true;
     
                     $reactionTransitionEvent = EventFactory::createReactionTransitionEvent($owner->ControllerId, $owner->Id, $this->Id);
@@ -107,17 +121,38 @@ class Reaction_01137 extends RiskReaction
         if ($reactionId != "pass")
         {
             $owner = $this->getOwningCard($game->theah);
+
+            // Stick the current pending move before clearing — Effect runs later on
+            // EventRiskReactionTriggered after pay (and after sibling prompts are gone).
+            $pending = array_shift($this->PendingMoves) ?? ['from' => '', 'to' => '', 'targetId' => 0];
+            $this->PendingMoves = [];
+            $this->TargetCharacterId = (int)$pending['targetId'];
+            $this->ToLocation = (string)$pending['to'];
+            $this->FollowCharacterId = (int)str_replace("follow-", "", $reactionId);
+            $owner->IsUpdated = true;
+
+            // WHY before pay (Sea Legs Reaction_01173): two enemy moves mark both
+            // transitions runImmediately via releaseHandReactionsFromOnePlayer. Without
+            // setUsed here, the second prompt opens before pay — same Risk offered twice.
+            // deleteTransitionEvents is belt-and-suspenders (Reaction_01182 / Reaction_01015).
+            $this->setUsed($game->theah, true);
+            $game->theah->deleteTransitionEvents($this->Id);
+
             $event = EventFactory::createReactionPayTransitionEvent($owner->ControllerId, $owner->Id, $this->Id);
             $game->theah->queueEvent($event);
 
             $event = EventFactory::createEnteringPayStateEvent($owner->ControllerId, $owner->Id, Game::PAY_STATE_IN_HAND_REACTION, $this->Id);
             $game->theah->queueEvent($event);
-            
-            $this->FollowCharacterId = str_replace("follow-", "", $reactionId);
+        }
+        else
+        {
+            // WHY shift only: pass leaves the card in hand so a later queued leave
+            // (or a second copy) can still fire. Same discipline as Reaction_01182.
+            array_shift($this->PendingMoves);
+            $owner = $this->getOwningCard($game->theah);
             $owner->IsUpdated = true;
         }
 
         $game->gamestate->nextState("done");
     }
 }
-
