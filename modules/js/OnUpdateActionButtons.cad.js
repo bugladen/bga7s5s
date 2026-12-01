@@ -343,6 +343,26 @@
                 dojo.addClass('actCityLocationsSelected', 'disabled');
             },
 
+            'highDramaPhase05Dandy43a': () => {
+                this.addActionButton('actFactionCardsSelected', 'Confirm', () => this.onPaymentConfirmedFromCard());
+                dojo.addClass('actFactionCardsSelected', 'disabled');
+            },
+
+            'highDramaPhase05Dandy43a_2': () => {
+                this.addActionButton('actCityLocationsSelected', 'Confirm Location', () => this.onCityLocationsSelected());
+                dojo.addClass('actCityLocationsSelected', 'disabled');
+            },
+
+            'highDramaPhase05Dandy43b': () => {
+                this.addActionButton('actFactionCardsSelected', 'Confirm', () => this.onPaymentConfirmedFromCard());
+                dojo.addClass('actFactionCardsSelected', 'disabled');
+            },
+
+            'highDramaPhase05Dandy43b_2': () => {
+                this.addActionButton('actCityLocationsSelected', 'Confirm Location', () => this.onCityLocationsSelected());
+                dojo.addClass('actCityLocationsSelected', 'disabled');
+            },
+
             'setupTable_05Gary': () => {
                 this.addActionButton(`actChooseCardSelected`, 'Confirm Selection', () => this.onChooseListCardConfirmed());
                 this.statusBar.addActionButton('Pass', () => this.bgaPerformAction('actFromCardPass', {}), { id: 'actPass', color: 'alert' });

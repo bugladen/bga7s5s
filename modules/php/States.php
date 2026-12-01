@@ -511,6 +511,11 @@ class States
             const HIGH_DRAMA_PLAYER_TURN_05DANDYV2A_2 = 405014202;
         const HIGH_DRAMA_PLAYER_TURN_05DANDYV2B = 40501421;
             const HIGH_DRAMA_PLAYER_TURN_05DANDYV2B_2 = 405014212;
+        // Clone of Claude (_05Dandy43). Ids sit past the v2 block.
+        const HIGH_DRAMA_PLAYER_TURN_05DANDY43A = 40501430;
+            const HIGH_DRAMA_PLAYER_TURN_05DANDY43A_2 = 405014302;
+        const HIGH_DRAMA_PLAYER_TURN_05DANDY43B = 40501431;
+            const HIGH_DRAMA_PLAYER_TURN_05DANDY43B_2 = 405014312;
         // CAD — Cobb Roy (_05Corncob). Exp 5 + card 13. Weapon discard pick / host / pay.
         // WHY 405013: CardNumber 13. Snow White scheme also uses 13 but has no HD states.
         const HIGH_DRAMA_PLAYER_TURN_05CORNCOB = 405013;
