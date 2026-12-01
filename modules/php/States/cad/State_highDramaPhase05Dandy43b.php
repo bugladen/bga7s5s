@@ -21,10 +21,13 @@ class State_highDramaPhase05Dandy43b extends GameState
             name: "highDramaPhase05Dandy43b",
 
             // WHY: Prototype CAD — plain strings, no clienttranslate (hide from translators).
+            // Reuses 05DANDY43B state id for Action_05Dandy43c wealth pay.
             description: '${actplayer} is paying 2 Wealth.',
             descriptionMyTurn: 'Claude de la Roche: ${you} must discard cards to pay 2 Wealth:',
             transitions: [
-                "" => States::HIGH_DRAMA_PLAYER_TURN_EVENTS,
+                "done" => States::HIGH_DRAMA_PLAYER_TURN_EVENTS,
+                "back" => States::HIGH_DRAMA_IN_PLAY_ACTION_DISPATCH,
+                "zombie" => States::HIGH_DRAMA_PLAYER_TURN_EVENTS,
             ],
             updateGameProgression: false,
             initialPrivate: null,
@@ -42,50 +45,17 @@ class State_highDramaPhase05Dandy43b extends GameState
         $this->game->actFromCardWithIds($ids);
     }
 
-    public function zombie(int $playerId): void
+    #[PossibleAction]
+    public function actBack(): void
     {
-        $hand = array_values($this->game->getGameDeckObject()->getCardsInLocation(Game::LOCATION_HAND, $playerId));
-        $ids = $this->chooseTwoWealthPayment($hand);
-        if ($ids === null)
-        {
-            $resolved = EventFactory::createActionResolvedEvent($playerId);
-            $this->game->theah->queueEvent($resolved);
-            $this->game->gamestate->nextState();
-            return;
-        }
-
-        $this->game->actFromCardWithIds(json_encode($ids));
+        // WHY: Wealth not paid yet — Back returns to action dispatch.
+        $this->game->gamestate->nextState("back");
     }
 
-    /**
-     * Prefer one Wealth card (exactly 2). Otherwise the first two plain cards.
-     *
-     * @param array<int, array<string, mixed>> $hand
-     * @return list<int>|null
-     */
-    private function chooseTwoWealthPayment(array $hand): ?array
+    public function zombie(int $playerId): void
     {
-        $plain = [];
-        foreach ($hand as $row)
-        {
-            $card = $this->game->getCardObjectFromDb((int) $row['id']);
-            if ($card === null)
-            {
-                continue;
-            }
-
-            if ($card->hasTrait('Wealth'))
-            {
-                return [(int) $card->Id];
-            }
-
-            $plain[] = (int) $card->Id;
-            if (count($plain) === 2)
-            {
-                return $plain;
-            }
-        }
-
-        return null;
+        $resolved = EventFactory::createActionResolvedEvent($playerId);
+        $this->game->theah->queueEvent($resolved);
+        $this->game->gamestate->nextState("zombie");
     }
 }

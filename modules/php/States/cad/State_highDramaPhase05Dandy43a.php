@@ -5,7 +5,6 @@ namespace Bga\Games\SeventhSeaCityOfFiveSails\States\cad;
 use Bga\GameFramework\StateType;
 use Bga\GameFramework\States\GameState;
 use Bga\GameFramework\States\PossibleAction;
-use Bga\Games\SeventhSeaCityOfFiveSails\EventFactory;
 use Bga\Games\SeventhSeaCityOfFiveSails\Game;
 use Bga\Games\SeventhSeaCityOfFiveSails\States;
 
@@ -21,10 +20,12 @@ class State_highDramaPhase05Dandy43a extends GameState
             name: "highDramaPhase05Dandy43a",
 
             // WHY: Prototype CAD — plain strings, no clienttranslate (hide from translators).
-            description: '${actplayer} is paying 1 Wealth.',
-            descriptionMyTurn: 'Claude de la Roche: ${you} must discard a card to pay 1 Wealth:',
+            description: '${actplayer} is choosing a Valet for Claude de la Roche\'s Action.',
+            descriptionMyTurn: 'Claude de la Roche: ${you} must choose a Valet whose location to Pressure:',
             transitions: [
-                "" => States::HIGH_DRAMA_PLAYER_TURN_EVENTS,
+                "done" => States::HIGH_DRAMA_PLAYER_TURN_EVENTS,
+                "back" => States::HIGH_DRAMA_IN_PLAY_ACTION_DISPATCH,
+                "zombie" => States::HIGH_DRAMA_PLAYER_TURN_EVENTS,
             ],
             updateGameProgression: false,
             initialPrivate: null,
@@ -37,22 +38,20 @@ class State_highDramaPhase05Dandy43a extends GameState
     }
 
     #[PossibleAction]
-    public function actFromCardWithIds(string $ids): void
+    public function actFromCardWithId(string $id): void
     {
-        $this->game->actFromCardWithIds($ids);
+        $this->game->actFromCardWithId($id);
+    }
+
+    #[PossibleAction]
+    public function actBack(): void
+    {
+        // WHY: Engage not paid yet — Back returns to action dispatch (Sawbonesb shape).
+        $this->game->gamestate->nextState("back");
     }
 
     public function zombie(int $playerId): void
     {
-        $hand = array_values($this->game->getGameDeckObject()->getCardsInLocation(Game::LOCATION_HAND, $playerId));
-        if (count($hand) === 0)
-        {
-            $resolved = EventFactory::createActionResolvedEvent($playerId);
-            $this->game->theah->queueEvent($resolved);
-            $this->game->gamestate->nextState();
-            return;
-        }
-
-        $this->game->actFromCardWithIds(json_encode([(int) $hand[0]['id']]));
+        $this->game->gamestate->nextState("zombie");
     }
 }

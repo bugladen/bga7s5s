@@ -358,23 +358,26 @@
             },
 
             'highDramaPhase05Dandy43a': () => {
-                this.addActionButton('actFactionCardsSelected', 'Confirm', () => this.onPaymentConfirmedFromCard());
-                dojo.addClass('actFactionCardsSelected', 'disabled');
-            },
-
-            'highDramaPhase05Dandy43a_2': () => {
-                this.addActionButton('actCityLocationsSelected', 'Confirm Location', () => this.onCityLocationsSelected());
-                dojo.addClass('actCityLocationsSelected', 'disabled');
+                this.addActionButton('actChooseCardSelected', 'Confirm Selection', () => this.onChooseInPlayCardConfirmed());
+                dojo.addClass('actChooseCardSelected', 'disabled');
+                this.statusBar.addActionButton('<', () => this.bgaPerformAction('actBack', {}), { id: 'actBack', color: 'alert' });
             },
 
             'highDramaPhase05Dandy43b': () => {
                 this.addActionButton('actFactionCardsSelected', 'Confirm', () => this.onPaymentConfirmedFromCard());
                 dojo.addClass('actFactionCardsSelected', 'disabled');
+                this.statusBar.addActionButton('<', () => this.bgaPerformAction('actBack', {}), { id: 'actBack', color: 'alert' });
             },
 
             'highDramaPhase05Dandy43b_2': () => {
-                this.addActionButton('actCityLocationsSelected', 'Confirm Location', () => this.onCityLocationsSelected());
-                dojo.addClass('actCityLocationsSelected', 'disabled');
+                const options = (args.args && args.args.valetOptions) ? args.args.valetOptions : [];
+                options.forEach((option) => {
+                    this.addActionButton(
+                        `actMusterValet_${option.id}`,
+                        `Muster ${option.label}`,
+                        () => this.bgaPerformAction('actFromCardWithId', { id: option.id })
+                    );
+                });
             },
 
             'setupTable_05Gary': () => {

@@ -21,10 +21,12 @@ class State_highDramaPhase05Dandy43b_2 extends GameState
             name: "highDramaPhase05Dandy43b_2",
 
             // WHY: Prototype CAD — plain strings, no clienttranslate (hide from translators).
-            description: '${actplayer} is choosing a City location to move Claude to.',
-            descriptionMyTurn: 'Claude de la Roche: ${you} must choose a City location to move to:',
+            // Wealth already paid — no Back (heal-then-discard / pay-then-effect shape).
+            description: '${actplayer} is choosing a Valet to Muster.',
+            descriptionMyTurn: 'Claude de la Roche: ${you} must choose a Valet to Muster from out of play:',
             transitions: [
-                "" => States::HIGH_DRAMA_PLAYER_TURN_EVENTS,
+                "done" => States::HIGH_DRAMA_PLAYER_TURN_EVENTS,
+                "zombie" => States::HIGH_DRAMA_PLAYER_TURN_EVENTS,
             ],
             updateGameProgression: false,
             initialPrivate: null,
@@ -37,48 +39,15 @@ class State_highDramaPhase05Dandy43b_2 extends GameState
     }
 
     #[PossibleAction]
-    public function actFromCardWithLocations(string $locations): void
+    public function actFromCardWithId(string $id): void
     {
-        $this->game->actFromCardWithLocations($locations);
+        $this->game->actFromCardWithId($id);
     }
 
     public function zombie(int $playerId): void
     {
-        $this->game->theah->buildCity();
-        $sourceId = (int) $this->game->globals->get(Game::TRANSITION_SOURCE_ID);
-        $claude = $this->game->theah->getCardById($sourceId);
-        $current = $claude === null ? '' : $claude->Location;
-
-        // WHY: Shackled/Harpooned path in Action_05Dandy43b resolves without a
-        // destination; any pick (including empty) completes via that branch.
-        if ($claude !== null
-            && ($claude->hasCondition(Game::SHACKLES_CONDITION)
-                || $claude->hasCondition(Game::HARPOON_CONDITION)))
-        {
-            $this->game->actFromCardWithLocations(json_encode(['']));
-            return;
-        }
-
-        // Mirror Action_05Dandy43b::getDestinations — any City except current.
-        $locations = [];
-        foreach (array_keys($this->game->theah->getCityLocations()) as $locationName)
-        {
-            if ($locationName == $current)
-            {
-                continue;
-            }
-
-            $locations[] = $locationName;
-        }
-
-        if (count($locations) === 0)
-        {
-            $resolved = EventFactory::createActionResolvedEvent($playerId);
-            $this->game->theah->queueEvent($resolved);
-            $this->game->gamestate->nextState();
-            return;
-        }
-
-        $this->game->actFromCardWithLocations(json_encode([$locations[0]]));
+        $resolved = EventFactory::createActionResolvedEvent($playerId);
+        $this->game->theah->queueEvent($resolved);
+        $this->game->gamestate->nextState("zombie");
     }
 }

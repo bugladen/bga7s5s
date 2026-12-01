@@ -545,6 +545,9 @@ Reference: `Action_04032`; Pass/prevent sibling `Action_02036a`; move-both sibli
 | `Action_03038a` | Draw-then-discard City Action — draw queued on `EventActionTriggered`, then `factionHand` discard picker. |
 | `Action_03038b` | Move equipped character (`engage=false`) → attachment button destroy → draw `WealthCost + 1`. Dual-action `a`/`b` sibling of `Action_03038a`. |
 | `Action_03040` | Engage + Finesse pressure (win ties via dedicated `SOLINE_PRESSURE_TYPE`) → mandatory claim-or-engage choice state. |
+| `Action_05Dandy43a` | Engage + Pressure **Valet's** location (not Owner's) + auto-claim. `CHOSEN_PERFORMER=0` + `CHOSEN_LOCATION`. Unlimited clears Used. Picker only when ≥2 City sites. |
+| `Action_05Dandy43b` | City Action: draw N = controlled City count via `getControllerForLocation`. No state. |
+| `Action_05Dandy43c` | Pay 2 Wealth • muster Steward/Retainer from OOP (create Purgatory or remuster). |
 | `Action_05Overcoat` | **Covert Action:** Engage + Resolve pressure (NORMAL — no win-ties) → mandatory claim-or-move-adjacent-Renown. Uncontrolled gate; hybrid Claim button + location picker. |
 | `Action_05Corncob` | **Covert Action:** Weapon from any discard → equip paying costs. Uncontrolled; no Engage (Back legal); merged chooseList; pile from Location; Teens `PAY_STATE_EQUIP_ATTACHMENT`. |
 | `Action_05Serenissima` | **Covert Action:** own-discard Bureaucracy/Discovery → Locker • En Garde Engaged at location. Engarde = `createCardEngardedEvent`; Engaged is effect valid-target (not left-of-• cost). |
@@ -617,6 +620,57 @@ Choice-state UX:
 - Args nesting: `OnEnteringState` reads `args.args.args.canClaim` / `ids`; `OnUpdateActionButtons` reads `args.args.canClaim` / `ids` (one less nest — established BGA/7s5s quirk).
 
 Auto-claim-only pressures (`Action_01075`) skip the picker and queue `createLocationClaimedEvent` directly on success when `canLocationBeClaimedBy`.
+
+### Pressure another character's location (Unlimited)
+
+Printed: **`<b>Action:</b> Engage <Owner> • Pressure your <b>Valet's</b> location with [Influence]. If successful, claim it. Unlimited.`** (`Action_05Dandy43a`).
+
+**Site ≠ Owner location:** Eligible = controlled characters with the printed Trait in a **City** location (`hasTrait("Valet", $owner)` for queryCard). Home Valets do not offer a claimable pressure site.
+
+**`CHOSEN_PERFORMER` trap:** `Theah::resolvePressureLocation` returns `$performer->Location` whenever performer id is non-zero. Engaging Owner while pressuring elsewhere requires:
+
+```php
+$game->globals->set(Game::CHOSEN_PERFORMER, 0);
+$game->globals->set(Game::CHOSEN_LOCATION, $valetLocation);
+```
+
+Still engage Owner (`createCardEngagedEvent`). Pass Owner into `getPressureStats` / `createPressureOccuringEvent` for ability attribution; Influence totals still come only from characters **at** the pressure location (Owner at Home does not contribute).
+
+**Picker UX:** unique City sites among Traits — **one site → auto** engage+pressure on `EventActionTriggered` (no state; one Valet in play correctly shows no choice). **≥2 different City sites →** highlight Traits, Confirm, then engage+pressure that Trait's location. Same site with multiple Traits → auto (same pressure destination).
+
+**Claim:** on `EventLocationPressureResult` success, claim **`$event->location`** (Valet site), not Owner's location — Tabard auto-claim shape. Notify if `!canLocationBeClaimedBy`.
+
+**Unlimited:** `$this->setUsed($event->theah, false)` after queuing `ActionResolved` on both success and failure (central confirm already set Used). Also clear Used on any soft-fail path that resolves without pressure.
+
+No win-ties bit unless printed. Plain Action → Home legal for Owner; still need ≥1 City Trait.
+
+Reference: `Action_05Dandy43a`; Pack Tactics / `Action_03054` `CHOSEN_LOCATION`; Tabard claim `Action_01075`; Unlimited sibling `Action_04cd09`.
+
+### Draw per controlled City location
+
+Printed: **`<b>City Action:</b> Draw a card for each <b>City</b> location you control.`** (`Action_05Dandy43b`).
+
+```php
+foreach ($theah->getCityLocations() as $cityLocation) {
+    if ($theah->game->getControllerForLocation($cityLocation->Name) == $playerId) {
+        $count++;
+    }
+}
+```
+
+WHY `getControllerForLocation`: claim control lives in Control_ globals — `CityLocation->Controller` is not the live source. Gate `cardInCity` + `$count > 0`. On trigger: queue `$count` draws + `ActionResolved`. No sub-state. Do not gate on deck/discard size.
+
+### Muster Trait from out of play (Attendant / Snow White)
+
+Printed: **`<b>City Action:</b> Pay [2 Wealth] • Muster a <b>Valet</b> at this location from out of play.`** (`Action_05Dandy43c`).
+
+Known CAD Valet classes: `05Steward`, `05Retainer` (Attendants — DeckValidator banned; destroy → Purgatory).
+
+**Musterable:** that class is **not already in play** for the player (Snow White `isAnimalMusterable`). Find OOP via locker → discard → `getAllCards()` with `!cardInPlay` (Purgatory). Null → `createCardInLocation($class, LOCATION_PURGATORY, $playerId, $playerId)` + `addCardToWorld`. Remuster: remove-from-locker/discard notifs when needed, then `createCharacterMusteredEvent($playerId, $id, $owner->Location)`.
+
+**Pay shape:** Pattern C wealth pay (cost ≥ 2 → `multiple`). One musterable class → queue pay + muster + `ActionResolved` then EVENTS (muster does not need the hand). Two+ → pay then transition to button picker (`Muster Steward` / `Muster Retainer` via `actFromCardWithId` synthetic ids). No Back after wealth spent.
+
+Reference: `Action_05Dandy43c`; create/remuster `Reaction_05SnowWhite`; Attendant destroy `_05Steward` / `_05Retainer`.
 
 ### Covert Action: Engage + Pressure with [Stat] → claim or move adjacent Renown
 

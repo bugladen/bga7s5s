@@ -4,44 +4,65 @@ namespace Bga\Games\SeventhSeaCityOfFiveSails\cards\cad\actions;
 
 use Bga\GameFramework\UserException;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\actions\CharacterAction;
+use Bga\Games\SeventhSeaCityOfFiveSails\cards\Character;
 use Bga\Games\SeventhSeaCityOfFiveSails\EventFactory;
 use Bga\Games\SeventhSeaCityOfFiveSails\Game;
 use Bga\Games\SeventhSeaCityOfFiveSails\States;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\Event;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventActionTriggered;
+use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventLocationPressureResult;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\Theah;
 
+// Action: Engage Claude • Pressure your Valet's location with Influence. If successful, claim it. Unlimited.
 class Action_05Dandy43a extends CharacterAction
 {
-    use DandyWealthPayment;
-
     public function __construct()
     {
         parent::__construct();
 
         // WHY: Prototype CAD — plain strings, no clienttranslate (hide from translators).
-        $this->Name = "Pay 1 Wealth; Move a Renown from this location to an adjacent City location";
+        $this->Name = "Engage; Pressure Valet's location with Influence; claim";
     }
 
     /**
-     * Adjacent City locations (never Home). Printed destinations for the Renown move.
+     * Controlled Valets in a City location (Home has no claimable City pressure site).
      *
-     * @return string[]
+     * @return list<Character>
      */
-    private function getDestinations(Theah $theah, string $currentLocation): array
+    private function getValetsInCity(Theah $theah, Character $owner): array
     {
-        return $theah->getAdjacentCityLocations($currentLocation, $includeHome = false);
-    }
-
-    private function locationHasRenown(Theah $theah, string $location): bool
-    {
-        // WHY: getCityLocation throws for Home — check city first.
-        if (! $theah->locationInCity($location))
+        $valets = [];
+        foreach ($theah->getCharactersInPlayByPlayerId($owner->ControllerId) as $character)
         {
-            return false;
+            // WHY queryCard: Serenissima/Patricia trait fiction (checklist 18b).
+            if (! $character->hasTrait("Valet", $owner))
+            {
+                continue;
+            }
+            if (! $theah->cardInCity($character))
+            {
+                continue;
+            }
+            $valets[] = $character;
         }
 
-        return $theah->getCityLocation($location)->Renown > 0;
+        return $valets;
+    }
+
+    /**
+     * Unique City locations among controlled Valets.
+     *
+     * @return list<string>
+     */
+    private function getValetLocations(Theah $theah, Character $owner): array
+    {
+        $locations = [];
+        foreach ($this->getValetsInCity($theah, $owner) as $valet)
+        {
+            $locations[$valet->Location] = true;
+        }
+
+        return array_keys($locations);
     }
 
     public function isAvailableToPlayer(int $playerId, Theah $theah, bool $overrideInHandCheck = false): bool
@@ -52,19 +73,57 @@ class Action_05Dandy43a extends CharacterAction
         }
 
         $owner = $this->getOwningCharacter($theah);
-        // WHY: Printed as Action (not City Action), but Renown only exists on City
-        // locations — Home has none.
-        if (! $this->locationHasRenown($theah, $owner->Location))
+        // WHY: Engage printed — must be En Garde. Plain Action (Home legal).
+        if ($owner->Engaged)
         {
             return false;
         }
 
-        if (! $this->playerCanPayOneWealth($playerId, $theah))
+        if (! $owner->canPressure(Game::STAT_INFLUENCE))
         {
             return false;
         }
 
-        return count($this->getDestinations($theah, $owner->Location)) > 0;
+        return count($this->getValetsInCity($theah, $owner)) > 0;
+    }
+
+    private function beginPressure(Theah $theah, Character $owner, string $location): void
+    {
+        $game = $theah->game;
+
+        $game->globals->set(Game::PRESSURING_PLAYER, $owner->ControllerId);
+        // WHY: resolvePressureLocation returns performer->Location when CHOSEN_PERFORMER
+        // is set. Valet site can differ from Claude — clear performer and use
+        // CHOSEN_LOCATION (Pack Tactics / Action_03054 destroy path).
+        $game->globals->set(Game::CHOSEN_PERFORMER, 0);
+        $game->globals->set(Game::CHOSEN_LOCATION, $location);
+        $game->globals->set(Game::PRESSURE_TYPE, Game::NORMAL_PRESSURE_TYPE);
+        $game->globals->set(Game::PRESSURE_STAT, Game::STAT_INFLUENCE);
+
+        $engageEvent = EventFactory::createCardEngagedEvent(
+            $owner->ControllerId,
+            $owner->Id,
+            $owner->Id,
+            $this->Id
+        );
+        $theah->queueEvent($engageEvent);
+
+        $pressureStats = $theah->getPressureStats($owner, $location, Game::STAT_INFLUENCE);
+        $pressureOccuring = EventFactory::createPressureOccuringEvent(
+            $owner->ControllerId,
+            $owner->Id,
+            $location,
+            $pressureStats
+        );
+        $theah->queueEvent($pressureOccuring);
+
+        $transition = EventFactory::createTransitionEvent(
+            $owner->ControllerId,
+            $owner->Id,
+            "pressureLocation",
+            $this->Id
+        );
+        $theah->queueEvent($transition);
     }
 
     public function handleEvent(Event $event)
@@ -74,8 +133,58 @@ class Action_05Dandy43a extends CharacterAction
         if ($event instanceof EventActionTriggered && $event->actionId == $this->Id)
         {
             $owner = $this->getOwningCharacter($event->theah);
-            $transition = EventFactory::createTransitionEvent($owner->ControllerId, $owner->Id, "05Dandy43a", $this->Id);
+            $locations = $this->getValetLocations($event->theah, $owner);
+
+            if (count($locations) === 0)
+            {
+                $event->theah->queueEvent(EventFactory::createActionResolvedEvent($owner->ControllerId));
+                $this->setUsed($event->theah, false);
+                return;
+            }
+
+            if (count($locations) === 1)
+            {
+                $this->beginPressure($event->theah, $owner, $locations[0]);
+                return;
+            }
+
+            // Multiple Valet sites — pick which Valet's location to pressure.
+            $transition = EventFactory::createTransitionEvent(
+                $owner->ControllerId,
+                $owner->Id,
+                "05Dandy43a",
+                $this->Id
+            );
             $event->theah->queueEvent($transition);
+        }
+
+        if ($event instanceof EventLocationPressureResult && $event->abilityId == $this->Id)
+        {
+            $owner = $this->getOwningCharacter($event->theah);
+
+            if ($event->success)
+            {
+                if ($event->theah->canLocationBeClaimedBy($owner->ControllerId, $event->location))
+                {
+                    $claimEvent = EventFactory::createLocationClaimedEvent(
+                        $owner->ControllerId,
+                        $owner->Id,
+                        $event->location
+                    );
+                    $event->theah->queueEvent($claimEvent);
+                }
+                else
+                {
+                    $event->theah->game->notify->all("message", '${location} cannot be claimed.', [
+                        'i18n' => ['location'],
+                        'location' => $event->location,
+                    ]);
+                }
+            }
+
+            $event->theah->queueEvent(EventFactory::createActionResolvedEvent($owner->ControllerId));
+            // WHY: Unlimited — central confirm sets Used=true; clear so it stays available.
+            $this->setUsed($event->theah, false);
         }
     }
 
@@ -83,124 +192,43 @@ class Action_05Dandy43a extends CharacterAction
     {
         $args = parent::getArgsFromAction($game, $state, $stateName);
 
-        if ($state == States::HIGH_DRAMA_PLAYER_TURN_05DANDY43A
-            || $state == States::HIGH_DRAMA_PLAYER_TURN_05DANDY43A_2)
+        if ($state == States::HIGH_DRAMA_PLAYER_TURN_05DANDY43A)
         {
             $owner = $this->getOwningCharacter($game->theah);
             $args['performerId'] = $owner->Id;
-        }
-
-        if ($state == States::HIGH_DRAMA_PLAYER_TURN_05DANDY43A_2)
-        {
-            $owner = $this->getOwningCharacter($game->theah);
-            $args['locationIds'] = $this->getDestinations($game->theah, $owner->Location);
+            $args['ids'] = array_values(array_map(
+                fn(Character $valet) => $valet->Id,
+                $this->getValetsInCity($game->theah, $owner)
+            ));
         }
 
         return $args;
     }
 
-    public function actFromActionWithIds(Game $game, int $state, string $stateName, array $ids): void
+    public function actFromActionWithId(Game $game, int $state, string $stateName, int $id): void
     {
-        parent::actFromActionWithIds($game, $state, $stateName, $ids);
+        parent::actFromActionWithId($game, $state, $stateName, $id);
 
-        $owner = $this->getOwningCharacter($game->theah);
-
-        if ($state == States::HIGH_DRAMA_PLAYER_TURN_05DANDY43A)
+        if ($state != States::HIGH_DRAMA_PLAYER_TURN_05DANDY43A)
         {
-            // WHY: Refuse before the discard so a stale client cannot pay when
-            // Renown is already gone (or Claude left the city) between announce
-            // and confirm.
-            if (! $this->locationHasRenown($game->theah, $owner->Location))
-            {
-                throw new UserException("This location has no Renown to move.");
-            }
-            if (count($this->getDestinations($game->theah, $owner->Location)) === 0)
-            {
-                throw new UserException("There is no adjacent City location.");
-            }
-
-            $this->queueOneWealthPayment($game, $owner, $ids);
-
-            // WHY: Return to the event queue so the discard resolves before the
-            // location pick. The hand must already be missing the paid card.
-            $transition = EventFactory::createTransitionEvent($owner->ControllerId, $owner->Id, "05Dandy43a_2", $this->Id);
-            $game->theah->queueEvent($transition);
-
-            $game->gamestate->nextState();
             return;
         }
 
-        if ($state == States::HIGH_DRAMA_PLAYER_TURN_05DANDY43A_2)
+        $owner = $this->getOwningCharacter($game->theah);
+        if ($owner->Engaged)
         {
-            $locationName = $ids[0] ?? '';
-            $eligible = $this->getDestinations($game->theah, $owner->Location);
-            if (! in_array($locationName, $eligible, true))
-            {
-                throw new UserException("Choose an adjacent City location.");
-            }
-
-            if (! $this->locationHasRenown($game->theah, $owner->Location))
-            {
-                // WHY: Wealth already spent — finish cleanly rather than soft-lock.
-                $game->notify->all("message", '${claude_inject_code}: ${location} has no Renown left to move.', [
-                    'i18n' => ['location'],
-                    'claude_inject_code' => $owner->getInjectCode(),
-                    'location' => $owner->Location,
-                ]);
-
-                $resolved = EventFactory::createActionResolvedEvent($owner->ControllerId);
-                $game->theah->queueEvent($resolved);
-                $game->gamestate->nextState();
-                return;
-            }
-
-            $batchId = $game->getNextEventBatchId();
-            $reason = $owner->getInjectCode();
-
-            $movingEvent = EventFactory::createRenownMovingBetweenLocationsEvent(
-                $owner->ControllerId,
-                $owner->Location,
-                $locationName,
-                1,
-                $reason
-            );
-            $movingEvent->batchId = $batchId;
-            $game->theah->eventCheck($movingEvent);
-            $game->theah->queueEvent($movingEvent);
-
-            $removeEvent = EventFactory::createRenownRemovedFromLocationEvent(
-                $owner->ControllerId,
-                $owner->Location,
-                1,
-                $reason
-            );
-            $removeEvent->batchId = $batchId;
-            $game->theah->eventCheck($removeEvent);
-            $game->theah->queueEvent($removeEvent);
-
-            $addEvent = EventFactory::createRenownAddedToLocationEvent(
-                $owner->ControllerId,
-                $locationName,
-                1,
-                $reason,
-                $isMove = true
-            );
-            $addEvent->batchId = $batchId;
-            $game->theah->eventCheck($addEvent);
-            $game->theah->queueEvent($addEvent);
-
-            $game->notify->all("message", '${card_inject_code}: ${player_name} moved 1 Renown from ${from_location} to ${to_location}.', [
-                'i18n' => ['from_location', 'to_location'],
-                'card_inject_code' => $owner->getInjectCode(),
-                'player_name' => $game->getPlayerNameById($owner->ControllerId),
-                'from_location' => $owner->Location,
-                'to_location' => $locationName,
-            ]);
-
-            $resolved = EventFactory::createActionResolvedEvent($owner->ControllerId);
-            $game->theah->queueEvent($resolved);
-
-            $game->gamestate->nextState();
+            throw new UserException("Claude is already engaged.");
         }
+
+        $valet = $game->theah->getCharacterById($id);
+        $eligible = $this->getValetsInCity($game->theah, $owner);
+        $eligibleIds = array_map(fn(Character $character) => $character->Id, $eligible);
+        if ($valet === null || ! in_array($valet->Id, $eligibleIds, true))
+        {
+            throw new UserException("Choose one of your Valets in the City.");
+        }
+
+        $this->beginPressure($game->theah, $owner, $valet->Location);
+        $game->gamestate->nextState("done");
     }
 }

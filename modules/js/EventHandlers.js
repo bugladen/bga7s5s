@@ -595,10 +595,6 @@ return declare('seventhseacityoffivesails.eventhandlers', null, {
                 this.updateDandyWealthPay(2);
             },
 
-            'highDramaPhase05Dandy43a': () => {
-                this.updateDandyWealthPay();
-            },
-
             'highDramaPhase05Dandy43b': () => {
                 this.updateDandyWealthPay(2);
             },

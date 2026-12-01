@@ -766,29 +766,18 @@
                 }
             },
 
+            // WHY: Action a — pick Valet when multiple City sites; Engage not paid yet.
             'highDramaPhase05Dandy43a': () => {
                 if (this.isCurrentPlayerActive()) {
+                    this.numberOfCardsSelectable = 1;
                     this.highlightCharacterChosen(args.args.args.performerId);
                     this.clientStateArgs.performerId = args.args.args.performerId;
-                    $('faction_hand_info').innerHTML = '(0 Wealth worth of cards selected)';
-                    this.factionHand.setSelectionMode('single');
+                    this.clientStateArgs.ids = args.args.args.ids;
+                    this.highlightCardsAsSelectable(args.args.args.ids);
                 }
             },
 
-            'highDramaPhase05Dandy43a_2': () => {
-                if (this.isCurrentPlayerActive()) {
-                    this.numberOfCityLocationsSelectable = 1;
-                    this.selectedCityLocations = [];
-                    this.highlightCharacterChosen(args.args.args.performerId);
-                    this.clientStateArgs.performerId = args.args.args.performerId;
-                    this.clientStateArgs.locationIds = args.args.args.locationIds || [];
-                    this.clientStateArgs.locationIds.forEach((locationId) => {
-                        const imageElement = this.getCityLocationElement(locationId);
-                        this.makeCityLocationSelectable(imageElement);
-                    });
-                }
-            },
-
+            // WHY: Action c wealth pay — reuses highDramaPhase05Dandy43b state name / id.
             'highDramaPhase05Dandy43b': () => {
                 if (this.isCurrentPlayerActive()) {
                     this.highlightCharacterChosen(args.args.args.performerId);
@@ -800,17 +789,12 @@
                 }
             },
 
+            // WHY: Action c step 2 — button pick among Steward / Retainer (Snow White shape).
             'highDramaPhase05Dandy43b_2': () => {
                 if (this.isCurrentPlayerActive()) {
-                    this.numberOfCityLocationsSelectable = 1;
-                    this.selectedCityLocations = [];
                     this.highlightCharacterChosen(args.args.args.performerId);
                     this.clientStateArgs.performerId = args.args.args.performerId;
-                    this.clientStateArgs.locationIds = args.args.args.locationIds || [];
-                    this.clientStateArgs.locationIds.forEach((locationId) => {
-                        const imageElement = this.getCityLocationElement(locationId);
-                        this.makeCityLocationSelectable(imageElement);
-                    });
+                    this.clientStateArgs.valetOptions = args.args.args.valetOptions || [];
                 }
             },
 

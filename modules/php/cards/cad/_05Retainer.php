@@ -21,6 +21,7 @@ class _05Retainer extends Character implements IHasActions
 
         // WHY: Prototype CAD — plain strings, no clienttranslate (hide from translators).
         $this->Name = "Retainer";
+        $this->Title = "";
         $this->Image = "05Retainer.v4.3.jpg";
         $this->ExpansionName = "cad";
         $this->ExpansionNumber = 5;

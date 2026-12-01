@@ -4,7 +4,6 @@ namespace Bga\Games\SeventhSeaCityOfFiveSails\cards\tac;
 
 use Bga\GameFramework\UserException;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\cad\_05Dandy;
-use Bga\Games\SeventhSeaCityOfFiveSails\cards\cad\_05Dandy43;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\cad\_05Dandyv2;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\Character;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\FactionAttachment;
@@ -90,14 +89,15 @@ class _02027 extends FactionAttachment
             $this->getInjectCode()
         );
 
-        // WHY: Claude (_05Dandy / _05Dandyv2 / _05Dandy43) rebuilds his chip from UnclampedInfluence on
+        // WHY: Claude (_05Dandy / _05Dandyv2) rebuilds his chip from UnclampedInfluence on
         // CardMoved. Dusk fires Engarde (this +1) before the home CardMoved
         // (Nazem needs enemies still at the site when they en garde), so a
         // deferred InfMod leaves Unclamped stale and the Renown restore wipes
         // the bonus. Write Unclamped now; SkipExternal… prevents double-count
         // when InfMod lands. stackEvent so the notif runs before that Moved
         // and Hub does not re-apply a stale NewInfluence over the restored chip.
-        if ($character instanceof _05Dandy || $character instanceof _05Dandyv2 || $character instanceof _05Dandy43)
+        // _05Dandy43 dropped the Renown Influence passive — no absorb needed.
+        if ($character instanceof _05Dandy || $character instanceof _05Dandyv2)
         {
             $character->absorbImmediateInfluenceDelta($amount);
             $theah->stackEvent($influenceEvent);

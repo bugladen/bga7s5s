@@ -31,6 +31,7 @@ class _05Steward extends Character implements IHasReactions
 
         // WHY: Prototype CAD — plain strings, no clienttranslate (hide from translators).
         $this->Name = "Steward";
+        $this->Title = "";
         $this->Image = "05Steward.v4.3.jpg";
         $this->ExpansionName = "cad";
         $this->ExpansionNumber = 5;
