@@ -14,6 +14,7 @@ use Bga\Games\SeventhSeaCityOfFiveSails\cards\tac\_02037;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\tac\techniques\Technique_02037;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\techniques\Technique;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventChallengeRejected;
+use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventCharacterIntervened;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventDuelAttemptGamble;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventDuelEnd;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventDuelNewRound;
@@ -205,6 +206,64 @@ class Technique_02037_Test extends TestCase
                     $threw = true;
                 }
                 Assert::true($threw, 'blocked');
+            },
+
+            // WHY: Challenge Resolve stores the original target. Intervene replaces the
+            // defender without EventChallengeAccepted — BlockedAdversaryCharacterId must
+            // follow the intervener so their first duel round still cannot gamble.
+            'intervene retargets blocked adversary and blocks intervener gamble' => function () {
+                $world = new TestWorld();
+                [, $technique, , $foe] = $this->scene($world);
+                $intervener = $world->placeCharacter(new GenericCharacter('Intervener'), Game::LOCATION_CITY_DOCKS, 2);
+                $this->arm($world, $technique, $foe->Id);
+
+                $steppedIn = new EventCharacterIntervened();
+                $steppedIn->oldTargetId = $foe->Id;
+                $steppedIn->newTargetId = $intervener->Id;
+                $steppedIn->theah = $world->theah;
+                $technique->handleEvent($steppedIn);
+
+                Assert::same($intervener->Id, $technique->BlockedAdversaryCharacterId, 'intervener');
+                Assert::true($technique->AwaitingAdversaryRound, 'still waiting');
+
+                $round = new EventDuelNewRound();
+                $round->actorId = $intervener->Id;
+                $round->theah = $world->theah;
+                $technique->handleEvent($round);
+
+                Assert::false($technique->AwaitingAdversaryRound, 'their round');
+
+                $original = new EventDuelAttemptGamble();
+                $original->actorId = $foe->Id;
+                $original->theah = $world->theah;
+                $technique->eventCheck($original);
+
+                $threw = false;
+                try {
+                    $blocked = new EventDuelAttemptGamble();
+                    $blocked->actorId = $intervener->Id;
+                    $blocked->theah = $world->theah;
+                    $technique->eventCheck($blocked);
+                } catch (UserException $e) {
+                    $threw = true;
+                }
+                Assert::true($threw, 'intervener blocked');
+            },
+
+            'intervene for a different target does not retarget' => function () {
+                $world = new TestWorld();
+                [, $technique, , $foe] = $this->scene($world);
+                $bystander = $world->placeCharacter(new GenericCharacter('Bystander'), Game::LOCATION_CITY_DOCKS, 2);
+                $intervener = $world->placeCharacter(new GenericCharacter('Intervener'), Game::LOCATION_CITY_DOCKS, 2);
+                $this->arm($world, $technique, $foe->Id);
+
+                $steppedIn = new EventCharacterIntervened();
+                $steppedIn->oldTargetId = $bystander->Id;
+                $steppedIn->newTargetId = $intervener->Id;
+                $steppedIn->theah = $world->theah;
+                $technique->handleEvent($steppedIn);
+
+                Assert::same($foe->Id, $technique->BlockedAdversaryCharacterId, 'unchanged');
             },
 
             'gamble before the adversary round, or by the owner, is allowed' => function () {

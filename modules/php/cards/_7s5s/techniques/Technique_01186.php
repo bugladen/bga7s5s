@@ -7,6 +7,7 @@ use Bga\Games\SeventhSeaCityOfFiveSails\cards\techniques\Technique;
 use Bga\Games\SeventhSeaCityOfFiveSails\Game;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\Event;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventChallengeRejected;
+use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventCharacterIntervened;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventDuelEnd;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventDuelNewRound;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventResolveManeuver;
@@ -87,6 +88,22 @@ class Technique_01186 extends Technique
             if ($character !== null && $character->Id == $event->challengerId)
             {
                 $this->clearDeferredState($event->theah);
+            }
+        }
+
+        // WHY: Intervene accepts and replaces the defender without EventChallengeAccepted
+        // (Technique_01204 / Technique_01193 shape). Challenge Resolve stored the original
+        // target; retarget so the intervener's first duel round still cannot use Maneuvers.
+        if ($event instanceof EventCharacterIntervened
+            && $this->CancelOpponentManeuvers
+            && $this->AdversaryId != 0
+            && $this->AdversaryId == $event->oldTargetId)
+        {
+            $this->AdversaryId = $event->newTargetId;
+            $maryam = $this->getOwningCard($event->theah);
+            if ($maryam !== null)
+            {
+                $maryam->IsUpdated = true;
             }
         }
 

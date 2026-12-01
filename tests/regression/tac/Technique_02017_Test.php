@@ -13,6 +13,7 @@ use Bga\Games\SeventhSeaCityOfFiveSails\Tests\Harness\TestWorld;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\tac\_02017;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\tac\techniques\Technique_02017;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventChallengeRejected;
+use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventCharacterIntervened;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventDuelEnd;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventDuelNewRound;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventResolveTechnique;
@@ -145,6 +146,38 @@ class Technique_02017_Test extends TestCase
                 Assert::true($technique->AwaitingAdversaryRound, 'still awaiting');
                 Assert::true($technique->NoTechniquesThisRound, 'still armed');
                 Assert::same($foe->Id, $technique->AdversaryId, 'kept');
+            },
+
+            // WHY: Challenge Resolve stores the original target. Intervene replaces the
+            // defender without EventChallengeAccepted — AdversaryId must follow the intervener
+            // so their first duel round still cannot activate Techniques.
+            'intervene retargets AdversaryId and blocks intervener Techniques' => function () {
+                $world = new TestWorld();
+                [, $technique, , $foe] = $this->scene($world);
+                $intervener = $world->placeCharacter(new GenericCharacter('Intervener'), Game::LOCATION_CITY_DOCKS, 2);
+                $this->arm($technique, $world, $foe->Id);
+
+                $steppedIn = new EventCharacterIntervened();
+                $steppedIn->oldTargetId = $foe->Id;
+                $steppedIn->newTargetId = $intervener->Id;
+                $steppedIn->theah = $world->theah;
+                $technique->handleEvent($steppedIn);
+
+                Assert::same($intervener->Id, $technique->AdversaryId, 'intervener');
+
+                $technique->handleEvent($this->newRound($world, $intervener->Id));
+                Assert::false($technique->AwaitingAdversaryRound, 'their round');
+
+                $threw = false;
+                try {
+                    $activate = new EventTechniqueActivated();
+                    $activate->ownerId = $intervener->Id;
+                    $activate->theah = $world->theah;
+                    $technique->eventCheck($activate);
+                } catch (UserException $e) {
+                    $threw = true;
+                }
+                Assert::true($threw, 'intervener blocked');
             },
 
             // WHY: Resolve runs before Accept/Reject — refuse must clear or flag leaks.

@@ -10,6 +10,7 @@ use Bga\Games\SeventhSeaCityOfFiveSails\Game;
 use Bga\Games\SeventhSeaCityOfFiveSails\States;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\Event;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventChallengeRejected;
+use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventCharacterIntervened;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventCharacterWounded;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventDuelEnd;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventDuelEndOfRound;
@@ -230,6 +231,22 @@ class Technique_01096 extends Technique
             if ($character !== null && $character->Id == $event->challengerId)
             {
                 $this->clearDeferredState($event->theah);
+            }
+        }
+
+        // WHY: Intervene accepts and replaces the defender without EventChallengeAccepted
+        // (Technique_01204 / Technique_01193 shape). Challenge Resolve stored the original
+        // target; retarget so EndOfRound / wound tracking follow the intervener.
+        if ($event instanceof EventCharacterIntervened
+            && $this->IsActive
+            && $this->AdversaryId != 0
+            && $this->AdversaryId == $event->oldTargetId)
+        {
+            $this->AdversaryId = $event->newTargetId;
+            $owner = $this->getOwningCharacter($event->theah);
+            if ($owner !== null)
+            {
+                $owner->IsUpdated = true;
             }
         }
 

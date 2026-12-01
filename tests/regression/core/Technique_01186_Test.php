@@ -13,6 +13,7 @@ use Bga\Games\SeventhSeaCityOfFiveSails\Tests\Harness\TestWorld;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\_7s5s\_01186;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\_7s5s\techniques\Technique_01186;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventChallengeRejected;
+use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventCharacterIntervened;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventDuelEnd;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventDuelNewRound;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventResolveManeuver;
@@ -177,6 +178,28 @@ class Technique_01186_Test extends TestCase
             },
 
             // WHY (journal 2026-09-18-05): Refuse after Resolve must not leak into a later duel.
+            // WHY: Challenge Resolve stores the original target. Intervene replaces the
+            // defender without EventChallengeAccepted — AdversaryId must follow the intervener
+            // so their first duel round still cannot use Maneuvers.
+            'intervene retargets AdversaryId and blocks intervener Maneuvers' => function () {
+                $world = new TestWorld();
+                [$maryam, $foe, $technique] = $this->challenge($world);
+                $intervener = $world->placeCharacter(new GenericCharacter('Intervener'), Game::LOCATION_CITY_DOCKS, 2);
+                $this->resolve($world, $technique, $foe->Id);
+
+                $steppedIn = new EventCharacterIntervened();
+                $steppedIn->oldTargetId = $foe->Id;
+                $steppedIn->newTargetId = $intervener->Id;
+                $steppedIn->theah = $world->theah;
+                $technique->handleEvent($steppedIn);
+
+                Assert::same($intervener->Id, $technique->AdversaryId, 'intervener');
+
+                $this->newRound($world, $technique, $intervener->Id);
+                Assert::false($technique->AwaitingAdversaryRound, 'their round');
+                Assert::true($this->maneuverThrows($world, $technique, $maryam->Id), 'intervener blocked');
+            },
+
             'challenge rejected by Maryam as challenger clears the arm' => function () {
                 $world = new TestWorld();
                 [$maryam, $foe, $technique] = $this->challenge($world);

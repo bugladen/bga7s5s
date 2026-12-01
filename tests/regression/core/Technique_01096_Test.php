@@ -20,6 +20,7 @@ use Bga\Games\SeventhSeaCityOfFiveSails\cards\Character;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventAttachmentEquipping;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventAttachmentUnequipped;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventChallengeRejected;
+use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventCharacterIntervened;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventCharacterWounded;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventDuelEnd;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventDuelEndOfRound;
@@ -200,6 +201,25 @@ class Technique_01096_Test extends TestCase
                 $this->resolve($world, $technique, 0);
                 Assert::true($technique->IsActive, 'armed');
                 Assert::same($foe->Id, $technique->AdversaryId, 'CHOSEN_TARGET used');
+            },
+
+            // WHY: Challenge Resolve stores the original target. Intervene replaces the
+            // defender without EventChallengeAccepted — AdversaryId must follow the intervener
+            // so EndOfRound / wound tracking still key on the actual duel adversary.
+            'intervene retargets AdversaryId to the intervener' => function () {
+                $world = new TestWorld();
+                [, $foe, $technique] = $this->challenge($world);
+                $intervener = $world->placeCharacter(new GenericCharacter('Intervener'), Game::LOCATION_CITY_DOCKS, 2);
+                $this->resolve($world, $technique, $foe->Id);
+
+                $steppedIn = new EventCharacterIntervened();
+                $steppedIn->oldTargetId = $foe->Id;
+                $steppedIn->newTargetId = $intervener->Id;
+                $steppedIn->theah = $world->theah;
+                $technique->handleEvent($steppedIn);
+
+                Assert::true($technique->IsActive, 'still armed');
+                Assert::same($intervener->Id, $technique->AdversaryId, 'intervener');
             },
 
             'resolve for another technique does not arm' => function () {

@@ -7,6 +7,7 @@ use Bga\Games\SeventhSeaCityOfFiveSails\cards\techniques\Technique;
 use Bga\Games\SeventhSeaCityOfFiveSails\Game;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\Event;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventChallengeRejected;
+use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventCharacterIntervened;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventDuelAttemptGamble;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventDuelEnd;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventDuelNewRound;
@@ -83,6 +84,20 @@ class Technique_02037 extends Technique
             {
                 $this->clearGambleLock($event->theah);
             }
+        }
+
+        // WHY: Intervene accepts and replaces the defender without EventChallengeAccepted
+        // (Technique_01204 / Technique_01193 shape). Challenge Resolve stored the original
+        // target; retarget so the intervener's first duel round still cannot gamble.
+        if ($event instanceof EventCharacterIntervened
+            && $this->CancelAdversaryGamble
+            && $this->BlockedAdversaryCharacterId != 0
+            && $this->BlockedAdversaryCharacterId == $event->oldTargetId)
+        {
+            $this->BlockedAdversaryCharacterId = $event->newTargetId;
+            $owner = $this->getOwningCard($event->theah);
+            if ($owner)
+                $owner->IsUpdated = true;
         }
 
         if ($event instanceof EventDuelNewRound && $this->CancelAdversaryGamble && $this->BlockedAdversaryCharacterId != 0)
