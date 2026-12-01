@@ -258,9 +258,13 @@ return declare('seventhseacityoffivesails.holiday', null, {
 
         // Easy to extend — pick one at random each visit.
         const SANTA_LINES = [
-            _('Everyone in this City is still at the top of the Naughty list!'),
-            _('I have a present for Angelo.... Is he here?'),
-            _('Carl Mathers is a naughty boy!'),
+            _('Everyone in Five Sails is at the top of the Naughty list!'),
+            _('I have a present for Angelo... Is he here?'),
+            _("Vodacce is in this City?  I'm not stopping here!"),
+            _("Merry Christmas to all, and to all a good night!"),
+            _("Ho, ho, ho!  Merry Christmas!"),
+            _("Don't arrest those children. It was my fault. I gave them the toys."),
+            _("Watch out for that dolly. She's a hardened criminal, I hear."),
         ];
 
         const SLEIGH_W = 200;
@@ -274,7 +278,8 @@ return declare('seventhseacityoffivesails.holiday', null, {
         // WHY: 3s was too short to read longer SANTA_LINES (Angelo quip); +1s.
         const SPEECH_MS = 4000;
         // WHY: Later visits wait a full minute so the flyby stays a treat.
-        const BETWEEN_MS = 60000;
+        const BETWEEN_MS_MIN = 60000;
+        const BETWEEN_MS_MAX = 120000;
         // WHY: Eddie — first appearance 30–60s after load (not immediate).
         const FIRST_DELAY_MS_MIN = 10000;
         const FIRST_DELAY_MS_MAX = 30000;
@@ -408,7 +413,9 @@ return declare('seventhseacityoffivesails.holiday', null, {
 
             // WHY: Hide while waiting so a layout blip can't flash him on-stage.
             sleigh.style.visibility = 'hidden';
-            await wait(BETWEEN_MS);
+            const betweenDelay = BETWEEN_MS_MIN
+                + Math.floor(Math.random() * (BETWEEN_MS_MAX - BETWEEN_MS_MIN));
+            await wait(betweenDelay);
             visit();
         };
 
