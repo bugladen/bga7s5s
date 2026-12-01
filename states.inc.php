@@ -1335,6 +1335,8 @@ $machinestates = [
                 // WHY: "05Sawbonesa_2" is reached directly from state 05Sawbonesa (characterChosen).
                 "05Sawbonesa" => States::HIGH_DRAMA_PLAYER_TURN_05SAWBONESA,
                 "05Sawbonesb" => States::HIGH_DRAMA_PLAYER_TURN_05SAWBONESB,
+                // WHY: "05Retainer_2" is reached directly from state 05Retainer (diplomatChosen).
+                "05Retainer" => States::HIGH_DRAMA_PLAYER_TURN_05RETAINER,
                 // WHY: "05Quack_2" must be here — createTransitionEvent sets active to the
                 // healed character's controller (may be an opponent). Local nextState cannot.
                 "05Quack" => States::HIGH_DRAMA_PLAYER_TURN_05QUACK,

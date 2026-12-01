@@ -543,6 +543,9 @@ class States
         // WHY 405024: CardNumber 24. Seadog also uses 24 but has no HD states.
         const HIGH_DRAMA_PLAYER_TURN_05QUACK = 405024;
             const HIGH_DRAMA_PLAYER_TURN_05QUACK_2 = 4050242;
+        // CAD — Retainer (_05Retainer). Exp 5 + card 25. Engage + move with Diplomat to adjacent City.
+        const HIGH_DRAMA_PLAYER_TURN_05RETAINER = 405025;
+            const HIGH_DRAMA_PLAYER_TURN_05RETAINER_2 = 4050252;
         // CAD — X Marks the Spot (_05Rum). Exp 5 + card 24. Deck Unique search / pay equip.
         // WHY 405241: natural 405024 is owned by Quack (same CardNumber stub).
         const HIGH_DRAMA_PLAYER_TURN_05RUM = 405241;

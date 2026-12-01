@@ -114,10 +114,11 @@ class DeckValidator
             // WHY: Out-of-play muster tokens / Attendant — not deckbuildable (Snow White Orel/Volk,
             // Dandy Steward). canEnterApproachDeck also bans them; this is the explicit id gate
             // with a clear "any deck" message. Plain string, no clienttranslate (prototype CAD).
-            if ($approachCard === '05Steward' || $approachCard === '05Orel' || $approachCard === '05Volk')
+            if ($approachCard === '05Steward' || $approachCard === '05Retainer' || $approachCard === '05Orel' || $approachCard === '05Volk')
             {
                 $errors[] = match ($approachCard) {
                     '05Steward' => '05Steward - Steward cannot be included in a deck.',
+                    '05Retainer' => '05Retainer - Retainer cannot be included in a deck.',
                     '05Orel' => '05Orel - Orel cannot be included in a deck.',
                     '05Volk' => '05Volk - Volk cannot be included in a deck.',
                 };
@@ -218,10 +219,11 @@ class DeckValidator
             // WHY: Same out-of-play / Attendant shape as approach — Steward, Orel, Volk are
             // mustered from out of play, not built into faction decks. Non-Brute Character
             // rule would also catch them; explicit id gives the Attendant/"any deck" message.
-            if ($cardId === '05Steward' || $cardId === '05Orel' || $cardId === '05Volk')
+            if ($cardId === '05Steward' || $cardId === '05Retainer' || $cardId === '05Orel' || $cardId === '05Volk')
             {
                 $errors[] = match ($cardId) {
                     '05Steward' => '05Steward - Steward cannot be included in a deck.',
+                    '05Retainer' => '05Retainer - Retainer cannot be included in a deck.',
                     '05Orel' => '05Orel - Orel cannot be included in a deck.',
                     '05Volk' => '05Volk - Volk cannot be included in a deck.',
                 };

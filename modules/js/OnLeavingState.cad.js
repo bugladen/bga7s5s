@@ -231,6 +231,30 @@
                 }
             },
 
+            'highDramaPhase05Retainer': () => {
+                if (this.isCurrentPlayerActive()) {
+                    this.unhighlightCharacterChosen(this.clientStateArgs.performerId);
+                    this.unhighlightCards(this.clientStateArgs.ids);
+                    this.clientStateArgs = {};
+                }
+            },
+
+            'highDramaPhase05Retainer_2': () => {
+                if (this.isCurrentPlayerActive()) {
+                    this.unhighlightCharacterChosen(this.clientStateArgs.performerId);
+                    if (this.clientStateArgs.diplomatId) {
+                        const diplomatCard = this.cardProperties[this.clientStateArgs.diplomatId];
+                        if (diplomatCard) {
+                            dojo.removeClass($(`${diplomatCard.divId}_image`), '_7sfs-chosen');
+                        }
+                    }
+                    this.resetCityLocations();
+                    this.selectedCityLocations = [];
+                    this.numberOfCityLocationsSelectable = 0;
+                    this.clientStateArgs = {};
+                }
+            },
+
             'highDramaPhase05Sawbonesa': () => {
                 if (this.isCurrentPlayerActive()) {
                     this.unhighlightCharacterChosen(this.clientStateArgs.performerId);

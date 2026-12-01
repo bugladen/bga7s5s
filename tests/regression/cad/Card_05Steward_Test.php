@@ -71,6 +71,7 @@ class Card_05Steward_Test extends TestCase
                 $world = new TestWorld();
                 $bans = [
                     '05Steward' => '05Steward - Steward cannot be included in a deck.',
+                    '05Retainer' => '05Retainer - Retainer cannot be included in a deck.',
                     '05Orel' => '05Orel - Orel cannot be included in a deck.',
                     '05Volk' => '05Volk - Volk cannot be included in a deck.',
                 ];
@@ -85,8 +86,8 @@ class Card_05Steward_Test extends TestCase
                     $errors = [];
                     DeckValidator::validate($world->game, (object) [
                         'name' => 'Test',
-                        'faction' => $cardId === '05Steward' ? 'Montaigne' : 'Ussura',
-                        'leader' => $cardId === '05Steward' ? '01089' : '01116',
+                        'faction' => ($cardId === '05Steward' || $cardId === '05Retainer') ? 'Montaigne' : 'Ussura',
+                        'leader' => ($cardId === '05Steward' || $cardId === '05Retainer') ? '01089' : '01116',
                         'approach_deck' => $approach,
                         'faction_deck' => [],
                     ], $errors);
@@ -95,8 +96,8 @@ class Card_05Steward_Test extends TestCase
                     $errors = [];
                     DeckValidator::validate($world->game, (object) [
                         'name' => 'Test',
-                        'faction' => $cardId === '05Steward' ? 'Montaigne' : 'Ussura',
-                        'leader' => $cardId === '05Steward' ? '01089' : '01116',
+                        'faction' => ($cardId === '05Steward' || $cardId === '05Retainer') ? 'Montaigne' : 'Ussura',
+                        'leader' => ($cardId === '05Steward' || $cardId === '05Retainer') ? '01089' : '01116',
                         'approach_deck' => $legalApproach,
                         'faction_deck' => [
                             (object) ['id' => $cardId, 'count' => 1],

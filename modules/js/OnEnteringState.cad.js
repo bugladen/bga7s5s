@@ -359,6 +359,38 @@
             },
 
             // WHY: Prototype CAD - plain strings, no _() (hide from translators).
+            'highDramaPhase05Retainer': () => {
+                if (this.isCurrentPlayerActive()) {
+                    this.numberOfCardsSelectable = 1;
+                    this.highlightCharacterChosen(args.args.args.performerId);
+                    this.clientStateArgs.performerId = args.args.args.performerId;
+
+                    this.clientStateArgs.ids = args.args.args.ids;
+                    this.highlightCardsAsSelectable(args.args.args.ids);
+                }
+            },
+
+            'highDramaPhase05Retainer_2': () => {
+                if (this.isCurrentPlayerActive()) {
+                    this.numberOfCityLocationsSelectable = 1;
+                    this.selectedCityLocations = [];
+                    this.highlightCharacterChosen(args.args.args.performerId);
+                    this.clientStateArgs.performerId = args.args.args.performerId;
+                    this.clientStateArgs.diplomatId = args.args.args.diplomatId;
+
+                    const diplomatCard = this.cardProperties[args.args.args.diplomatId];
+                    if (diplomatCard) {
+                        dojo.addClass($(`${diplomatCard.divId}_image`), '_7sfs-chosen');
+                    }
+
+                    this.clientStateArgs.locationIds = args.args.args.locationIds || [];
+                    this.clientStateArgs.locationIds.forEach((locationId) => {
+                        const imageElement = this.getCityLocationElement(locationId);
+                        this.makeCityLocationSelectable(imageElement);
+                    });
+                }
+            },
+
             'highDramaPhase05Sawbonesa': () => {
                 if (this.isCurrentPlayerActive()) {
                     this.numberOfCardsSelectable = 1;
