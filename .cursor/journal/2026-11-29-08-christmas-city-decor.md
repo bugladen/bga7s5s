@@ -43,7 +43,7 @@ Eddie: wall patches → heavier → buried top icons → revert z-index, gaps be
 
 ### Approach (current)
 - Both: `#city-christmas-snow` wall layer (heavy radial blobs on padding band) AND `::before` gap drifts between locations
-- Stacking: snow 0 < tabs 1 < lights 2 < towers 3. Tabs clear of snow; Eddie OK with lights crossing icons
+- Stacking: snow 0 < lights 1 < tabs 2 < towers 3. Tabs clear of snow and lights (Eddie asked for lights behind the panels)
 - WHY `~` not `+` for gaps: spacer `<div></div>`s between locations break adjacent-sibling
 
 ## Home-row snow drifts
@@ -252,3 +252,9 @@ Eddie: stage left/right means browser 0 and width, not the framework/#city edges
 - Convert viewport X → city-local via `getBoundingClientRectIgnoreZoom(city).left` (fallback native GBR). `enterX = -cityLeft - SLEIGH_W`, `exitX = viewWidthLayout - cityLeft`. Landing still `(cityWidth - SLEIGH_W) / 2`.
 - `viewWidthLayout = innerWidth * (ignoreZoomWidth / nativeWidth)` so mobile autoscale keeps the exit on the real browser right edge.
 - z-index 20 so he paints over player panels while crossing the viewport.
+
+## Follow-up: lights behind city stat panels
+Eddie: Christmas lights were covering discard/locker/day/phase tabs — put them behind.
+
+### Fix
+Reordered stack only (CSS): snow 0 < lights 1 < tabs 2 < towers 3. Was snow 0 < tabs 1 < lights 2 < towers 3 (Eddie had earlier OK'd lights crossing icons). Comments in CSS + Templates.js updated to match.

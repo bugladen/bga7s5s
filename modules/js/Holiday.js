@@ -260,11 +260,28 @@ return declare('seventhseacityoffivesails.holiday', null, {
         const SANTA_LINES = [
             _('Everyone in Five Sails is at the top of the Naughty list!'),
             _('I have a present for Angelo... Is he here?'),
-            _("Vodacce is in this City?  I'm not stopping here!"),
+            _("The Red Hand Gang is in this City?  I'm not stopping here!"),
             _("Merry Christmas to all, and to all a good night!"),
             _("Ho, ho, ho!  Merry Christmas!"),
             _("Don't arrest those children. It was my fault. I gave them the toys."),
             _("Watch out for that dolly. She's a hardened criminal, I hear."),
+            _("Well, why's everybody standing around? There's work to be done. Load up the sleigh! Harness the team! Fetch my coat!If c"),
+            _("Buratino's been a naughty boy. Only coal for him this year!"),
+            _("Prince of Thieves? Soline is getting dangerously close to being on the naughty list."),
+            _("Don't let them catch you. They'll take you away to the North Pole!"),
+            _("Is El Gato on the naughty list? Ho, ho, ho! Of course not. The cat's in the bag!"),
+            _("I gave Andriana a marionette once, she fashioned the wires into a garrot..."),
+            _("Toy soldiers are wasted on Odette - she's already got her musketeers."),
+            _("... and a copy of Operation for Otto Streit."),
+            _("No stocking for Horatio Lockwood, dear elves. I've seen what that boy does with his socks."),
+            _("Let's get this pretty new dress to Ved'ma..."),
+            _("I'd fill Servo and Sibella's stockings with coal, but I don't fancy a visit from their father."),
+            _("Do you think all the orphans actually asked for chemistry sets? Or does Madre Dolores take me for a fool?"),
+            _("No Syrneth toys this year, little elves. This City's too naughty."),
+            _("There's got to be a weapon that Rena Klingenhalter doesn't already own!"),
+            _("Urraca can have anything she wants! She's the only nice person in town!"),
+            _("Penya, stay out of my sleigh!"),
+            _("If you behave, Yevgeni, I'll even give you Rudolf's red syrneth nose!"),
         ];
 
         const SLEIGH_W = 200;
@@ -272,17 +289,23 @@ return declare('seventhseacityoffivesails.holiday', null, {
         const FACE_RIGHT = 'scaleX(-1)';
         const FLY_TOP = -72;
         const LAND_TOP = -48;
+        const METEOR_TOP = -160;
         const ARRIVE_MS = 4500;
         const DEPART_MS = 4000;
+        const METEOR_MS = 450;
         const PARK_MS = 3000;
         // WHY: 3s was too short to read longer SANTA_LINES (Angelo quip); +1s.
         const SPEECH_MS = 4000;
         // WHY: Later visits wait a full minute so the flyby stays a treat.
         const BETWEEN_MS_MIN = 60000;
         const BETWEEN_MS_MAX = 120000;
-        // WHY: Eddie — first appearance 30–60s after load (not immediate).
-        const FIRST_DELAY_MS_MIN = 10000;
-        const FIRST_DELAY_MS_MAX = 30000;
+        // WHY: 2s after width-ready so Santa is obviously alive (was 10–30s).
+        const FIRST_DELAY_MS = 2000;
+
+        // WHY: Click-to-meteor invalidates the in-flight visit without cancelling
+        // its Promises mid-flight (that hung the loop). Old moveTo finish checks
+        // runId and skips applying its end pose if a newer run took over.
+        let runId = 0;
 
         const cityWidth = () => city.clientWidth || city.offsetWidth || 0;
 
@@ -339,13 +362,38 @@ return declare('seventhseacityoffivesails.holiday', null, {
             sleigh.style.transform = `translate(${x}px, ${y}px)`;
         };
 
+        const freezePose = () => {
+            const raw = window.getComputedStyle(sleigh).transform;
+            let x = 0;
+            let y = 0;
+            if (raw && raw !== 'none') {
+                try {
+                    const matrix = new DOMMatrixReadOnly(raw);
+                    x = matrix.m41;
+                    y = matrix.m42;
+                } catch (err) {
+                    const parts = raw.replace(/^matrix\(|\)$/g, '').split(',');
+                    if (parts.length >= 6) {
+                        x = parseFloat(parts[4]) || 0;
+                        y = parseFloat(parts[5]) || 0;
+                    }
+                }
+            }
+            sleigh.style.transition = 'none';
+            applyPose(x, y);
+            void sleigh.offsetWidth;
+        };
+
         // WHY: Arrive keeps ease-in-out (settle onto the wall). Depart is linear —
         // ease-in-out was visibly braking as he left stage right (Eddie: don't).
+        // runId guard: a click-meteor bumps runId so a stale finish won't yank
+        // him back to the aborted tween's end pose.
         const moveTo = (x, y, durationMs, easing = 'ease-in-out') => new Promise((resolve) => {
             if (!document.body.contains(sleigh)) {
                 resolve();
                 return;
             }
+            const myRun = runId;
             let done = false;
             const finish = () => {
                 if (done) {
@@ -353,10 +401,12 @@ return declare('seventhseacityoffivesails.holiday', null, {
                 }
                 done = true;
                 sleigh.removeEventListener('transitionend', onEnd);
-                // WHY: Commit the end pose into the style so the next transition:none
-                // snap doesn't fall back to the stylesheet's initial translate.
-                applyPose(x, y);
-                sleigh.style.transition = 'none';
+                if (myRun === runId) {
+                    // WHY: Commit the end pose into the style so the next transition:none
+                    // snap doesn't fall back to the stylesheet's initial translate.
+                    applyPose(x, y);
+                    sleigh.style.transition = 'none';
+                }
                 resolve();
             };
             const onEnd = (event) => {
@@ -371,10 +421,15 @@ return declare('seventhseacityoffivesails.holiday', null, {
             setTimeout(finish, durationMs + 50);
         });
 
+        const betweenDelay = () => BETWEEN_MS_MIN
+            + Math.floor(Math.random() * (BETWEEN_MS_MAX - BETWEEN_MS_MIN));
+
         const visit = async () => {
             if (!document.body.contains(sleigh)) {
                 return;
             }
+
+            const myRun = ++runId;
 
             hideBalloon();
             sprite.style.transform = FACE_RIGHT;
@@ -388,44 +443,89 @@ return declare('seventhseacityoffivesails.holiday', null, {
             // WHY: 50ms gap after snap — Halloween chase uses this; same-tick
             // transition:none → transition:transform was still jumping on refresh.
             await wait(50);
+            if (myRun !== runId || !document.body.contains(sleigh)) {
+                return;
+            }
 
             await moveTo(centerX(), LAND_TOP, ARRIVE_MS);
-            if (!document.body.contains(sleigh)) {
+            if (myRun !== runId || !document.body.contains(sleigh)) {
                 return;
             }
 
             await wait(PARK_MS);
-            if (!document.body.contains(sleigh)) {
+            if (myRun !== runId || !document.body.contains(sleigh)) {
                 return;
             }
 
             showBalloon();
             await wait(SPEECH_MS);
-            if (!document.body.contains(sleigh)) {
+            if (myRun !== runId || !document.body.contains(sleigh)) {
                 return;
             }
 
             hideBalloon();
             await moveTo(exitX(), FLY_TOP, DEPART_MS, 'linear');
-            if (!document.body.contains(sleigh)) {
+            if (myRun !== runId || !document.body.contains(sleigh)) {
                 return;
             }
 
             // WHY: Hide while waiting so a layout blip can't flash him on-stage.
             sleigh.style.visibility = 'hidden';
-            const betweenDelay = BETWEEN_MS_MIN
-                + Math.floor(Math.random() * (BETWEEN_MS_MAX - BETWEEN_MS_MIN));
-            await wait(betweenDelay);
+            await wait(betweenDelay());
+            if (myRun !== runId || !document.body.contains(sleigh)) {
+                return;
+            }
             visit();
         };
 
-        // WHY: Poll until #city has a real laid-out width (two stable readings),
-        // then wait 30–60s before the first visit. Width gate still matters —
-        // without it a cold-load centerX was wrong even after a long delay if
-        // visit() somehow raced; cheap to keep.
+        // WHY: Eddie — click Santa → abandon the polite visit and streak stage
+        // right like a meteor. Bumping runId lets the old visit drain harmlessly.
+        const meteorShoo = async () => {
+            if (!document.body.contains(sleigh) || sleigh.style.visibility === 'hidden') {
+                return;
+            }
+            const myRun = ++runId;
+            hideBalloon();
+            freezePose();
+            sleigh.style.visibility = 'visible';
+            await moveTo(exitX(), METEOR_TOP, METEOR_MS, 'linear');
+            if (myRun !== runId || !document.body.contains(sleigh)) {
+                return;
+            }
+            sleigh.style.visibility = 'hidden';
+            await wait(betweenDelay());
+            if (myRun !== runId || !document.body.contains(sleigh)) {
+                return;
+            }
+            visit();
+        };
+
+        sleigh.addEventListener('click', (event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            meteorShoo();
+        });
+
+        // WHY: Poll until #city has a real laid-out width (two stable readings).
+        // Skip while pickDecks has #city.hidden (width 0). Cap wait so unstable
+        // Planning layout can't spin forever. Absolute failsafe forces visit.
         let lastReadyW = -1;
+        let bootStartedAt = 0;
+        let booted = false;
+        const BOOT_GIVE_UP_MS = 2000;
+        const armVisit = () => {
+            if (booted) {
+                return;
+            }
+            booted = true;
+            setTimeout(visit, FIRST_DELAY_MS);
+        };
         const boot = () => {
             if (!document.body.contains(sleigh)) {
+                return;
+            }
+            if (city.classList.contains('hidden')) {
+                setTimeout(boot, 100);
                 return;
             }
             const width = cityWidth();
@@ -433,16 +533,21 @@ return declare('seventhseacityoffivesails.holiday', null, {
                 setTimeout(boot, 50);
                 return;
             }
-            if (width !== lastReadyW) {
-                lastReadyW = width;
+            if (!bootStartedAt) {
+                bootStartedAt = Date.now();
+            }
+            const stable = width === lastReadyW;
+            lastReadyW = width;
+            if (!stable && (Date.now() - bootStartedAt) < BOOT_GIVE_UP_MS) {
                 setTimeout(boot, 50);
                 return;
             }
-            const firstDelay = FIRST_DELAY_MS_MIN
-                + Math.floor(Math.random() * (FIRST_DELAY_MS_MAX - FIRST_DELAY_MS_MIN));
-            setTimeout(visit, firstDelay);
+            armVisit();
         };
         boot();
+        // WHY: If width/hidden polls never settle, still start the loop — better
+        // late Santa than silent forever (Eddie Planning miss).
+        setTimeout(armVisit, 5000);
     },
 
     // WHY: Deck-picker banner gets a festival blurb when Halloween is on.

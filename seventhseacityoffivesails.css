@@ -378,14 +378,13 @@ html[data-theme="dark"] ._7sfs-deck-picker-custom-textarea {
     display: none;
 }
 
-/* WHY: Top tabs above CITY_CHRISTMAS wall snow (z-index 0) so drifts don't bury
-   discard/locker/day/phase — but below light strands (z-index 2). Eddie: lights
-   covering the icons is fine. */
+/* WHY: Top tabs above CITY_CHRISTMAS wall snow (0) and light strands (1) so
+   discard/locker/day/phase icons stay readable — lights hang behind the panels. */
 #city-discard,
 #city-locker,
 #day-indicator,
 #city-day-phase-row {
-    z-index: 1;
+    z-index: 2;
 }
 
 #city-discard {
@@ -850,6 +849,8 @@ body._7sfs-halloween {
     box-sizing: border-box;
     width: 200px;
     height: 53px;
+    /* WHY: none on the shell — only the sprite/balloon catch clicks so empty
+       box chrome doesn't block city UI under the 200px flyby footprint. */
     pointer-events: none;
     visibility: hidden;
     transform: translate(-220px, -72px);
@@ -872,6 +873,9 @@ body._7sfs-halloween {
     background-position: center bottom;
     /* WHY: Soft bob while parked / flying — top not transform so JS scaleX stays free. */
     animation: _7sfs-christmas-sleigh-bob 0.7s ease-in-out infinite;
+    /* WHY: Eddie — click Santa while pulling in → meteor exit stage right. */
+    pointer-events: auto;
+    cursor: pointer;
 }
 
 #city-christmas-sleigh-balloon {
@@ -897,6 +901,9 @@ body._7sfs-halloween {
     white-space: normal;
     text-align: center;
     z-index: 1;
+    /* WHY: Parent shell is pointer-events:none; auto lets the bubble dismiss Santa too. */
+    pointer-events: auto;
+    cursor: pointer;
 }
 
 #city-christmas-sleigh-balloon::after {
@@ -977,7 +984,7 @@ body._7sfs-halloween {
 
 /* WHY: CITY_CHRISTMAS outdoor lights — four strands along #city's black border,
    between the corner trees. Shells live in Templates.js; Holiday.js seeds wire +
-   bulbs after layout. z-index 1 under towers (2) so trees cover the strand ends.
+   bulbs after layout. Stack: snow 0 < lights 1 < tabs 2 < towers 3.
    pointer-events none — ambient only, never steals clicks from city tabs/cards. */
 #city-christmas-lights {
     display: none;
@@ -992,16 +999,15 @@ body._7sfs-halloween {
 ._7sfs-city-christmas #city-ur-tower,
 ._7sfs-city-christmas #city-ll-tower,
 ._7sfs-city-christmas #city-lr-tower {
-    /* WHY: Lights are z-index 2 (above tabs); towers at 3 so tree discs still
-       cover strand ends at the corners. */
+    /* WHY: Towers at 3 so tree discs still cover strand ends at the corners. */
     z-index: 3;
 }
 
 ._7sfs-christmas-lights-strand {
     position: absolute;
     pointer-events: none;
-    /* WHY: Above top tabs (z-index 1) — lights may cross discard/locker/day/phase. */
-    z-index: 2;
+    /* WHY: Above snow (0), below top tabs (2) — icons stay clear of the bulbs. */
+    z-index: 1;
     overflow: visible;
 }
 
@@ -1064,8 +1070,8 @@ body._7sfs-halloween {
 }
 
 /* WHY: CITY_CHRISTMAS snow on the Stone grey wall (padding band). Fixed radial
-   blobs — stable set dressing. Top tabs are z-index 1 so icons stay above snow
-   (lights at 2 may cross them). Gap drifts are a separate ::before rule below. */
+   blobs — stable set dressing. Bottom of stack (0); lights/tabs/towers sit above.
+   Gap drifts are a separate ::before rule below. */
 #city-christmas-snow {
     display: none;
     position: absolute;

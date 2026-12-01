@@ -508,8 +508,7 @@
                     </div>
                     <!-- WHY: CITY_CHRISTMAS snow on Stone grey wall chrome. Paint is
                          pure CSS on this layer; gap drifts are separate (::before on
-                         locations). Top tabs z-index 1 above snow; lights (2) may
-                         cross the icons — Eddie OK with that. -->
+                         locations). Stack: snow 0 < lights 1 < tabs 2 < towers 3. -->
                     <div id="city-christmas-snow" aria-hidden="true"></div>
 
                     <div id="city-ur-tower">
