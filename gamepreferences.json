@@ -24,5 +24,18 @@
         }
       },
       "default": 2
+    },
+    "120": {
+      "name": "Disable Holiday Ambiance",
+      "needReload": true,
+      "values": {
+        "1": {
+          "name": "Yes"
+        },
+        "2": {
+          "name": "No"
+        }
+      },
+      "default": 2
     }
-  }
+}

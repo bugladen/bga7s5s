@@ -21,14 +21,27 @@ window.CITY_CHRISTMAS = 1;
 define(['dojo', 'dojo/_base/declare'], (dojo, declare) => {
 return declare('seventhseacityoffivesails.holiday', null, {
 
+    // WHY: Pref 120 "Disable Holiday Ambiance" — Yes(1) overrides CITY_* flags so
+    // players can turn off seasonal art without a deploy. Default No(2) keeps flags.
+    isHolidayAmbianceDisabled: function()
+    {
+        return this.getGameUserPreference(this.USER_PREFERENCES_DISABLE_HOLIDAY_AMBIANCE) == 1;
+    },
+
     isHolidayHalloween: function()
     {
+        if (this.isHolidayAmbianceDisabled()) {
+            return false;
+        }
         // WHY: Christmas takes precedence so flipping both on doesn't stack classes.
         return window.CITY_HALLOWEEN === 1 && !this.isHolidayChristmas();
     },
 
     isHolidayChristmas: function()
     {
+        if (this.isHolidayAmbianceDisabled()) {
+            return false;
+        }
         return window.CITY_CHRISTMAS === 1;
     },
 
@@ -265,7 +278,7 @@ return declare('seventhseacityoffivesails.holiday', null, {
             _("Ho, ho, ho!  Merry Christmas!"),
             _("Don't arrest those children. It was my fault. I gave them the toys."),
             _("Watch out for that dolly. She's a hardened criminal, I hear."),
-            _("Well, why's everybody standing around? There's work to be done. Load up the sleigh! Harness the team! Fetch my coat!If c"),
+            _("Well, why's everybody standing around? There's work to be done. Load up the sleigh! Harness the team! Fetch my coat!"),
             _("Buratino's been a naughty boy. Only coal for him this year!"),
             _("Prince of Thieves? Soline is getting dangerously close to being on the naughty list."),
             _("Don't let them catch you. They'll take you away to the North Pole!"),
