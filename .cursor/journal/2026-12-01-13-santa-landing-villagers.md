@@ -44,3 +44,6 @@ Parked sprite always scaleX(-1): native sled on right (~22%), flip puts sled in 
 
 ## Follow-up: raise to sleigh land height
 Eddie screenshot: crowd buried below the black city border; sleigh runners above it. top -6 -> -40 so feet sit on the top wall beside the runners.
+
+## Follow-up: level plane
+Eddie: sit on a level plane at the lowest villager, not the highest. Removed per-sprite top/height variance; all share top:5px and 16x20 box with background-position bottom.

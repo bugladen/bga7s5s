@@ -969,7 +969,9 @@ body._7sfs-halloween {
 
 ._7sfs-christmas-villager {
     position: absolute;
-    top: 2px;
+    /* WHY: One shared top — earlier per-sprite top/height variance made a
+       stair-step. Eddie: level plane at the lowest villager (was top:5). */
+    top: 5px;
     width: 16px;
     height: 20px;
     background-size: contain;
@@ -978,32 +980,24 @@ body._7sfs-halloween {
     pointer-events: none;
 }
 
-/* WHY: Tight cluster around the sled only (~52px); slight top variance for depth. */
+/* WHY: Tight cluster around the sled only (~52px); shared box size so feet share a plane. */
 #city-christmas-villager-1 {
     left: 0;
-    top: 4px;
     background-image: url('img/holiday/christmas/villager-1.svg');
 }
 
 #city-christmas-villager-2 {
     left: 12px;
-    top: 0;
-    width: 15px;
-    height: 18px;
     background-image: url('img/holiday/christmas/villager-2.svg');
 }
 
 #city-christmas-villager-3 {
     left: 26px;
-    top: 1px;
     background-image: url('img/holiday/christmas/villager-3.svg');
 }
 
 #city-christmas-villager-4 {
     left: 38px;
-    top: 5px;
-    width: 14px;
-    height: 17px;
     background-image: url('img/holiday/christmas/villager-4.svg');
 }
 
