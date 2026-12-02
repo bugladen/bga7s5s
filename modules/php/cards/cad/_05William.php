@@ -14,6 +14,8 @@ use Bga\Games\SeventhSeaCityOfFiveSails\EventFactory;
 use Bga\Games\SeventhSeaCityOfFiveSails\Game;
 use Bga\Games\SeventhSeaCityOfFiveSails\States;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\Event;
+use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventCardMoved;
+use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventCardMoving;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventResolveScheme;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\Theah;
 
@@ -260,6 +262,35 @@ class _05William extends Scheme implements IHasActions
                 $event->theah->queueEvent($transition);
             }
         }
+
+        // WHY: Canceled scheme move never emits CardMoved — disarm so HD Artifact equips
+        // later today do not inherit this resolve-only -1.
+        if ($event instanceof EventCardMoving
+            && $event->sourceId == $this->Id
+            && $event->canceled
+            && $this->PlanningEquipDiscountActive)
+        {
+            $this->setPlanningEquipDiscountActive($event->theah->game, false);
+        }
+
+        // WHY: Artifact pick must wait for CardMoved (Location + engage settle in hub
+        // after-cards) but still beat remaining EventResolveScheme events (LOW, queued
+        // at planning start). A LOW equip transition shared that tier and lost by
+        // event_id to the next scheme (Through Thick and Thin renown before purchase).
+        // Queue MEDIUM here so FIFO is: this CardMoved → equip transition → next scheme.
+        if ($event instanceof EventCardMoved
+            && $event->sourceId == $this->Id
+            && ! $event->canceled
+            && $this->PlanningEquipDiscountActive)
+        {
+            $performerId = (int)$event->theah->game->globals->get(Game::CHOSEN_PERFORMER, 0);
+            if ($performerId != 0 && $event->cardId == $performerId)
+            {
+                $transition = EventFactory::createTransitionEvent($this->ControllerId, $this->Id, "05William_3");
+                $transition->priority = Event::MEDIUM_PRIORITY;
+                $event->theah->queueEvent($transition);
+            }
+        }
     }
 
     public function argsFromCard(Game $game, int $state, string $stateName, string $internalId): array
@@ -450,14 +481,9 @@ class _05William extends Scheme implements IHasActions
             $equippable = $this->getEquippableArtifactsAtLocation($game->theah, $character, $locationName);
             if (count($equippable) > 0)
             {
+                // WHY: Arm only — transition is queued from EventCardMoved (see handleEvent).
+                // Queuing 05William_3 here at LOW lost to pending EventResolveScheme siblings.
                 $this->setPlanningEquipDiscountActive($game, true);
-                $transition = EventFactory::createTransitionEvent($this->ControllerId, $this->Id, "05William_3");
-                // WHY: CardMoving only *queues* CardMoved (both MEDIUM). A MEDIUM equip
-                // transition FIFO-ahead of CardMoved left performer->Location stale → empty
-                // ids and nothing selectable. LOW runs after CardMoved so the Academic is
-                // at the destination before the Artifact pick.
-                $transition->priority = Event::LOW_PRIORITY;
-                $game->theah->queueEvent($transition);
             }
 
             $game->gamestate->nextState("locationChosen");

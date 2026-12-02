@@ -4,6 +4,12 @@
 
 Every scheme that has any text above the `<hr>` needs an `EventResolveScheme` handler. Always call `parent::handleEvent($event)` first.
 
+### Above the bar before the next scheme (hard rule)
+
+Rulebook (Resolve Scheme): players resolve **all text above the separation bar** top-to-bottom; only when that is fully done does play pass to the next player clockwise. Below-the-bar text (Actions / City Actions / Reactions / passives) is **not** part of this step.
+
+**Implementation consequence:** every above-the-bar effect — including multi-state follow-ons after a move (e.g. optional Artifact equip) — must drain before the next `EventResolveScheme`. Those resolve events are all queued at planning start at **LOW**. Interactive resolve transitions therefore use **MEDIUM** (or are re-queued at MEDIUM from a later MEDIUM event such as `EventCardMoved`). **Never** park an unfinished above-the-bar step at LOW/same-or-later than pending `EventResolveScheme`, or an opponent’s lower-init scheme can start mid-resolve (Syrneth Secrets purchase vs Through Thick and Thin renown).
+
 ### Trivial resolve (no player choice)
 
 ```php
@@ -253,8 +259,8 @@ Reference: `_04004` / `State_planningPhaseResolveSchemes04004{,_2}`.
 When the scheme adds **"If an available Artifact is there, you may equip it to your performer, paying all costs"** after the move (Syrneth Secrets):
 
 1. Do the `_04004` move first (two states). On location confirm: queue move, set `CHOSEN_LOCATION = $dest`, copy Academic from `CHOSEN_CARD` → `CHOSEN_PERFORMER` (equip pay discounts need performer).
-2. Gate the equip offer on ≥1 **affordable** available Artifact at the **destination** (`getAvailableAttachmentsAtLocation` + `hasTrait("Artifact")` + `!FakeAttachment` + `handWealthCount >= cost−getEquipDiscount`). Skip equip states when none.
-3. **Post-move transition priority = `Event::LOW_PRIORITY`.** WHY: `createCardMovingEvent` only queues `EventCardMoved` — both default MEDIUM. A MEDIUM equip transition FIFO-runs *before* `CardMoved`, so `performer->Location` is still the old site → empty `ids` / nothing selectable. LOW waits for the Location update. Also prefer `CHOSEN_LOCATION` in args/validation over live Location.
+2. Gate the equip offer on ≥1 **affordable** available Artifact at the **destination** (`getAvailableAttachmentsAtLocation` + `hasTrait("Artifact")` + `!FakeAttachment` + `handWealthCount >= cost−getEquipDiscount`). Skip equip states when none. When offering: arm any resolve-only discount flag, but **do not** queue the equip transition yet.
+3. **Queue the equip transition from `EventCardMoved` at `Event::MEDIUM_PRIORITY`.** WHY: `createCardMovingEvent` only queues `EventCardMoved` (both MEDIUM). Queuing the equip transition beside the move at MEDIUM FIFO-runs *before* `CardMoved`. Queuing it at LOW waits for `CardMoved` but shares the tier with remaining `EventResolveScheme` events (also LOW, queued at planning start with earlier `event_id`) — the next scheme's renown then resolves before the Artifact purchase. Listen for `EventCardMoved` with `sourceId == $this->Id` + armed offer flag + `cardId == CHOSEN_PERFORMER`, then queue `"NNNNN_3"` at MEDIUM so order is: CardMoved → equip pick → next scheme. Prefer `CHOSEN_LOCATION` in args/validation. Disarm the offer flag if `EventCardMoving` is canceled (no CardMoved).
 4. **State 3** (optional Artifact pick): highlight available Artifact `ids` + Pass (always legal — "may"). No Back (move already committed).
 5. **State 4** (pay): equip-from-play idiom — highlight city Artifact + performer `_7sfs-chosen`, wealth chip on the city card, faction hand multi-select. **Do not** use chooseList (that is for discard/locker-sourced attachments like Liberating Goods). Queue `createEnteringPayStateEvent` + Transition to pay state; on confirm discard payment cards + `createAttachmentEquippedEvent` (`asAction=false` is fine for scheme resolve). No `createActionResolvedEvent` (not an HD Action).
 6. **Attachment Forced side-effects:** equipping Crystal Eye (etc.) queues `"01200"` (or similar) while still on `PLANNING_PHASE_RESOLVE_SCHEMES_EVENTS`. That key must exist on the **resolve** map with states that return to resolve EVENTS — Approach (`2201200`) / HD (`401200`) / duel copies are not enough. Same class of bug as Kaj equipping Crystal Eye during Approach. Wire `_01200` args/acts to include the new state ids + JS triple.

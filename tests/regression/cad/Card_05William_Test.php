@@ -13,6 +13,10 @@ use Bga\Games\SeventhSeaCityOfFiveSails\cards\_7s5s\_01049;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\_7s5s\_01204;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\cad\_05William;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\cad\actions\Action_05William;
+use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\Event;
+use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventCardMoved;
+use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventCardMoving;
+use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventTransition;
 
 class Card_05William_Test extends TestCase
 {
@@ -124,6 +128,65 @@ class Card_05William_Test extends TestCase
                     Game::LOCATION_CITY_DOCKS
                 ));
                 Assert::false(in_array($hand->Id, $ids, true), 'still costs 1');
+            },
+
+            // WHY: Equip after Academic move must beat pending EventResolveScheme (LOW).
+            // Queuing 05William_3 at LOW beside the move lost by event_id to the next
+            // scheme (Through Thick and Thin renown before Artifact purchase).
+            'EventCardMoved of planning Academic queues MEDIUM 05William_3 when offer armed' => function () {
+                $world = new TestWorld();
+                /** @var _05William $scheme */
+                $scheme = $world->placeCard(new _05William(), Game::LOCATION_PLAYER_HOME, 1);
+                $academic = $world->placeCharacter(new GenericCharacter('Scholar', ['Academic']), Game::LOCATION_CITY_FORUM, 1);
+                $scheme->PlanningEquipDiscountActive = true;
+                $world->game->globals->set(Game::CHOSEN_PERFORMER, $academic->Id);
+
+                $moved = new EventCardMoved();
+                $moved->theah = $world->theah;
+                $moved->sourceId = $scheme->Id;
+                $moved->cardId = $academic->Id;
+                $moved->fromLocation = Game::LOCATION_CITY_FORUM;
+                $moved->toLocation = Game::LOCATION_CITY_DOCKS;
+                $moved->canceled = false;
+                $scheme->handleEvent($moved);
+
+                $transitions = $world->theah->queuedOfType(EventTransition::class);
+                Assert::count(1, $transitions, 'equip transition');
+                Assert::same('05William_3', $transitions[0]->transition, 'artifact pick');
+                Assert::same(Event::MEDIUM_PRIORITY, $transitions[0]->priority, 'beats next EventResolveScheme');
+            },
+
+            'EventCardMoved does not queue equip when planning discount is disarmed' => function () {
+                $world = new TestWorld();
+                /** @var _05William $scheme */
+                $scheme = $world->placeCard(new _05William(), Game::LOCATION_PLAYER_HOME, 1);
+                $academic = $world->placeCharacter(new GenericCharacter('Scholar', ['Academic']), Game::LOCATION_CITY_FORUM, 1);
+                Assert::false($scheme->PlanningEquipDiscountActive, 'disarmed');
+                $world->game->globals->set(Game::CHOSEN_PERFORMER, $academic->Id);
+
+                $moved = new EventCardMoved();
+                $moved->theah = $world->theah;
+                $moved->sourceId = $scheme->Id;
+                $moved->cardId = $academic->Id;
+                $moved->canceled = false;
+                $scheme->handleEvent($moved);
+
+                Assert::count(0, $world->theah->queuedOfType(EventTransition::class), 'no equip');
+            },
+
+            'canceled EventCardMoving disarms planning equip discount' => function () {
+                $world = new TestWorld();
+                /** @var _05William $scheme */
+                $scheme = $world->placeCard(new _05William(), Game::LOCATION_PLAYER_HOME, 1);
+                $scheme->PlanningEquipDiscountActive = true;
+
+                $moving = new EventCardMoving();
+                $moving->theah = $world->theah;
+                $moving->sourceId = $scheme->Id;
+                $moving->canceled = true;
+                $scheme->handleEvent($moving);
+
+                Assert::false($scheme->PlanningEquipDiscountActive, 'disarmed after cancel');
             },
         ];
     }
