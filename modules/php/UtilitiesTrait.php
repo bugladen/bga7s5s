@@ -696,6 +696,25 @@ trait UtilitiesTrait
             $charactersAtLocation = array_filter($charactersAtLocation, fn($character) => ! $character->hasTrait("Mercenary"));
         }
 
+        // WHY: Measure of a Man — characters without Attire do not contribute (Claude / Meritee filter slot).
+        if ($this->isGlobalFlagSet(Game::PRESSURE_TYPE, Game::MEASURE_OF_A_MAN_PRESSURE_TYPE))
+        {
+            $charactersAtLocation = array_filter(
+                $charactersAtLocation,
+                function ($character) {
+                    foreach ($character->Attachments as $attachmentId)
+                    {
+                        $attachment = $this->theah->getAttachmentById($attachmentId);
+                        if ($attachment !== null && $attachment->hasTrait("Attire"))
+                        {
+                            return true;
+                        }
+                    }
+                    return false;
+                }
+            );
+        }
+
         foreach ($pressureStats as $pressureStat) 
         {
             foreach ($charactersAtLocation as $character) 

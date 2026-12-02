@@ -335,6 +335,8 @@ class Game
     final const WARDOG_PLAYER_ID = 'wardogPlayerId';
     // WHY: Reaction_05Steward ORs this onto PRESSURE_TYPE. Must match Game.php (4194304).
     final const STEWARD_PRESSURE_TYPE = 4194304;
+    // WHY: Measure of a Man — count only characters equipped with Attire.
+    final const MEASURE_OF_A_MAN_PRESSURE_TYPE = 8388608;
     final const STEWARD_PLAYER_ID = 'stewardPlayerId';
     final const EVENT_BATCH_ID = 'eventBatchId';
     final const CHALLENGE_LAST_KNOWN_CHALLENGER = 'challengeLastKnownChallenger';

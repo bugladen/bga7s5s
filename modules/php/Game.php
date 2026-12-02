@@ -251,6 +251,8 @@ class Game extends \Bga\GameFramework\Table
     final const WARDOG_PRESSURE_TYPE = 2097152;
     // WHY: Steward Reaction — +1 at Steward's location (Loyal / Wardog shape; any pressure type).
     final const STEWARD_PRESSURE_TYPE = 4194304;
+    // WHY: Measure of a Man — count only characters equipped with Attire (Claude / Meritee filter shape).
+    final const MEASURE_OF_A_MAN_PRESSURE_TYPE = 8388608;
     final const SOLOMONIA_ID = "solomoniaId";
     final const LOYAL_PLAYER_ID = "loyalPlayerId";
     final const VANTAGE_POINT_PLAYER_ID = "vantagePointPlayerId";

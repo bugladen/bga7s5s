@@ -168,6 +168,10 @@ class States
             const PLANNING_PHASE_RESOLVE_SCHEMES_05WILLIAM_2 = 26050102;
             const PLANNING_PHASE_RESOLVE_SCHEMES_05WILLIAM_3 = 26050103;
             const PLANNING_PHASE_RESOLVE_SCHEMES_05WILLIAM_4 = 26050104;
+        // CAD — The Measure of a Man (_05Hung). Forum + another + Attire discard. Exp 5 + card 10.
+        // WHY 2605101: 2605010*=William (same stub CardNumber 10).
+        const PLANNING_PHASE_RESOLVE_SCHEMES_05HUNG = 2605101;
+            const PLANNING_PHASE_RESOLVE_SCHEMES_05HUNG_2 = 26051012;
         // CAD — Stolen Schematics (_05Hacked). Non-Academic Renown pick. Exp 5 + card 24.
         const PLANNING_PHASE_RESOLVE_SCHEMES_05HACKED = 2605024;
         // CAD — X Marks the Spot (_05Rum). Place on city + Renown elsewhere. Exp 5 + card 24.

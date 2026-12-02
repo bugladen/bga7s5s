@@ -139,6 +139,36 @@
                 }
             },
 
+            'planningPhaseResolveSchemes_05Hung': () => {
+                if (this.isCurrentPlayerActive()) {
+                    this.numberOfCityLocationsSelectable = 1;
+                    (args.args.args.locationIds || []).forEach((locationId) => {
+                        const imageElement = this.getCityLocationElement(locationId);
+                        this.makeCityLocationSelectable(imageElement);
+                    });
+                }
+            },
+
+            // WHY: Prototype CAD — plain strings, no _() (hide from translators).
+            'planningPhaseResolveSchemes_05Hung_2': () => {
+                if (this.isCurrentPlayerActive()) {
+                    dojo.removeClass('choose_container', 'hidden');
+                    dojo.removeClass('chooseList', 'hidden');
+                    $('choose_container_name').innerHTML = 'Your Discard Pile';
+
+                    const player = this.gamedatas.players[this.getActivePlayerId()];
+                    player.discard.forEach((card) => {
+                        if (card.traits && card.traits.includes('Attire')) {
+                            this.addCardToDeck(this.chooseList, card);
+                        }
+                    });
+                    this.chooseList.setSelectionMode(1);
+
+                    if (this.chooseList.count() > 0)
+                        dojo.addClass('actPass', 'disabled');
+                }
+            },
+
             'planningPhaseResolveSchemes_05Rum': () => {
                 if (this.isCurrentPlayerActive()) {
                     this.numberOfCityLocationsSelectable = 1;
