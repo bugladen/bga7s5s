@@ -506,6 +506,17 @@
                         <div id="city-christmas-sleigh-sprite"></div>
                         <div id="city-christmas-sleigh-balloon"></div>
                     </div>
+                    <!-- WHY: Tiny crowd at Santa's landing spot (city top-wall center).
+                         Outer shell centers; inner face layer owns scaleX so looking
+                         left/right doesn't fight the centering translate. -->
+                    <div id="city-christmas-villagers" aria-hidden="true">
+                        <div id="city-christmas-villagers-face">
+                            <div id="city-christmas-villager-1" class="_7sfs-christmas-villager"></div>
+                            <div id="city-christmas-villager-2" class="_7sfs-christmas-villager"></div>
+                            <div id="city-christmas-villager-3" class="_7sfs-christmas-villager"></div>
+                            <div id="city-christmas-villager-4" class="_7sfs-christmas-villager"></div>
+                        </div>
+                    </div>
                     <!-- WHY: CITY_CHRISTMAS snow on Stone grey wall chrome. Paint is
                          pure CSS on this layer; gap drifts are separate (::before on
                          locations). Stack: snow 0 < lights 1 < tabs 2 < towers 3. -->

@@ -261,6 +261,8 @@ return declare('seventhseacityoffivesails.holiday', null, {
         const sleigh = $('city-christmas-sleigh');
         const sprite = $('city-christmas-sleigh-sprite');
         const balloon = $('city-christmas-sleigh-balloon');
+        const villagers = $('city-christmas-villagers');
+        const villagersFace = $('city-christmas-villagers-face');
         const city = $('city');
         if (!sleigh || !sprite || !balloon || !city) {
             return;
@@ -271,6 +273,37 @@ return declare('seventhseacityoffivesails.holiday', null, {
             return;
         }
         sleigh.dataset.sleighBooted = '1';
+
+        // WHY: Landing crowd mirrors Santa's visit — look left while waiting,
+        // cheer on land, look right on exit, look left again when he's gone.
+        // Optional: villagers DOM may be missing on older cached templates.
+        const villagersLookLeft = () => {
+            if (!villagersFace) {
+                return;
+            }
+            villagersFace.style.transform = '';
+        };
+        const villagersLookRight = () => {
+            if (!villagersFace) {
+                return;
+            }
+            villagersFace.style.transform = 'scaleX(-1)';
+        };
+        const villagersCheer = (on) => {
+            if (!villagers) {
+                return;
+            }
+            if (on) {
+                dojo.addClass(villagers, '_7sfs-christmas-villagers-cheering');
+            } else {
+                dojo.removeClass(villagers, '_7sfs-christmas-villagers-cheering');
+            }
+        };
+        const villagersWait = () => {
+            villagersCheer(false);
+            villagersLookLeft();
+        };
+        villagersWait();
 
         // Easy to extend — pick one at random each visit.
         const SANTA_LINES = [
@@ -497,6 +530,8 @@ return declare('seventhseacityoffivesails.holiday', null, {
             const myRun = ++runId;
 
             hideBalloon();
+            // WHY: Reset crowd before each enter — wait leftward for stage-left arrival.
+            villagersWait();
             sprite.style.transform = FACE_RIGHT;
             sleigh.style.transition = 'none';
             applyPose(enterX(), FLY_TOP);
@@ -517,6 +552,10 @@ return declare('seventhseacityoffivesails.holiday', null, {
                 return;
             }
 
+            // WHY: Cheer only once he's parked — hopping during approach looks frantic
+            // at the wrong moment (they're still watching him come in).
+            villagersCheer(true);
+
             await wait(PARK_MS);
             if (myRun !== runId || !document.body.contains(sleigh)) {
                 return;
@@ -529,6 +568,9 @@ return declare('seventhseacityoffivesails.holiday', null, {
             }
 
             hideBalloon();
+            // WHY: Stop hop + face right as he lifts off so they "watch him leave".
+            villagersCheer(false);
+            villagersLookRight();
             await moveTo(exitX(), FLY_TOP, DEPART_MS, 'linear');
             if (myRun !== runId || !document.body.contains(sleigh)) {
                 return;
@@ -536,6 +578,8 @@ return declare('seventhseacityoffivesails.holiday', null, {
 
             // WHY: Hide while waiting so a layout blip can't flash him on-stage.
             sleigh.style.visibility = 'hidden';
+            // WHY: He's gone — crowd turns back left to wait for the next visit.
+            villagersWait();
             await wait(betweenDelay());
             if (myRun !== runId || !document.body.contains(sleigh)) {
                 return;
@@ -551,6 +595,9 @@ return declare('seventhseacityoffivesails.holiday', null, {
             }
             const myRun = ++runId;
             hideBalloon();
+            // WHY: Same leave reaction as a polite departure — stop cheer, watch right.
+            villagersCheer(false);
+            villagersLookRight();
             freezePose();
             sleigh.style.visibility = 'visible';
             await moveTo(exitX(), METEOR_TOP, METEOR_MS, 'linear');
@@ -558,6 +605,7 @@ return declare('seventhseacityoffivesails.holiday', null, {
                 return;
             }
             sleigh.style.visibility = 'hidden';
+            villagersWait();
             await wait(betweenDelay());
             if (myRun !== runId || !document.body.contains(sleigh)) {
                 return;
