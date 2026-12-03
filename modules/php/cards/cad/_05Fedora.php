@@ -22,7 +22,7 @@ class _05Fedora extends Brute implements IHasManeuvers
 
         $this->Name = "Ariella";
         $this->Title = "Crook";
-        $this->Image = "05Fedora.v4.jpg";
+        $this->Image = "05Fedora.v41.jpg";
         $this->ExpansionName = "cad";
         $this->ExpansionNumber = 5;
         $this->CardNumber = 6;
@@ -40,7 +40,7 @@ class _05Fedora extends Brute implements IHasManeuvers
         $this->Riposte = 0;
         $this->Parry = 0;
         $this->DashedParry = true;
-        $this->Thrust = 3;
+        $this->Thrust = 2;
 
         $this->Traits = [
             "Red Hand",
