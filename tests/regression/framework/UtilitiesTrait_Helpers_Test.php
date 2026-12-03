@@ -110,7 +110,9 @@ class UtilitiesTrait_Helpers_Test extends TestCase
                 $host = $this->host();
                 $loc = Game::LOCATION_CITY_FORUM;
 
-                Assert::same(null, $host->getRenownForLocation($loc), 'renown default unset');
+                // WHY: Default 0 (not null) — CityLocation::$Renown is typed int; null
+                // assignment TypeErrors during Theah::buildCityLocation / getAllDatas.
+                Assert::same(0, $host->getRenownForLocation($loc), 'renown default unset');
                 $host->setReknownForLocation($loc, 3);
                 Assert::same(3, $host->getRenownForLocation($loc), 'renown set');
 
@@ -125,6 +127,23 @@ class UtilitiesTrait_Helpers_Test extends TestCase
                 Assert::true($host->getCanBecomeUncontrolledForLocation($loc), 'uncontrolled default true');
                 $host->setCanBecomeUncontrolledForLocation($loc, false);
                 Assert::false($host->getCanBecomeUncontrolledForLocation($loc), 'uncontrolled false');
+            },
+
+            // WHY: Apostrophe locations used to addslashes() into the globals key. Legacy
+            // rows under Reknown_Ole\'s Inn must still read; new writes use the plain key.
+            "Ole's Inn renown reads legacy slashed key and rewrites plain" => function () {
+                $host = $this->host();
+                $loc = Game::LOCATION_CITY_OLES_INN;
+                $legacyKey = 'Reknown_' . addslashes($loc);
+                $plainKey = 'Reknown_' . $loc;
+
+                $host->globals->set($legacyKey, 4);
+                Assert::same(4, $host->getRenownForLocation($loc), 'legacy read');
+
+                $host->setReknownForLocation($loc, 5);
+                Assert::same(5, $host->globals->get($plainKey), 'plain write');
+                Assert::false($host->globals->has($legacyKey), 'legacy deleted');
+                Assert::same(5, $host->getRenownForLocation($loc), 'plain read');
             },
 
             // ---- flags / batch / scores ------------------------------------------------------

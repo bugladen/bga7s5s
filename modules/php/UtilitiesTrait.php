@@ -484,12 +484,27 @@ trait UtilitiesTrait
         return [$lowestPlayerId, $lowestCount];
     }
 
-    function getRenownForLocation($location) {
-        return $this->globals->get($this->getRenownLocationName(addslashes($location)));
+    // WHY: BGA `$globals` keys are opaque JSON map names — not SQL literals. Do not
+    // addslashes() the location into the key. Apostrophe locations (Ole's Inn,
+    // Governor's Garden) were stored/looked up under `Ole\'s …`; get missed, returned
+    // null, and Theah::buildCityLocation assigned null to typed int $Renown → TypeError
+    // on getAllDatas. Sibling getters already coalesced (Controller/CanBeClaimed);
+    // Renown did not. Read plain key first, fall back to legacy slashed key; write
+    // plain and delete the legacy key so in-flight tables converge.
+    function getRenownForLocation($location): int {
+        return (int) $this->readLocationGlobal(
+            $this->getRenownLocationName($location),
+            $this->getRenownLocationName(addslashes($location)),
+            0
+        );
     }
 
     function setReknownForLocation($location, $reknown) {
-        $this->globals->set($this->getRenownLocationName(addslashes($location)), $reknown);
+        $this->writeLocationGlobal(
+            $this->getRenownLocationName($location),
+            $this->getRenownLocationName(addslashes($location)),
+            $reknown
+        );
     }
 
     function getRenownLocationName($location) {
@@ -497,11 +512,19 @@ trait UtilitiesTrait
     }
 
     function getControllerForLocation($location) {
-        return $this->globals->get($this->getControllerLocationName(addslashes($location))) ?? 0;
+        return $this->readLocationGlobal(
+            $this->getControllerLocationName($location),
+            $this->getControllerLocationName(addslashes($location)),
+            0
+        ) ?? 0;
     }
 
     function setControllerForLocation($location, $playerId) {
-        $this->globals->set($this->getControllerLocationName(addslashes($location)), $playerId);
+        $this->writeLocationGlobal(
+            $this->getControllerLocationName($location),
+            $this->getControllerLocationName(addslashes($location)),
+            $playerId
+        );
     }
 
     function getControllerLocationName($location) {
@@ -509,11 +532,19 @@ trait UtilitiesTrait
     }
 
     function getCanBeClaimedForLocation(string $location): bool {
-        return $this->globals->get($this->getCanBeClaimedLocationName(addslashes($location))) ?? true;
+        return (bool) $this->readLocationGlobal(
+            $this->getCanBeClaimedLocationName($location),
+            $this->getCanBeClaimedLocationName(addslashes($location)),
+            true
+        );
     }
 
     function setCanBeClaimedForLocation(string $location, bool $canBeClaimed): void {
-        $this->globals->set($this->getCanBeClaimedLocationName(addslashes($location)), $canBeClaimed);
+        $this->writeLocationGlobal(
+            $this->getCanBeClaimedLocationName($location),
+            $this->getCanBeClaimedLocationName(addslashes($location)),
+            $canBeClaimed
+        );
     }
 
     function getCanBeClaimedLocationName(string $location): string {
@@ -521,15 +552,42 @@ trait UtilitiesTrait
     }
 
     function getCanBecomeUncontrolledForLocation(string $location): bool {
-        return $this->globals->get($this->getCanBecomeUncontrolledLocationName(addslashes($location))) ?? true;
+        return (bool) $this->readLocationGlobal(
+            $this->getCanBecomeUncontrolledLocationName($location),
+            $this->getCanBecomeUncontrolledLocationName(addslashes($location)),
+            true
+        );
     }
 
     function setCanBecomeUncontrolledForLocation(string $location, bool $canBecomeUncontrolled): void {
-        $this->globals->set($this->getCanBecomeUncontrolledLocationName(addslashes($location)), $canBecomeUncontrolled);
+        $this->writeLocationGlobal(
+            $this->getCanBecomeUncontrolledLocationName($location),
+            $this->getCanBecomeUncontrolledLocationName(addslashes($location)),
+            $canBecomeUncontrolled
+        );
     }
 
     function getCanBecomeUncontrolledLocationName(string $location): string {
         return "CanBecomeUncontrolled_" . $location;
+    }
+
+    private function readLocationGlobal(string $plainKey, string $legacyKey, mixed $default): mixed
+    {
+        if ($this->globals->has($plainKey)) {
+            return $this->globals->get($plainKey);
+        }
+        if ($legacyKey !== $plainKey && $this->globals->has($legacyKey)) {
+            return $this->globals->get($legacyKey);
+        }
+        return $default;
+    }
+
+    private function writeLocationGlobal(string $plainKey, string $legacyKey, mixed $value): void
+    {
+        $this->globals->set($plainKey, $value);
+        if ($legacyKey !== $plainKey && $this->globals->has($legacyKey)) {
+            $this->globals->delete($legacyKey);
+        }
     }
 
     function incrementPlayerReknown($player_id, $inc) {
