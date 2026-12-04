@@ -86,11 +86,25 @@ trait ZombieTrait
                 case "highDramaInPlayActionChooseAction":
                 case "highDramaInPlayActionConfirm":
                 case "highDramaInHandActionChooseAction":
-                case "highDramaInHandActionChoosePerformer":
                 case "highDramaBruteActionChooseBrute":
                 case "highDramaBruteActionPayForBrute":
                     // Default action: Go back to main turn
                     $this->actBack();
+                    break;
+
+                case "highDramaInHandActionChoosePerformer":
+                    // WHY: Empty list (Penya sink / abnormalFlow) has no Back — cancel.
+                    // Otherwise pick the first legal performer (zombie cannot wait).
+                    $args = $this->argsHighDramaInHandActionChoosePerformer();
+                    $ids = $args['_private']['active']['ids'] ?? [];
+                    if (empty($ids))
+                    {
+                        $this->actHighDramaInHandActionCancelNoPerformer();
+                    }
+                    else
+                    {
+                        $this->actHighDramaInHandActionPerformerChosen((int)$ids[0]);
+                    }
                     break;
 
                 case "highDramaInPlayActionChoosePerformer":

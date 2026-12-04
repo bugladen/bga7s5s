@@ -200,6 +200,14 @@ onUpdateActionButtons: function( stateName, args )
         },
 
         'highDramaInHandActionChoosePerformer'  : () => {
+            // WHY: Soft-lock escape when Penya sink (or similar) cleared every legal
+            // performer after commit. abnormalFlow hides Back — Pass must remain.
+            // WHY args._private.ids: in-hand chooser args are private to active.
+            const ids = (args._private && args._private.ids) || [];
+            if (!ids.length) {
+                this.statusBar.addActionButton(_('Pass'), () => this.bgaPerformAction('actHighDramaInHandActionCancelNoPerformer', {}), { id: 'actPass', color: 'alert' });
+                return;
+            }
             if (! args._private.abnormalFlow)
                 this.statusBar.addActionButton('<', () => this.bgaPerformAction('actBack', {}), { id: 'actBack', color: 'alert' });
             this.addActionButton(`actChooseCardSelected`, _('Confirm'), () => this.onChooseInPlayCardConfirmed());

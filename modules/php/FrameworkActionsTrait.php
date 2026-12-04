@@ -22,6 +22,8 @@ use Bga\Games\SeventhSeaCityOfFiveSails\cards\actions\CardAction;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\actions\CharacterAction;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\Attachment;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\CityCharacter;
+use Bga\Games\SeventhSeaCityOfFiveSails\cards\Risk;
+use Bga\Games\SeventhSeaCityOfFiveSails\cards\Scheme;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\IAbilityThatTargetsCharacters;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\reactions\ICancelReaction;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\actions\LocationAction;
@@ -1038,6 +1040,63 @@ trait FrameworkActionsTrait
 
         $this->theah->deleteActionTriggeredEvents((string)$actionId);
         $this->globals->delete(Game::IN_PLAY_ACTION_TRIGGER_PENDING);
+
+        $this->notify->all("message", clienttranslate('${player_name} has no legal performer and cancels the Action.'), [
+            'player_name' => $this->getPlayerNameById($playerId),
+        ]);
+
+        $actionResolvedEvent = EventFactory::createActionResolvedEvent($playerId);
+        $this->theah->queueEvent($actionResolvedEvent);
+
+        $this->gamestate->nextState("cancelled");
+    }
+
+    public function actHighDramaInHandActionCancelNoPerformer(): void
+    {
+        $playerId = (int)$this->getActivePlayerId();
+        $this->theah->buildCity();
+
+        $actionId = $this->globals->get(Game::CHOSEN_ACTION, '');
+        $action = $this->theah->getInHandActionById($actionId);
+        if ($action == null)
+        {
+            throw new UserException(clienttranslate("Action not found."));
+        }
+
+        $owner = $action->getOwningCard($this->theah);
+        $performers = array_values($action->getPerformersForAction($playerId, $this->theah));
+        // WHY: Mirror argsHighDramaInHandActionChoosePerformer Orel Risk/Scheme filter.
+        if ($owner instanceof Risk || $owner instanceof Scheme)
+        {
+            $performers = array_values(array_filter(
+                $performers,
+                fn($performer) => $performer->canPerformRiskAndSchemeAbilities()
+            ));
+        }
+        $performerIds = array_map(fn($performer) => $performer->Id, $performers);
+        $performerIds = $this->filterPerformerIdsForExtraAction($performerIds);
+        if (count($performerIds) > 0)
+        {
+            throw new UserException(clienttranslate("You must choose a performer for the Action."));
+        }
+
+        // WHY: Penya / Improvising / similar clone shells already paid the outer cost
+        // (sink / play Improvising) before this chooser. abnormalFlow hides Back.
+        // Discard-as-played so PendingCleanup + ActionResolved sinks the stolen Risk
+        // (and lockers Improvising). Non-clone Risks were never paid — leave in hand.
+        if ($owner instanceof Risk
+            && method_exists($owner, 'isTemporaryRiskCloneShell')
+            && $owner->isTemporaryRiskCloneShell())
+        {
+            $discard = EventFactory::createCardDiscardedFromHandEvent(
+                $owner->OwnerId,
+                $owner->Id,
+                $sourceId = 0,
+                $asPayment = false,
+                $asPlayed = true
+            );
+            $this->theah->queueEvent($discard);
+        }
 
         $this->notify->all("message", clienttranslate('${player_name} has no legal performer and cancels the Action.'), [
             'player_name' => $this->getPlayerNameById($playerId),

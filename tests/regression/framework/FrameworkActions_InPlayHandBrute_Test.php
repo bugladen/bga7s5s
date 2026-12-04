@@ -295,6 +295,36 @@ class FrameworkActions_InPlayHandBrute_Test extends TestCase
                 Assert::same([], $game->gamestate->transitions, 'no transition');
             },
 
+            // WHY: Penya sink → Well-Equipped lands on in-hand choose-performer with
+            // empty ids and abnormalFlow (Back hidden). Pass must resolve the turn.
+            // Extra Action lock empties filtered performer ids for GenericRiskAction.
+            'actHighDramaInHandActionCancelNoPerformer resolves when no performer remains' => function () {
+                [$game, $risk, $action] = $this->inHandScene(requiresPerformer: true);
+                $game->place(new GenericCharacter('Actor'), Game::LOCATION_CITY_DOCKS, 1);
+                $game->globals->set(Game::CHOSEN_ACTION, $action->Id);
+                $game->globals->set(Game::ABNORMAL_FLOW, true);
+                $game->globals->set(Game::EXTRA_ACTION_PERFORMER, 4242);
+
+                $game->actHighDramaInHandActionCancelNoPerformer();
+
+                Assert::count(1, $game->queued(EventActionResolved::class), 'resolved');
+                Assert::count(0, $game->queued(EventCardDiscardedFromHand::class), 'non-clone stays in hand');
+                Assert::same(['cancelled'], $game->gamestate->transitions, 'transition');
+            },
+
+            'actHighDramaInHandActionCancelNoPerformer refuses when a performer is still available' => function () {
+                [$game, $risk, $action] = $this->inHandScene(requiresPerformer: true);
+                $game->place(new GenericCharacter('Actor'), Game::LOCATION_CITY_DOCKS, 1);
+                $game->globals->set(Game::CHOSEN_ACTION, $action->Id);
+
+                Assert::throws(
+                    fn() => $game->actHighDramaInHandActionCancelNoPerformer(),
+                    'must choose a performer',
+                    'options remain'
+                );
+                Assert::same([], $game->gamestate->transitions, 'no transition');
+            },
+
             // ---- In-Hand Actions ------------------------------------------------------------------------------
 
             'actHighDramaChooseInHandActionStart proceeds when a Risk in hand has an available Action' => function () {

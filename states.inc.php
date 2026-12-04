@@ -2508,11 +2508,16 @@ $machinestates = [
                 "type" => "activeplayer",
                 "args" => "argsHighDramaInHandActionChoosePerformer",
                 "possibleactions" => [
-                    "actHighDramaInHandActionPerformerChosen", 
+                    "actHighDramaInHandActionPerformerChosen",
+                    "actHighDramaInHandActionCancelNoPerformer",
                     "actBack",
                 ],
                 "transitions" => [
                     "inHandActionPerformerChosen" => States::HIGH_DRAMA_IN_HAND_ACTION_EVENTS,
+                    // WHY: Empty performer list after Penya/Improvising commit (sink cost
+                    // cleared the only equipped host). abnormalFlow hides Back — Pass
+                    // cleans up the clone shell and resolves.
+                    "cancelled" => States::HIGH_DRAMA_PLAYER_TURN_EVENTS,
                     "back" => States::HIGH_DRAMA_IN_HAND_ACTION_CHOOSE_ACTION
                 ]
             ],

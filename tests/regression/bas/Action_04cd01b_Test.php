@@ -12,7 +12,9 @@ use Bga\Games\SeventhSeaCityOfFiveSails\Tests\Harness\GenericCharacter;
 use Bga\Games\SeventhSeaCityOfFiveSails\Tests\Harness\TestCase;
 use Bga\Games\SeventhSeaCityOfFiveSails\Tests\Harness\TestWorld;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\_7s5s\_01028;
+use Bga\Games\SeventhSeaCityOfFiveSails\cards\_7s5s\_01048;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\_7s5s\_01056;
+use Bga\Games\SeventhSeaCityOfFiveSails\cards\_7s5s\_01061;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\_7s5s\_01105;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\_7s5s\actions\Action_01056;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\bas\_04cd01;
@@ -44,6 +46,8 @@ class Action_04cd01b_Test extends TestCase
         $host = $world->placeCharacter(new GenericCharacter('Host'), Game::LOCATION_CITY_DOCKS, 1);
         $penya = $world->placeCard(new _04cd01(), Game::LOCATION_CITY_DOCKS, 1);
         $penya->AttachedToId = $host->Id;
+        // WHY: countsAsEquipped reads Attachments[], not only AttachedToId.
+        $host->Attachments[] = $penya->Id;
         /** @var Action_04cd01b $action */
         $action = $penya->getActions()[1];
         return [$penya, $action, $host];
@@ -244,6 +248,42 @@ class Action_04cd01b_Test extends TestCase
                 Assert::same($clone->Id, $pay->cardId, 'clone pays');
                 Assert::same(Game::PAY_STATE_IN_HAND_ACTION, $pay->payStateType, 'in-hand action');
                 Assert::same('inHandActionPay', $world->theah->queuedOfType(EventTransition::class)[0]->transition, 'pay');
+            },
+
+            // WHY (live report): Sink Penya (sole attachment) then Well-Equipped needs an
+            // equipped engaged performer → empty chooser + abnormalFlow hides Back.
+            // Availability must probe as if Penya is already gone.
+            'Well-Equipped is not offered when sinking Penya would clear every equipped performer' => function () {
+                $world = new TestWorld();
+                [$penya, $action, $host] = $this->equipped($world);
+                $host->Engaged = true;
+                $discard = $world->game->getPlayerDiscardDeckName(2);
+                $wellEquipped = $world->placeCard(new _01061(), $discard, 2);
+                $wellActionId = $wellEquipped->getActions()[0]->Id;
+
+                Assert::false($action->isAvailableToPlayer(1, $world->theah), 'sole attachment sinks away');
+                $world->game->globals->set(Game::CHOSEN_OPPONENT, 2);
+                $args = $action->getArgsFromAction($world->game, States::HIGH_DRAMA_PLAYER_TURN_04CD01B_2, '');
+                Assert::false(in_array($wellActionId, array_column($args['actions'], 'id'), true), 'not listed');
+
+                Assert::true($penya->isAttached(), 'probe restored attach');
+                Assert::same([$penya->Id], $host->Attachments, 'probe restored host list');
+            },
+
+            'Well-Equipped stays offered when another attachment keeps the host equipped after sink' => function () {
+                $world = new TestWorld();
+                [$penya, $action, $host] = $this->equipped($world);
+                $host->Engaged = true;
+                $weapon = $world->placeCard(new _01048(), Game::LOCATION_CITY_DOCKS, 1);
+                $weapon->AttachedToId = $host->Id;
+                $host->Attachments[] = $weapon->Id;
+                $discard = $world->game->getPlayerDiscardDeckName(2);
+                $wellEquipped = $world->placeCard(new _01061(), $discard, 2);
+
+                Assert::true($action->isAvailableToPlayer(1, $world->theah), 'weapon remains');
+                $world->game->globals->set(Game::CHOSEN_OPPONENT, 2);
+                $args = $action->getArgsFromAction($world->game, States::HIGH_DRAMA_PLAYER_TURN_04CD01B_2, '');
+                Assert::true(in_array($wellEquipped->getActions()[0]->Id, array_column($args['actions'], 'id'), true), 'listed');
             },
 
             // WHY (live report): Penya → Move Along → Stiletto reaction → defender on

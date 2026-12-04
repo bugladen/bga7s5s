@@ -86,7 +86,17 @@ class Action_04cd01b extends AttachmentAction implements IAbilityThatTargetsCard
                         }
                         [$discount, $explanations] = $theah->getActionFromHandDiscount(null, $action);
                         $cost = $card->WealthCost - $discount;
-                        if ($handWealth >= $cost && $action->isAvailableToPlayer($playerId, $theah, $overrideInHandCheck = true))
+                        // WHY: Sink cost is paid at commit before the stolen Risk's
+                        // performer/pay UI. Probe as if Penya is already gone so
+                        // "equipped performer" gates (Well-Equipped) do not soft-lock
+                        // after the only attachment leaves. ControllerId swap matches
+                        // Improvising — discarded Risk still has the opponent's id.
+                        if ($handWealth >= $cost
+                            && $this->withPenyaSinkSimulated($theah, fn() =>
+                                $this->withDiscardRiskControlledBy($card, $playerId, fn() =>
+                                    $action->isAvailableToPlayer($playerId, $theah, $overrideInHandCheck = true)
+                                )
+                            ))
                         {
                             return true;
                         }
@@ -179,7 +189,12 @@ class Action_04cd01b extends AttachmentAction implements IAbilityThatTargetsCard
                             }
                             [$discount, $explanations] = $game->theah->getActionFromHandDiscount(null, $action);
                             $cost = $card->WealthCost - $discount;
-                            if ($handWealth >= $cost && $action->isAvailableToPlayer($owner->ControllerId, $game->theah, $overrideInHandCheck = true))
+                            if ($handWealth >= $cost
+                                && $this->withPenyaSinkSimulated($game->theah, fn() =>
+                                    $this->withDiscardRiskControlledBy($card, $owner->ControllerId, fn() =>
+                                        $action->isAvailableToPlayer($owner->ControllerId, $game->theah, $overrideInHandCheck = true)
+                                    )
+                                ))
                             {
                                 $actions[] = $action->getPropertyArray($game);
                             }
@@ -332,6 +347,65 @@ class Action_04cd01b extends AttachmentAction implements IAbilityThatTargetsCard
             // discard is pay-time; multi-step Risks (Move Along) still need the shell in buildCity.
 
             $game->gamestate->nextState("actionChosen");
+        }
+    }
+
+    /**
+     * Temporarily treat Penya as already sunk while running $fn.
+     * Restores AttachedToId / host Attachments even if $fn throws.
+     *
+     * WHY: Commit sinks Penya before the stolen Risk's choose-performer UI.
+     * Availability must match that post-cost board or "equipped" Risks soft-lock.
+     */
+    private function withPenyaSinkSimulated(Theah $theah, callable $fn): mixed
+    {
+        $attachment = $this->getOwningAttachment($theah);
+        // WHY read host before clearing AttachedToId — getOwningCharacter needs it.
+        $character = $this->getOwningCharacter($theah);
+        if ($attachment === null || $character === null || ! $attachment->isAttached())
+        {
+            return $fn();
+        }
+
+        $savedAttachedToId = $attachment->AttachedToId;
+        $savedAttachments = $character->Attachments;
+        $index = array_search($attachment->Id, $character->Attachments, true);
+        if ($index !== false)
+        {
+            unset($character->Attachments[$index]);
+            $character->Attachments = array_values($character->Attachments);
+        }
+        $attachment->AttachedToId = 0;
+
+        try
+        {
+            return $fn();
+        }
+        finally
+        {
+            $attachment->AttachedToId = $savedAttachedToId;
+            $character->Attachments = $savedAttachments;
+        }
+    }
+
+    /**
+     * Temporarily treat a discarded Risk as controlled by $playerId while running $fn.
+     * Restores the prior ControllerId even if $fn throws.
+     *
+     * WHY: Same Patricia/Pull hole as Improvising (Action_01106) — opponent ControllerId
+     * blocks controller-gated fiction during the discard-pile probe.
+     */
+    private function withDiscardRiskControlledBy(Risk $card, int $playerId, callable $fn): mixed
+    {
+        $savedControllerId = $card->ControllerId;
+        $card->ControllerId = $playerId;
+        try
+        {
+            return $fn();
+        }
+        finally
+        {
+            $card->ControllerId = $savedControllerId;
         }
     }
 }
