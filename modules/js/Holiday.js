@@ -19,7 +19,7 @@ window.CITY_HALLOWEEN = 0;
 window.CITY_CHRISTMAS = 1;
 // WHY: Flip to 1 while tuning Santa — zeroes first/between delays so the flyby
 // starts as soon as #city width is ready. Leave 0 for production.
-window.SANTA_DEBUG_IMMEDIATE = 1;
+window.SANTA_DEBUG_IMMEDIATE = 0;
 
 define(['dojo', 'dojo/_base/declare'], (dojo, declare) => {
 return declare('seventhseacityoffivesails.holiday', null, {
@@ -274,9 +274,20 @@ return declare('seventhseacityoffivesails.holiday', null, {
         }
         sleigh.dataset.sleighBooted = '1';
 
-        // WHY: Landing crowd mirrors Santa's visit — look left while waiting,
-        // cheer on land, look right on exit, look left again when he's gone.
-        // Optional: villagers DOM may be missing on older cached templates.
+        // WHY: Crowd lives at the UR tree (admiring) until Santa lands — then
+        // they run to the sled, hop, and walk back when he takes off. Optional:
+        // villagers DOM may be missing on older cached templates.
+        // left = cluster center (CSS translateX(-50%)). Tree is a tight 56px
+        // clump kissing the UR tree; sleigh spreads to 104px on the flipped
+        // sled mid (see CSS comment).
+        const VILLAGERS_AT_TREE = 'calc(100% - 36px)';
+        const VILLAGERS_AT_SLEIGH = 'calc(50% - 78px)';
+        // WHY: Run is snappy so they arrive before the park dwell feels empty;
+        // walk is leisurely and roughly matches DEPART_MS so they trek home
+        // while he flies out.
+        const VILLAGERS_RUN_MS = 900;
+        const VILLAGERS_WALK_MS = 4000;
+
         const villagersLookLeft = () => {
             if (!villagersFace) {
                 return;
@@ -299,11 +310,64 @@ return declare('seventhseacityoffivesails.holiday', null, {
                 dojo.removeClass(villagers, '_7sfs-christmas-villagers-cheering');
             }
         };
-        const villagersWait = () => {
-            villagersCheer(false);
-            villagersLookLeft();
+        // WHY: Formation class owns width + per-sprite lefts. Apply at the
+        // start of a move so they unclump as they dash / reclump as they walk
+        // home — not a sudden pop after arrival.
+        const villagersSetAtSleigh = (atSleigh) => {
+            if (!villagers) {
+                return;
+            }
+            if (atSleigh) {
+                dojo.addClass(villagers, '_7sfs-christmas-villagers-at-sleigh');
+            } else {
+                dojo.removeClass(villagers, '_7sfs-christmas-villagers-at-sleigh');
+            }
         };
-        villagersWait();
+        const villagersSnapTo = (left) => {
+            if (!villagers) {
+                return;
+            }
+            villagers.style.transition = 'none';
+            villagers.style.left = left;
+            void villagers.offsetWidth;
+        };
+        const villagersMoveTo = (left, durationMs, easing = 'linear') => new Promise((resolve) => {
+            if (!villagers) {
+                resolve();
+                return;
+            }
+            let done = false;
+            const finish = () => {
+                if (done) {
+                    return;
+                }
+                done = true;
+                villagers.removeEventListener('transitionend', onEnd);
+                villagers.style.transition = 'none';
+                villagers.style.left = left;
+                resolve();
+            };
+            const onEnd = (event) => {
+                if (event.target !== villagers || event.propertyName !== 'left') {
+                    return;
+                }
+                finish();
+            };
+            villagers.addEventListener('transitionend', onEnd);
+            villagers.style.transition = `left ${durationMs}ms ${easing}`;
+            villagers.style.left = left;
+            setTimeout(finish, durationMs + 50);
+        });
+        // WHY: Face right toward the UR tree while idle; cheer off; tree clump.
+        const villagersAtTree = (snap = true) => {
+            villagersCheer(false);
+            villagersLookRight();
+            villagersSetAtSleigh(false);
+            if (snap) {
+                villagersSnapTo(VILLAGERS_AT_TREE);
+            }
+        };
+        villagersAtTree(true);
 
         // Easy to extend — pick one at random each visit.
         const SANTA_LINES = [
@@ -538,8 +602,9 @@ return declare('seventhseacityoffivesails.holiday', null, {
             const myRun = ++runId;
 
             hideBalloon();
-            // WHY: Reset crowd before each enter — wait leftward for stage-left arrival.
-            villagersWait();
+            // WHY: Reset crowd at the UR tree before each enter — admiring, not
+            // camping the landing pad.
+            villagersAtTree(true);
             sprite.style.transform = FACE_RIGHT;
             sleigh.style.transition = 'none';
             applyPose(enterX(), FLY_TOP);
@@ -560,8 +625,15 @@ return declare('seventhseacityoffivesails.holiday', null, {
                 return;
             }
 
-            // WHY: Cheer only once he's parked — hopping during approach looks frantic
-            // at the wrong moment (they're still watching him come in).
+            // WHY: Run to the sled only after he's parked — hopping mid-approach
+            // looked frantic, and camping the pad made the tree idle beat dead.
+            // Spread formation as they dash so they arrive already ringing the sled.
+            villagersLookLeft();
+            villagersSetAtSleigh(true);
+            await villagersMoveTo(VILLAGERS_AT_SLEIGH, VILLAGERS_RUN_MS, 'ease-out');
+            if (myRun !== runId || !document.body.contains(sleigh)) {
+                return;
+            }
             villagersCheer(true);
 
             await wait(PARK_MS);
@@ -576,9 +648,14 @@ return declare('seventhseacityoffivesails.holiday', null, {
             }
 
             hideBalloon();
-            // WHY: Stop hop + face right as he lifts off so they "watch him leave".
+            // WHY: Stop hop + walk home as he lifts off (face right toward tree /
+            // his exit). Clump formation as they leave so they arrive nestled at
+            // the tree. Walk duration matches DEPART_MS so the trek reads with
+            // the flyaway rather than as a separate coda.
             villagersCheer(false);
             villagersLookRight();
+            villagersSetAtSleigh(false);
+            const walkHome = villagersMoveTo(VILLAGERS_AT_TREE, VILLAGERS_WALK_MS, 'linear');
             await moveTo(exitX(), FLY_TOP, DEPART_MS, 'linear');
             if (myRun !== runId || !document.body.contains(sleigh)) {
                 return;
@@ -586,8 +663,11 @@ return declare('seventhseacityoffivesails.holiday', null, {
 
             // WHY: Hide while waiting so a layout blip can't flash him on-stage.
             sleigh.style.visibility = 'hidden';
-            // WHY: He's gone — crowd turns back left to wait for the next visit.
-            villagersWait();
+            await walkHome;
+            if (myRun !== runId || !document.body.contains(sleigh)) {
+                return;
+            }
+            villagersAtTree(false);
             await wait(betweenDelay());
             if (myRun !== runId || !document.body.contains(sleigh)) {
                 return;
@@ -603,7 +683,9 @@ return declare('seventhseacityoffivesails.holiday', null, {
             }
             const myRun = ++runId;
             hideBalloon();
-            // WHY: Same leave reaction as a polite departure — stop cheer, watch right.
+            // WHY: Same leave reaction as a polite departure — stop cheer, face
+            // right, then walk home once he's streaked off (meteor is too fast
+            // to trek in parallel without looking like they predicted the click).
             villagersCheer(false);
             villagersLookRight();
             freezePose();
@@ -613,7 +695,12 @@ return declare('seventhseacityoffivesails.holiday', null, {
                 return;
             }
             sleigh.style.visibility = 'hidden';
-            villagersWait();
+            villagersSetAtSleigh(false);
+            await villagersMoveTo(VILLAGERS_AT_TREE, VILLAGERS_WALK_MS, 'linear');
+            if (myRun !== runId || !document.body.contains(sleigh)) {
+                return;
+            }
+            villagersAtTree(false);
             await wait(betweenDelay());
             if (myRun !== runId || !document.body.contains(sleigh)) {
                 return;

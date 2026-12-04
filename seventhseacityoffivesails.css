@@ -935,22 +935,27 @@ body._7sfs-halloween {
     50% { margin-top: -3px; }
 }
 
-/* WHY: Christmas landing crowd under Santa's sled only — not the reindeer.
-   Parked visit always uses sprite scaleX(-1) (travel right): native art has
-   the sleigh on the right, so the flip puts the sled in the LEFT ~22% of the
-   200px shell. Shell left = 50% - 100px; sled mid ≈ +22px → 50% - 78px.
+/* WHY: Christmas crowd defaults at the UR tree (admiring), then JS slides
+   left to Santa's sled on land and back on takeoff. left = cluster center
+   (paired with translateX(-50%)). Tree default: calc(100% - 36px) + 56px
+   clump — right edge kisses the UR tree (center ~5.5px from right). Sleigh
+   class widens to 104px at calc(50% - 78px): parked visit uses sprite
+   scaleX(-1); native sled on the right flips into the LEFT ~22% of the
+   200px shell (shell left = 50% - 100px; sled mid ≈ +22px → 50% - 78px).
    z-index 21 > sleigh 20 so they stay in front while he parks/speaks. */
 #city-christmas-villagers {
     display: none;
     position: absolute;
-    left: calc(50% - 78px);
+    left: calc(100% - 36px);
     /* WHY: Sleigh parks at translateY(-48). Prior top:-6 buried the crowd
        inside the city under the black border (Eddie screenshot). Raise so
        feet sit on the top wall beside the runners, same band as the land.
        At 2× sprite size, top:-40 keeps feetY = top+5+40 = +5 (same plane
        as the old 16×20 / top:-20 layout). */
     top: -40px;
-    width: 104px;
+    /* WHY: Default = tree clump (Eddie: tighter + closer). Sleigh formation
+       overrides width via ._7sfs-christmas-villagers-at-sleigh. */
+    width: 56px;
     height: 50px;
     transform: translateX(-50%);
     pointer-events: none;
@@ -961,11 +966,16 @@ body._7sfs-halloween {
     display: block;
 }
 
+#city-christmas-villagers._7sfs-christmas-villagers-at-sleigh {
+    width: 104px;
+}
+
 #city-christmas-villagers-face {
     position: absolute;
     inset: 0;
-    /* WHY: Native art faces left (waiting for stage-left enter). JS sets
-       scaleX(-1) while they watch Santa exit stage right. */
+    /* WHY: Native art faces left. Idle/walk-home/admire-tree use scaleX(-1)
+       (face the UR tree / stage-right exit). Run-to-sleigh clears it so they
+       face left toward the landing pad. */
     transform-origin: center center;
 }
 
@@ -983,25 +993,38 @@ body._7sfs-halloween {
     pointer-events: none;
 }
 
-/* WHY: Tight cluster around the sled only (~104px at 2×); shared box so feet share a plane. */
+/* WHY: Default lefts = tree clump (sprites overlap a bit). Sleigh spreads
+   them to ring the sled; shared box so feet share a plane. */
 #city-christmas-villager-1 {
     left: 0;
     background-image: url('img/holiday/christmas/villager-1.svg');
 }
 
 #city-christmas-villager-2 {
-    left: 24px;
+    left: 8px;
     background-image: url('img/holiday/christmas/villager-2.svg');
 }
 
 #city-christmas-villager-3 {
-    left: 52px;
+    left: 18px;
     background-image: url('img/holiday/christmas/villager-3.svg');
 }
 
 #city-christmas-villager-4 {
-    left: 76px;
+    left: 28px;
     background-image: url('img/holiday/christmas/villager-4.svg');
+}
+
+#city-christmas-villagers._7sfs-christmas-villagers-at-sleigh #city-christmas-villager-2 {
+    left: 24px;
+}
+
+#city-christmas-villagers._7sfs-christmas-villagers-at-sleigh #city-christmas-villager-3 {
+    left: 52px;
+}
+
+#city-christmas-villagers._7sfs-christmas-villagers-at-sleigh #city-christmas-villager-4 {
+    left: 76px;
 }
 
 /* WHY: margin-top hop — leaves transform free on the face layer for scaleX. */

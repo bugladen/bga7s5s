@@ -506,9 +506,10 @@
                         <div id="city-christmas-sleigh-sprite"></div>
                         <div id="city-christmas-sleigh-balloon"></div>
                     </div>
-                    <!-- WHY: Tiny crowd at Santa's landing spot (city top-wall center).
-                         Outer shell centers; inner face layer owns scaleX so looking
-                         left/right doesn't fight the centering translate. -->
+                    <!-- WHY: Tiny crowd defaults at the UR Christmas tree, runs to
+                         Santa's sled on land, walks back on takeoff. Outer shell
+                         owns left (center via translateX(-50%)); inner face layer
+                         owns scaleX so looking left/right doesn't fight centering. -->
                     <div id="city-christmas-villagers" aria-hidden="true">
                         <div id="city-christmas-villagers-face">
                             <div id="city-christmas-villager-1" class="_7sfs-christmas-villager"></div>
