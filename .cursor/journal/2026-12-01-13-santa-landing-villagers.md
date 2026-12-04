@@ -47,3 +47,8 @@ Eddie screenshot: crowd buried below the black city border; sleigh runners above
 
 ## Follow-up: level plane
 Eddie: sit on a level plane at the lowest villager, not the highest. Removed per-sprite top/height variance; all share top:5px and 16x20 box with background-position bottom.
+
+## Follow-up: larger crowd (2026-12-04)
+Eddie: crowd around Santa should be larger.
+
+Scaled sprites 2× (16×20 → 32×40), cluster width 52 → 104, lefts 0/12/26/38 → 0/24/52/76. Container top -20 → -40 so feetY stays +5 (top+5+height). Cheer hop -7 → -14 to match taller sprites. Still sled-only cluster centered via left:calc(50%-78px)+translateX(-50%); width change alone doesn't move the center.

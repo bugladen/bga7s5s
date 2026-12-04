@@ -946,10 +946,12 @@ body._7sfs-halloween {
     left: calc(50% - 78px);
     /* WHY: Sleigh parks at translateY(-48). Prior top:-6 buried the crowd
        inside the city under the black border (Eddie screenshot). Raise so
-       feet sit on the top wall beside the runners, same band as the land. */
-    top: -20px;
-    width: 52px;
-    height: 26px;
+       feet sit on the top wall beside the runners, same band as the land.
+       At 2× sprite size, top:-40 keeps feetY = top+5+40 = +5 (same plane
+       as the old 16×20 / top:-20 layout). */
+    top: -40px;
+    width: 104px;
+    height: 50px;
     transform: translateX(-50%);
     pointer-events: none;
     z-index: 21;
@@ -970,34 +972,35 @@ body._7sfs-halloween {
 ._7sfs-christmas-villager {
     position: absolute;
     /* WHY: One shared top — earlier per-sprite top/height variance made a
-       stair-step. Eddie: level plane at the lowest villager (was top:5). */
+       stair-step. Eddie: level plane at the lowest villager (was top:5).
+       32×40 = 2× prior 16×20 — crowd was too tiny next to the 200px sleigh. */
     top: 5px;
-    width: 16px;
-    height: 20px;
+    width: 32px;
+    height: 40px;
     background-size: contain;
     background-repeat: no-repeat;
     background-position: center bottom;
     pointer-events: none;
 }
 
-/* WHY: Tight cluster around the sled only (~52px); shared box size so feet share a plane. */
+/* WHY: Tight cluster around the sled only (~104px at 2×); shared box so feet share a plane. */
 #city-christmas-villager-1 {
     left: 0;
     background-image: url('img/holiday/christmas/villager-1.svg');
 }
 
 #city-christmas-villager-2 {
-    left: 12px;
+    left: 24px;
     background-image: url('img/holiday/christmas/villager-2.svg');
 }
 
 #city-christmas-villager-3 {
-    left: 26px;
+    left: 52px;
     background-image: url('img/holiday/christmas/villager-3.svg');
 }
 
 #city-christmas-villager-4 {
-    left: 38px;
+    left: 76px;
     background-image: url('img/holiday/christmas/villager-4.svg');
 }
 
@@ -1023,7 +1026,8 @@ body._7sfs-halloween {
 
 @keyframes _7sfs-christmas-villager-cheer {
     0%, 100% { margin-top: 0; }
-    50% { margin-top: -7px; }
+    /* WHY: Hop scales with 2× sprite height (was -7px at 20px tall). */
+    50% { margin-top: -14px; }
 }
 
 /* WHY: CITY_CHRISTMAS === 1 adds _7sfs-city-christmas on #city (Holiday.js).
