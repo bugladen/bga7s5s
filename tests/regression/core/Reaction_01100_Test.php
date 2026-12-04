@@ -308,6 +308,22 @@ class Reaction_01100_Test extends TestCase
                 Assert::same(0, $count, 'adversary moved away');
             },
 
+            // WHY: Studio 04-Dec-2026 — activated glass still in Theah->cards after host gone;
+            // getOwningCharacter null must not read Location.
+            'activated: no penalty and no fatal when the glass has no owning character' => function () {
+                $world = new TestWorld();
+                [$host, $foe, $glass, $reaction] = $this->scene($world);
+                $reaction->handleEvent($this->accepted($world, $host->Id, $foe->Id));
+                $reaction->performReaction($world->game, 0, $reaction->Id, 'activate');
+                $glass->AttachedToId = 0;
+
+                $count = 99;
+                $explanations = $this->gambleExplanations($world, $reaction, $foe, $count);
+
+                Assert::same(0, $count, 'no host → no penalty');
+                Assert::same([], $explanations, 'no explanation');
+            },
+
             'activated: the penalty follows the wearer to a new location' => function () {
                 $world = new TestWorld();
                 [$host, $foe, , $reaction] = $this->scene($world);

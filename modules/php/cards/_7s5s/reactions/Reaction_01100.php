@@ -125,6 +125,14 @@ class Reaction_01100 extends AttachmentReaction
             $owner = $this->getOwningCard($theah);
             $owningCharacter = $this->getOwningCharacter($theah);
 
+            // WHY: Theah sums getNumberOfGambleCardsToReveal over every card still in
+            // memory. Mid-duel unequip/destroy leaves IsActivated set but
+            // getOwningCharacter null — Location on null was a Studio fatal.
+            if ($owningCharacter === null)
+            {
+                return 0;
+            }
+
             if ($owningCharacter->Location == $actor->Location)
             {
                 $explanations[] = sprintf($theah->game->translate("%s: -1 for being the adversary and at the same location."), $owner->getInjectCode());
