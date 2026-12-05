@@ -499,6 +499,8 @@ class States
         // CAD — Valeri Mikhailov (_05DabneyUS01). Exp 5 + card 1.
         // PTv0.5.1: target-first (cost left of •) → move → challenge. No location/_3/_4 pickers.
         const HIGH_DRAMA_PLAYER_TURN_05DABNEYUS01 = 405001;
+        // CAD — Il Ragno (_05Bogeyman). Exp 5 + card 4. Combat challenge to opposing wounded.
+        const HIGH_DRAMA_PLAYER_TURN_05BOGEYMAN = 405004;
         // CAD — Syrneth Morosometer (_05Forsythe). Exp 5 + card 5.
         const HIGH_DRAMA_PLAYER_TURN_05FORSYTHE = 405005;
         // CAD — Varvara Kurakina (_05Overcoat). Exp 5 + card 9.
@@ -731,6 +733,8 @@ class States
             const DUEL_CHOOSE_TECHNIQUE_05DABNEYUS01 = 52105001;
             // CAD — Don Vissenta Scarpa (_05Cooper). Exp 5 + card 2.
             const DUEL_CHOOSE_TECHNIQUE_05COOPER = 52105002;
+            // CAD — Il Ragno (_05Bogeyman). Exp 5 + card 4. Thrust or Riposte if adversary wounded.
+            const DUEL_CHOOSE_TECHNIQUE_05BOGEYMAN = 52105004;
             // CAD — Don Vissenta Scarpa v4.1 (_05Cooper41). CardNumber still 2.
             // WHY 521050021: sit past original 52105002 (Dandyv2 / 01035v2 pattern).
             const DUEL_CHOOSE_TECHNIQUE_05COOPER41 = 521050021;

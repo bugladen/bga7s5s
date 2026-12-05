@@ -645,7 +645,24 @@ For **"Technique: +1[Thrust] or +1[Parry]"** (Iago `_04033`, Vissenta `_01013`):
 
 Wire `"NNNNN"` under `DUEL_CHOOSE_TECHNIQUE_EVENTS.transitions`.
 
+**Challenge path:** Iago remains legal outside a duel (Thrust → `EventGenerateChallengeThreat`). Wire `HIGH_DRAMA_CHALLENGE_ACTION_RESOLVE_TECHNIQUE_NNNNN` when the Technique can fire during challenge activation.
+
 Reference: `Technique_04033` (canonical modern); older sibling `Technique_01013`; HIGHEST_PRIORITY sibling `Technique_03049`.
+
+### +1 Thrust or +1 Riposte (adversary wounded)
+
+For **"Technique: If the adversary is wounded • +1[Thrust] or +1[Riposte]"** (`Technique_05Bogeyman`):
+
+Same `$UseThrust` / `createTechniqueTransitionEvent` / Calculate shape as Iago, with these load-bearing differences:
+
+1. **Adversary before `•`** → duel-only availability: `IN_DUEL` + `getDuelRoundActor()->Id === owner.Id` + `getDuelRoundOpponent()->Wounds > 0` (Aja `Technique_03002` gate — not Gambling unless printed).
+2. **`id: 0` = Riposte** (default / zombie), **`id: 1` = Thrust**. Calculate: `$event->riposte += 1` or `$event->thrust += 1`.
+3. **Hide dashed Riposte** like Valeri CAD: state `getArgs` passes `riposteAvailable = !currentRoundCombatCardsHaveDashedRiposte()`; hide button in `OnUpdateActionButtons`; server-reject in `actFromTechniqueWithId`; zombie → `nextState()` when Riposte legal, else `actFromCardWithId('1')` for Thrust. Optional `${technique_choices}` in `descriptionMyTurn`.
+4. **No challenge Resolve Technique state** — adversary-wounded cost makes the Technique unavailable during challenge activation. Do **not** copy Iago's `EventGenerateChallengeThreat` / `HIGH_DRAMA_CHALLENGE_ACTION_RESOLVE_TECHNIQUE_*` wiring. Only `"NNNNN"` under `DUEL_CHOOSE_TECHNIQUE_EVENTS`.
+
+WHY skip challenge wiring: Riposte needs Calculate; outside a duel there is no adversary to satisfy the cost. Offering a challenge-only Thrust path would invent legality the print does not grant.
+
+Reference: `Technique_05Bogeyman`; Thrust/Parry sibling `Technique_04033`; adversary-wounded gate `Technique_03002`; dashed-Riposte hide `Technique_05DabneyUS01`.
 
 ### Three-way Parry / Riposte / Lethal choice (duel-only)
 

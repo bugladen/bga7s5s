@@ -256,6 +256,8 @@ class Game
     final const KEELHAUL_PIRATE_CHALLENGE_TYPE = 36;
     // WHY: Action_05Keelhaulb. Off auto-engage; Finesse half. Must match Game.php (37).
     final const KEELHAUL_CHALLENGE_TYPE = 37;
+    // WHY: Action_05Bogeyman never-engages Combat challenge. Must match Game.php (38).
+    final const BOGEYMAN_CHALLENGE_TYPE = 38;
     // WHY: _03021 Cornered stamps this on refuse/intervene. Must match Game.php (20).
     final const CORNERED_CHALLENGE_TYPE = 20;
 

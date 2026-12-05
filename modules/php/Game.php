@@ -357,6 +357,10 @@ class Game extends \Bga\GameFramework\Table
     // never-engage seat as the Pirate half; separate id so Combat/Finesse correlators
     // cannot collide. Must match the JS constant (37).
     final const KEELHAUL_CHALLENGE_TYPE = 37;
+    // WHY: Il Ragno (_05Bogeyman) City Action Combat challenge — no Engage printed;
+    // keep off stIssueChallenge auto-engage. Engaged Il Ragno remains eligible.
+    // Must match the JS constant (38).
+    final const BOGEYMAN_CHALLENGE_TYPE = 38;
 
     //Duel global variables
     //Duel Names

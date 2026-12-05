@@ -89,11 +89,33 @@ The challenge resolution flow fires `createActionResolvedEvent` itself — eithe
 |---|---|---|---|
 | **"Engage [self/performer]"** (Aja, basic challenge) | Require `! Engaged` | Add the new type to the list | None (auto) |
 | **No Engage printed, but unengaged performers still engage** (Don Constanzo's Thug) | Engaged performers eligible | Keep type **OUT** | `if (! $performer->Engaged) { … }` |
-| **Not a basic challenge — never engages** (Sanjay `_03037`) | Engaged performers eligible | Keep type **OUT** | **None** — do not emit engage at all |
+| **Not a basic challenge — never engages** (Sanjay `_03037`, CAD Valeri `_05DabneyUS01`, Il Ragno `_05Bogeyman`, Keelhaul) | Engaged performers eligible | Keep type **OUT** | **None** — do not emit engage at all |
 
 If your card has a different cost shape (e.g., engage a Weapon attachment instead of the performer), register a separate handler — see `Action_02013`'s `doCost` for the "discard a card" variant.
 
-**Regression trap:** "No Engage printed" is **not** one pattern. Copying Don Constanzo's conditional-engage onto every such card is wrong. Ask: does this action engage the performer at all? Sanjay's City Action issues an Influence challenge without engaging — dedicated `SANJAY_CHALLENGE_TYPE` exists solely so `NORMAL` (which is on the auto-engage list) is not reused. No intervention/refuse restrictions → only `Game.php` + matching JS int; skip `interventionCheck` / Refuse-button wiring.
+**Regression trap:** "No Engage printed" is **not** one pattern. Copying Don Constanzo's conditional-engage onto every such card is wrong. Ask: does this action engage the performer at all? Sanjay / Bogeyman / CAD Valeri / Keelhaul issue challenges without engaging — each mints a dedicated `*_CHALLENGE_TYPE` solely so `NORMAL` (which is on the auto-engage list) is not reused. No intervention/refuse restrictions → only `Game.php` + matching JS int (+ `FakeGame` mirror); skip `interventionCheck` / Refuse-button wiring.
+
+### Modern hub-exit: `EventCharacterTargeted` then `"NNNNN_2"`
+
+The skeleton above that stamps challenge globals + queues `"NNNNN_2"` inside `actFromActionWithId` is the **legacy** shape. Prefer the **Sanjay / Dabney / Bogeyman** seat so Vittoria / Unexpected Landing / Premonition can cancel or redirect at the printed targeting moment:
+
+1. `act`: validate → set `CHOSEN_TARGET` → queue **only** `createCharacterTargetedEvent` (with `batchId`) → `nextState("targetChosen")` back to EVENTS. Do **not** queue `"NNNNN_2"` here.
+2. `handleEvent` on `EventCharacterTargeted` when `abilityId == $this->Id` && `!$event->canceled`: stamp `CHOSEN_PERFORMER` / `CHOSEN_TARGET` / `CHALLENGE_STAT` / `CHALLENGE_TYPE`, `deleteQueuedTransitionsNamed("NNNNN_2")`, then queue `"NNNNN_2"`.
+3. Canceled targeting → no hub-exit (no soft-lock into TECHNIQUE_AVAILABLE).
+
+Comment in the action: `// createActionResolvedEvent is queued by the challenge resolution flow.`
+
+### Opposing wounded challenge
+
+For **"… issues a [Combat] challenge to target opposing wounded character"** (`Action_05Bogeyman`):
+
+- **City Action** → `cardInCity`.
+- **No Engage** → trichotomy (c); dedicated type; engaged Owner OK; gate `DashedCombat` for Combat challenges (mirror Sanjay's `DashedInfluence`).
+- Eligible targets = `getOpposingCharactersAtLocation` filtered by `Wounds > 0` **and** `challengeCanBeIssued($owner->Id, $c->Id, STAT_COMBAT)` (Diplomatic Envoy etc. — otherwise soft-lock on ActivateTechnique).
+- Printed **target** → `IAbilityThatTargetsCharacters`; same wound + challenge gates in `isValidTargetForAbility`.
+- `getArgsFromAction` ids via `array_values(array_map(...))`.
+
+Do **not** copy CAD Valeri's move-first / adjacent / non-Leader filters onto a same-location wounded challenge.
 
 WHY keep a type out of the auto-engage list when engaged performers are eligible (Don Constanzo case): Auto-engaging an already-engaged card re-emits `EventCardEngaged`, and downstream reactions (e.g., Vittoria's `Reaction_01014` "instead of me" swap) treat that as a *fresh* engagement and misfire. Conditional engage:
 
@@ -260,7 +282,8 @@ Always implement this interface on a challenge-issuing action — challenge targ
 | `Action_02034` (Torvo Espada) | Three-step "offer challenge → accept/decline → issue" flow with the `TORVO_ESPADA_CHALLENGE_TYPE` (no interventions allowed). |
 | `Action_03002` (Aja) | Single-step picker → standard challenge flow with `AJA_CHALLENGE_TYPE` (Finesse ≥ 3 to intervene/refuse). Canonical reference for a NEW challenge type with restrictions. |
 | `Action_03003` (Don Constanzo) | Two-step "pick your Thug → pick target". Performer is the chosen Thug, not the owner. New challenge type `DON_CONSTANZO_CHALLENGE_TYPE` deliberately kept OUT of the auto-engage list; action emits a conditional engage event in step 2 so already-engaged Thugs remain eligible. |
-| `Action_03037` (Sanjay) | Single-step Influence challenge with **no engage at all**. `SANJAY_CHALLENGE_TYPE` out of auto-engage AND no `createCardEngagedEvent`. Hand-size target filter (`opponent hand < your hand`). Exemplar for "not a basic challenge — never engages." |
+| `Action_03037` (Sanjay) | Single-step Influence challenge with **no engage at all**. `SANJAY_CHALLENGE_TYPE` out of auto-engage AND no `createCardEngagedEvent`. Hand-size target filter (`opponent hand < your hand`). Exemplar for "not a basic challenge — never engages." Modern `EventCharacterTargeted` hub-exit. |
+| `Action_05Bogeyman` (Il Ragno) | Same-location **Combat** never-engages CharacterAction + **opposing wounded** filter + `challengeCanBeIssued`. `BOGEYMAN_CHALLENGE_TYPE`; `EventCharacterTargeted` hub-exit. CAD CharacterAction sibling of Sanjay (vs Keelhaul RiskAction). |
 | `Action_01083` (Legendary Reputation) | RiskCityAction variant — sets `LEGENDARY_REPUTATION_CHALLENGE_TYPE` (only Leaders may intervene). |
 | `_03050` (Mōri Daichi) | **Character-scoped refuse** via relative Combat — no new challenge type; helper + reject/args/JS/zombie. |
 | `Action_04002` (Danilo Danini) | Engage + Influence challenge + **intervene wound-or-draw choice**. `DANILO_CHALLENGE_TYPE` on auto-engage; `"04002_3"` on GENERATE_THREAT_EVENTS. |

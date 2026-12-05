@@ -23,6 +23,12 @@
             },
 
             // WHY: Prototype CAD — plain button labels, no _() (hide from translators).
+            'highDramaPhase05Bogeyman': () => {
+                this.addActionButton(`actChooseCardSelected`, 'Confirm', () => this.onChooseInPlayCardConfirmed());
+                dojo.addClass('actChooseCardSelected', 'disabled');
+            },
+
+            // WHY: Prototype CAD — plain button labels, no _() (hide from translators).
             'highDramaPhase05Forsythe': () => {
                 this.addActionButton(`actCityLocationsSelected`, 'Confirm Location', () => this.onCityLocationsSelected());
                 dojo.addClass('actCityLocationsSelected', 'disabled');
@@ -131,6 +137,16 @@
                     this.addActionButton(`btnRiposte`, '+1 Riposte', () => this.bgaPerformAction('actFromCardWithId', { id: 0 }));
                 }
                 this.addActionButton(`btnLethal`, 'Lethal', () => this.bgaPerformAction('actFromCardWithId', { id: 2 }));
+            },
+
+            'duelChooseTechnique_05Bogeyman': () => {
+                // WHY: EventHub zeroes Technique Riposte when combat card(s) have
+                // dashed Riposte — hide the option so it is not offered as a no-op.
+                this.addActionButton(`btnThrust`, '+1 Thrust', () => this.bgaPerformAction('actFromCardWithId', { id: 1 }));
+                if (args.riposteAvailable)
+                {
+                    this.addActionButton(`btnRiposte`, '+1 Riposte', () => this.bgaPerformAction('actFromCardWithId', { id: 0 }));
+                }
             },
 
             'highDramaChallengeActionResolveTechnique_05DabneyUS01': () => {
