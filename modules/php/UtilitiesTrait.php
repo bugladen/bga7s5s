@@ -828,6 +828,16 @@ trait UtilitiesTrait
 
         if ($this->isGlobalFlagSet(Game::PRESSURE_TYPE, Game::CASTILLIAN_CAPER_PRESSURE_TYPE))
         {
+            // WHY queryCard: Patricia/Uwe trait fiction only fires when the ability identifies
+            // itself. Caper queues pressureLocation with TRANSITION_SOURCE_ID = scheme card
+            // (same owner Action_02035 passes to hasTrait for performer eligibility).
+            $queryCard = null;
+            $sourceId = (int) $this->globals->get(Game::TRANSITION_SOURCE_ID, 0);
+            if ($sourceId > 0)
+            {
+                $queryCard = $this->theah->getCardById($sourceId);
+            }
+
             $scoundrelBonus = 0;
             foreach ($charactersAtLocation as $character) {
                 if (! $character->isControlled()) {
@@ -836,7 +846,7 @@ trait UtilitiesTrait
                 if ($character->ControllerId != $attemptingPlayerId) {
                     continue;
                 }
-                if ($character->hasTrait("Scoundrel")) {
+                if ($character->hasTrait("Scoundrel", $queryCard)) {
                     $scoundrelBonus++;
                 }
             }

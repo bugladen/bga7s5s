@@ -9,6 +9,9 @@ use Bga\Games\SeventhSeaCityOfFiveSails\Tests\Harness\Assert;
 use Bga\Games\SeventhSeaCityOfFiveSails\Tests\Harness\GenericCharacter;
 use Bga\Games\SeventhSeaCityOfFiveSails\Tests\Harness\TestCase;
 use Bga\Games\SeventhSeaCityOfFiveSails\Tests\Harness\UtilitiesTraitHost;
+use Bga\Games\SeventhSeaCityOfFiveSails\cards\Character;
+use Bga\Games\SeventhSeaCityOfFiveSails\cards\cad\_05Serenissima;
+use Bga\Games\SeventhSeaCityOfFiveSails\cards\tac\_02035;
 
 /**
  * UtilitiesTrait::pressureLocation — influence totals, ties, and mid-pressure modifiers.
@@ -34,7 +37,7 @@ class UtilitiesTrait_Pressure_Test extends TestCase
     private function pressure(
         UtilitiesTraitHost $host,
         int $attemptingPlayerId,
-        ?GenericCharacter $performer,
+        ?Character $performer,
         string $location,
         string $stat = Game::STAT_INFLUENCE
     ): array {
@@ -223,6 +226,30 @@ class UtilitiesTrait_Pressure_Test extends TestCase
                 [$ok, $totals] = $this->pressure($host, 1, $a, Game::LOCATION_CITY_DOCKS);
                 Assert::true($ok, 'scoundrel bonus');
                 Assert::contains('Player One:(2)', $totals, '1+1 scoundrel');
+            },
+
+            // WHY: Performer eligibility already passes queryCard; the mid-pressure +1 did not
+            // until TRANSITION_SOURCE_ID was threaded — Patricia could run Caper and still miss +1.
+            'CASTILLIAN_CAPER counts Patricia as Scoundrel when TRANSITION_SOURCE_ID is the scheme' => function () {
+                $host = $this->host();
+                $host->setGlobalFlag(Game::PRESSURE_TYPE, Game::CASTILLIAN_CAPER_PRESSURE_TYPE);
+                $scheme = $host->place(new _02035(), Game::LOCATION_PLAYER_HOME, 1);
+                $host->globals->set(Game::TRANSITION_SOURCE_ID, $scheme->Id);
+                // Printed Finesse 2, no Scoundrel trait — fiction must supply the +1.
+                $patricia = $host->place(new _05Serenissima(), Game::LOCATION_CITY_DOCKS, 1);
+                $foe = $host->place(new GenericCharacter('Foe'), Game::LOCATION_CITY_DOCKS, 2);
+                $foe->Finesse = 2;
+                $foe->resetCard();
+
+                [$ok, $totals] = $this->pressure(
+                    $host,
+                    1,
+                    $patricia,
+                    Game::LOCATION_CITY_DOCKS,
+                    Game::STAT_FINESSE
+                );
+                Assert::true($ok, 'patricia fiction bonus');
+                Assert::contains('Player One:(3)', $totals, '2 Finesse +1 Scoundrel fiction');
             },
 
             'TRIAL_OF_FAITH adds each character wounds to their controller' => function () {
