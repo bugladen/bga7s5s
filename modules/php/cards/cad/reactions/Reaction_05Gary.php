@@ -109,10 +109,12 @@ class Reaction_05Gary extends CardReaction
             return;
         }
 
-        // WHY: OwnerId, not ControllerId. City characters stay OwnerId 0 after recruit,
-        // so controlling one is not ownership. Opponent characters are out even at
-        // this location. A character this player owns still qualifies if control has moved.
-        if ($victim->OwnerId != $owner->ControllerId)
+        // WHY ControllerId (not OwnerId): printed "your character" = characters you
+        // control (Sawbones / Corncob / Bastion "your character at this location").
+        // Recruit only sets ControllerId — city mercs (Eko) keep OwnerId 0 forever, so
+        // an OwnerId gate silently skipped every recruited character and looked like
+        // lethal leftover threat skipped the reaction. Opponents stay out via control.
+        if ($victim->ControllerId != $owner->ControllerId)
         {
             return;
         }

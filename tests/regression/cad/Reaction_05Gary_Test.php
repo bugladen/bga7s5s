@@ -10,6 +10,7 @@ use Bga\Games\SeventhSeaCityOfFiveSails\Tests\Harness\Assert;
 use Bga\Games\SeventhSeaCityOfFiveSails\Tests\Harness\TestCase;
 use Bga\Games\SeventhSeaCityOfFiveSails\Tests\Harness\TestWorld;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\_7s5s\_01012;
+use Bga\Games\SeventhSeaCityOfFiveSails\cards\_7s5s\_01182;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\cad\_05Gary;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\cad\reactions\Reaction_05Gary;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\tac\_02011;
@@ -97,22 +98,25 @@ class Reaction_05Gary_Test extends TestCase
                 Assert::count(0, $world->theah->queuedOfType(EventTransition::class), 'no offer');
             },
 
-            'a character you control but do not own is not offered' => function () {
+            // WHY: Recruit leaves OwnerId 0 on city mercs. An OwnerId gate made Rena
+            // skip Eko (_01182) on lethal leftover threat — player saw death, no prompt.
+            'a recruited city character you control is offered' => function () {
                 $world = new TestWorld();
-                $recruited = $world->placeCharacter(new _02011(), Game::LOCATION_CITY_DOCKS, 2);
-                $recruited->OwnerId = 0;
-                $world->placeCharacter(new _05Gary(), Game::LOCATION_CITY_DOCKS, 2);
+                $eko = $world->placeCharacter(new _01182(), Game::LOCATION_CITY_DOCKS, 2);
+                $eko->OwnerId = 0;
+                $rena = $world->placeCharacter(new _05Gary(), Game::LOCATION_CITY_DOCKS, 2);
 
                 $wound = EventFactory::createCharacterBeingWoundedEvent(
-                    $recruited->Id,
-                    $recruited->Id,
-                    1,
-                    $recruited->getInjectCode()
+                    $eko->Id,
+                    $eko->Id,
+                    3,
+                    $eko->getInjectCode()
                 );
                 $world->fire($wound);
 
-                Assert::false($wound->canceled, 'city character wound lands');
-                Assert::count(0, $world->theah->queuedOfType(EventTransition::class), 'no offer');
+                Assert::true($wound->canceled, 'controlled city merc wound held');
+                Assert::count(1, $world->theah->queuedOfType(EventTransition::class), 'offer stacked');
+                Assert::same($rena->Id, $world->theah->queuedOfType(EventTransition::class)[0]->sourceId, 'Rena');
             },
 
             'pass releases the held wound before the next victim, who can still be redirected' => function () {
