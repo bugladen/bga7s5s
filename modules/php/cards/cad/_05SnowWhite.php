@@ -19,7 +19,7 @@ class _05SnowWhite extends Scheme implements IHasReactions
     {
         parent::__construct();
         $this->Name = "Wildcall";
-        $this->Image = "05SnowWhite.v5.jpg";
+        $this->Image = "05SnowWhite.v5a.jpg";
         $this->ExpansionName = "cad";
         $this->ExpansionNumber = 5;
         // WHY: Stub CardNumber=13 matches CAD sequence after William/Orel/Volk (10–12).
