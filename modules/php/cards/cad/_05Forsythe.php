@@ -20,8 +20,8 @@ class _05Forsythe extends FactionAttachment implements IHasActions
         parent::__construct();
 
         // WHY: Prototype CAD — plain strings, no clienttranslate (hide from translators).
-        $this->Name = "Syrneth Jaw";
-        $this->Image = "05Forsythe.v5.1.jpg";
+        $this->Name = "Syrneth Teeth";
+        $this->Image = "05Forsythe.v51a.jpg";
         $this->ExpansionName = "cad";
         $this->ExpansionNumber = 5;
         $this->CardNumber = 5;
