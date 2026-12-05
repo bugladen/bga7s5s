@@ -15,6 +15,8 @@ use Bga\Games\SeventhSeaCityOfFiveSails\cards\_7s5s\actions\Action_01041v2;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\IHasActions;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventCardMoved;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventCharacterInfluenceModified;
+use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventCharacterTraitAdded;
+use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventCharacterTraitRemoved;
 
 class Card_01041v2_Test extends TestCase
 {
@@ -98,6 +100,62 @@ class Card_01041v2_Test extends TestCase
                 $world->fireOn($rosine, $event);
 
                 Assert::count(0, $world->theah->queuedOfType(EventCharacterInfluenceModified::class), 'attachment ignored');
+            },
+
+            // WHY: Action_03013 / similar grants Sorcerer in place — no move. TraitAdded is
+            // the signal; count==1 means this was the first opposing Sorcerer at the location.
+            'opposing character gaining Sorcerer at location queues +1 Influence' => function () {
+                $world = new TestWorld();
+                $rosine = $world->placeCharacter(new _01041v2(), Game::LOCATION_CITY_DOCKS, 1);
+                $foe = $world->placeCharacter(new GenericCharacter('Foe'), Game::LOCATION_CITY_DOCKS, 2);
+                $foe->addTrait($world->game, 'Sorcerer', true);
+
+                $event = new EventCharacterTraitAdded();
+                $event->characterId = $foe->Id;
+                $event->trait = 'Sorcerer';
+                $world->fireOn($rosine, $event);
+
+                $mods = $world->theah->queuedOfType(EventCharacterInfluenceModified::class);
+                Assert::count(1, $mods, 'influence');
+                Assert::same($rosine->ModifiedInfluence + 1, $mods[0]->NewInfluence, '+1');
+            },
+
+            // WHY: Use a temporary grant, not a printed-only Sorcerer. removeTrait on a
+            // character whose Traits is only ["Sorcerer"] leaves ModifiedTraits empty, and
+            // hasTrait()'s empty-ModifiedTraits hack re-copies Traits — restoring Sorcerer.
+            'opposing character losing last Sorcerer at location queues -1 Influence' => function () {
+                $world = new TestWorld();
+                $rosine = $world->placeCharacter(new _01041v2(), Game::LOCATION_CITY_DOCKS, 1);
+                $foe = $world->placeCharacter(new GenericCharacter('Foe', ['Mercenary']), Game::LOCATION_CITY_DOCKS, 2);
+                $foe->addTrait($world->game, 'Sorcerer', true);
+                $foe->removeTrait($world->game, 'Sorcerer');
+                Assert::false($foe->hasTrait('Sorcerer'), 'temp grant cleared');
+
+                $event = new EventCharacterTraitRemoved();
+                $event->characterId = $foe->Id;
+                $event->trait = 'Sorcerer';
+                $world->fireOn($rosine, $event);
+
+                Assert::count(1, $world->theah->queuedOfType(EventCharacterInfluenceModified::class), 'influence -1');
+            },
+
+            'second opposing Sorcerer gaining the trait does not double the aura' => function () {
+                $world = new TestWorld();
+                $rosine = $world->placeCharacter(new _01041v2(), Game::LOCATION_CITY_DOCKS, 1);
+                $world->placeCharacter(
+                    new GenericCharacter('Already Sorcerer', ['Sorcerer']),
+                    Game::LOCATION_CITY_DOCKS,
+                    2
+                );
+                $foe = $world->placeCharacter(new GenericCharacter('Foe'), Game::LOCATION_CITY_DOCKS, 2);
+                $foe->addTrait($world->game, 'Sorcerer', true);
+
+                $event = new EventCharacterTraitAdded();
+                $event->characterId = $foe->Id;
+                $event->trait = 'Sorcerer';
+                $world->fireOn($rosine, $event);
+
+                Assert::count(0, $world->theah->queuedOfType(EventCharacterInfluenceModified::class), 'aura already live');
             },
         ];
     }

@@ -126,6 +126,8 @@ class Events
     const CardMustered = 'EventCardMustered';
     const CharacterMustered = 'EventCharacterMustered';
     const CharacterLostBrute = 'EventCharacterLostBrute';
+    const CharacterTraitAdded = 'EventCharacterTraitAdded';
+    const CharacterTraitRemoved = 'EventCharacterTraitRemoved';
     
     //Dusk Phase events
     const DuskPhaseBegin = 'EventDuskPhaseBegin';

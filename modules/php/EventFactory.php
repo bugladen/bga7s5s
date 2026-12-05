@@ -60,6 +60,8 @@ use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventCharacterIntervened;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventCharacterLostBrute;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventCharacterMustered;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventCharacterTargeted;
+use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventCharacterTraitAdded;
+use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventCharacterTraitRemoved;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventCityCardAddedToLocation;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventCombatCardAnnounced;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventDefenderSwapped;
@@ -543,6 +545,32 @@ class EventFactory
         {
             $event->playerId = $playerId;
             $event->characterId = $characterId;
+        }
+
+        return $event;
+    }
+
+    public static function createCharacterTraitAddedEvent(int $playerId, int $characterId, string $trait): EventCharacterTraitAdded
+    {
+        $event = self::createEvent(Events::CharacterTraitAdded);
+        if ($event instanceof EventCharacterTraitAdded)
+        {
+            $event->playerId = $playerId;
+            $event->characterId = $characterId;
+            $event->trait = $trait;
+        }
+
+        return $event;
+    }
+
+    public static function createCharacterTraitRemovedEvent(int $playerId, int $characterId, string $trait): EventCharacterTraitRemoved
+    {
+        $event = self::createEvent(Events::CharacterTraitRemoved);
+        if ($event instanceof EventCharacterTraitRemoved)
+        {
+            $event->playerId = $playerId;
+            $event->characterId = $characterId;
+            $event->trait = $trait;
         }
 
         return $event;

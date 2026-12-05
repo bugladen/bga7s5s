@@ -253,9 +253,14 @@ class Action_03013 extends CharacterAction
 
         $this->grantSorcerer($game, $daniella, $adversary);
 
-        // WHY: self-loop nextState does not run the event hub, so IsUpdated cards
-        // (adversary trait + Daniella's TaggedOpposingIds on this Action) would not
-        // flush unless we write them here. High Drama path relies on ActionResolved.
+        // WHY: self-loop nextState does not run the event hub. TraitAdded from
+        // addTrait (and Rosine InfluenceModified it causes) would sit queued until
+        // some later drain. skipTransitions keeps us on the duel hub.
+        $game->theah->runEvents($skipTransitions = true);
+
+        // WHY: IsUpdated flush for adversary trait + Daniella's TaggedOpposingIds.
+        // runEvents above also persists dirty cards, but keep the explicit writes —
+        // High Drama path relies on ActionResolved; this duel path must not.
         $game->updateCardObjectInDb($adversary);
         $game->updateCardObjectInDb($daniella);
     }

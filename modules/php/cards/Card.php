@@ -4,6 +4,7 @@ namespace Bga\Games\SeventhSeaCityOfFiveSails\cards;
 
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\actions\CardAction;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\reactions\CardReaction;
+use Bga\Games\SeventhSeaCityOfFiveSails\EventFactory;
 use Bga\Games\SeventhSeaCityOfFiveSails\Game;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\Event;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\Theah;
@@ -596,6 +597,11 @@ abstract class Card
         if (empty($this->ModifiedTraits))
             $this->ModifiedTraits = $this->Traits;
 
+        // WHY: addTrait appends without dedup. Observers (Rosine Influence aura, etc.)
+        // must only see a Theah event when the trait is newly present — otherwise a
+        // second grant re-fires auras that are already live.
+        $newlyGained = ! in_array($trait, $this->ModifiedTraits, true);
+
         $this->ModifiedTraits[] = $trait;
         $this->IsUpdated = true;
 
@@ -607,6 +613,18 @@ abstract class Card
                     'trait' => $trait
                 ]);
         }
+
+        // WHY: Client traitAdded notify alone never enters the card handleEvent loop.
+        // Temporary grants (Action_03013 Daniella, Reaction_03013a, Wilhelm, equip
+        // attachments) need observers to react without a move/muster.
+        if ($newlyGained)
+        {
+            $game->theah->queueEvent(EventFactory::createCharacterTraitAddedEvent(
+                $this->ControllerId,
+                $this->Id,
+                $trait
+            ));
+        }
     }
 
     public function removeTrait(Game $game, string $trait): void
@@ -616,7 +634,8 @@ abstract class Card
             $this->ModifiedTraits = $this->Traits;
 
         $index = array_search($trait, $this->ModifiedTraits);
-        if ($index !== false)
+        $removed = $index !== false;
+        if ($removed)
         {
             unset($this->ModifiedTraits[$index]);
         }
@@ -628,6 +647,19 @@ abstract class Card
             "characterId" => $this->Id,
             'trait' => $trait,
         ]);
+
+        // WHY: Mirror TraitAdded — only when an entry was actually removed so
+        // observers can drop auras when the last Sorcerer (etc.) grant ends.
+        // Fire even if hasTrait is still true (duplicate entries / printed+temp);
+        // listeners re-check hasTrait / opposing counts themselves.
+        if ($removed)
+        {
+            $game->theah->queueEvent(EventFactory::createCharacterTraitRemovedEvent(
+                $this->ControllerId,
+                $this->Id,
+                $trait
+            ));
+        }
     }
 
     public function hasManeuversAvailableToPlayer(int $playerId, Theah $theah): bool

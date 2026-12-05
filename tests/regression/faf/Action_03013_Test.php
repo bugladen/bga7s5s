@@ -19,6 +19,7 @@ use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventActionTriggered;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventCardMoved;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventChallengeIssued;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventCharacterDestroyed;
+use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventCharacterTraitAdded;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventPlayerTurnEnd;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventTransition;
 
@@ -98,6 +99,8 @@ class Action_03013_Test extends TestCase
 
                 $action->actFromActionWithId($world->game, States::HIGH_DRAMA_PLAYER_TURN_03013, 'x', $foe->Id);
                 Assert::true($foe->hasTrait('Sorcerer'), 'granted');
+                // WHY: Card::addTrait queues TraitAdded so Rosine (_01041) Influence can react.
+                Assert::count(1, $world->theah->queuedOfType(EventCharacterTraitAdded::class), 'trait event');
                 Assert::count(1, $world->theah->queuedOfType(EventActionResolved::class), 'resolved');
                 Assert::same(['targetChosen'], $world->game->gamestate->transitions, 'transition');
                 Assert::false($action->isAvailableToPlayer(1, $world->theah), 'already tagged');
@@ -151,6 +154,9 @@ class Action_03013_Test extends TestCase
 
                 $action->actDuelConsiderAdversarySorcerer($world->game);
                 Assert::true($foe->hasTrait('Sorcerer'), 'adversary tagged');
+                // WHY: self-loop does not drain the hub — duel grant must runEvents so
+                // TraitAdded (Rosine Influence, etc.) does not sit until a later drain.
+                Assert::same([true], $world->theah->runEventsCalls, 'drained trait events');
                 Assert::true(in_array($foe->Id, $world->game->updatedCardObjectIds, true), 'adversary flushed');
                 Assert::true(in_array($daniella->Id, $world->game->updatedCardObjectIds, true), 'daniella flushed');
                 Assert::false($action->isAvailableAsDuelAction($world->theah), 'already tagged');

@@ -13,6 +13,8 @@ use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventCardMoved;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventCharacterDestroyed;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventCharacterMustered;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventCharacterRecruited;
+use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventCharacterTraitAdded;
+use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventCharacterTraitRemoved;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\Theah;
 
 class _01041 extends Character implements IHasActions
@@ -203,6 +205,41 @@ class _01041 extends Character implements IHasActions
                 $this->getOpposingSorcererCount($event->theah, $this->Location) == 1)
             {
                 $this->updateInfluence($event->theah, 1);
+            }
+        }
+
+        // WHY: Temporary Sorcerer grants (Action_03013 / Reaction_03013a / Wilhelm /
+        // equip attachments) mutate traits in place — no move/muster. Trait events
+        // from Card::addTrait/removeTrait are the only signal. count==1 / ==0 mirrors
+        // the muster/recruit branches: first opposing Sorcerer turns the aura on,
+        // last one turning off drops it. Newly-gained-only TraitAdded avoids
+        // double-+1 when addTrait is called on someone who already had Sorcerer.
+        if ($event instanceof EventCharacterTraitAdded
+            && $event->trait === "Sorcerer"
+            && $event->characterId != $this->Id)
+        {
+            $character = $event->theah->getCharacterById($event->characterId);
+            if ($character
+                && $character->Location == $this->Location
+                && $character->hasTrait("Sorcerer")
+                && $character->isNotControlledByPlayer($this->ControllerId)
+                && $this->getOpposingSorcererCount($event->theah, $this->Location) == 1)
+            {
+                $this->updateInfluence($event->theah, 1);
+            }
+        }
+
+        if ($event instanceof EventCharacterTraitRemoved
+            && $event->trait === "Sorcerer"
+            && $event->characterId != $this->Id)
+        {
+            $character = $event->theah->getCharacterById($event->characterId);
+            if ($character
+                && $character->Location == $this->Location
+                && $character->isNotControlledByPlayer($this->ControllerId)
+                && $this->getOpposingSorcererCount($event->theah, $this->Location) == 0)
+            {
+                $this->updateInfluence($event->theah, -1);
             }
         }
     }
