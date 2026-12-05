@@ -64,7 +64,11 @@ abstract class Technique implements ICardAbility
             $this->setUsed($event->theah, false);
         }
 
-        if ($event instanceof EventDuelEnd && $this->IsTemporaryCopy)
+        // WHY: Dame (and other challenge-time temporary copies) resolve before Accept.
+        // Refuse never fires DuelEnd / DuelNewRound, so copies would stick on the
+        // performer for the rest of the Day without ChallengeRejected cleanup.
+        if (($event instanceof EventDuelEnd || $event instanceof EventChallengeRejected)
+            && $this->IsTemporaryCopy)
         {
             $owner = $this->getOwningCard($event->theah);
             if ($owner && $owner instanceof IHasTechniques)

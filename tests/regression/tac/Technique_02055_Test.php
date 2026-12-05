@@ -56,19 +56,23 @@ class Technique_02055_Test extends TestCase
     public function tests(): array
     {
         return [
-            'state constant' => function () {
-                Assert::same(52102055, States::DUEL_CHOOSE_TECHNIQUE_02055, 'state');
+            'state constants' => function () {
+                Assert::same(52102055, States::DUEL_CHOOSE_TECHNIQUE_02055, 'duel');
+                Assert::same(45502055, States::HIGH_DRAMA_CHALLENGE_ACTION_RESOLVE_TECHNIQUE_02055, 'challenge');
             },
 
             // WHY: Copy ignores the source technique's own availability. It refuses Dame
             // itself (by class, not just this instance) and anything already a temporary copy.
-            'available when the attached actor has some other technique' => function () {
+            // Challenge TechniqueAvailable has IN_DUEL=false — old hard gate hid Dame entirely
+            // (05GaryFlipped / 04001 shape). Challenge uses performer host; duel still needs
+            // actor==host + something copyable.
+            'available on challenge and in duel when the host has some other technique' => function () {
                 $world = new TestWorld();
                 [$dame, $technique, $actor] = $this->scene($world);
-                Assert::true($technique->isAvailableToPlayer(1, $world->theah), 'available');
+                Assert::true($technique->isAvailableToPlayer(1, $world->theah), 'duel available');
 
                 $world->game->globals->set(Game::IN_DUEL, false);
-                Assert::false($technique->isAvailableToPlayer(1, $world->theah), 'not a duel');
+                Assert::true($technique->isAvailableToPlayer(1, $world->theah), 'challenge');
                 $world->game->globals->set(Game::IN_DUEL, true);
 
                 Assert::false($technique->isAvailableToPlayer(2, $world->theah), 'not the actor controller');
@@ -76,6 +80,10 @@ class Technique_02055_Test extends TestCase
                 $dame->AttachedToId = 0;
                 Assert::false($technique->isAvailableToPlayer(1, $world->theah), 'not attached');
                 $dame->AttachedToId = $actor->Id;
+
+                $world->theah->duelActor = $world->placeCharacter(new GenericCharacter('Other'), Game::LOCATION_CITY_DOCKS, 1);
+                Assert::false($technique->isAvailableToPlayer(1, $world->theah), 'not the duel actor');
+                $world->theah->duelActor = $actor;
 
                 $onlyDame = new TestWorld();
                 $host = $onlyDame->placeCharacter(new GenericCharacter('Plain'), Game::LOCATION_CITY_DOCKS, 1);
@@ -102,6 +110,15 @@ class Technique_02055_Test extends TestCase
                     $actor->getTechniques()[0]->Id,
                     $gauche->getTechniques()[0]->Id,
                 ], $ids, 'Sarafina and Main Gauche');
+
+                // WHY: Challenge args share the same list via getParticipant(host).
+                $world->game->globals->set(Game::IN_DUEL, false);
+                $challengeArgs = $technique->getArgsFromTechnique(
+                    $world->game,
+                    States::HIGH_DRAMA_CHALLENGE_ACTION_RESOLVE_TECHNIQUE_02055,
+                    'highDramaChallengeActionResolveTechnique_02055'
+                );
+                Assert::same($ids, array_column($challengeArgs['techniques'], 'id'), 'challenge list');
             },
 
             // WHY: Faction decks are omitted from buildCity, so a sunk Dame never sees DuelEnd.
@@ -223,6 +240,38 @@ class Technique_02055_Test extends TestCase
                 Assert::same($dame->ControllerId, $transitions[0]->playerId, 'controller');
                 Assert::same($dame->Id, $transitions[0]->sourceId, 'source');
                 Assert::same($technique->Id, $transitions[0]->internalId, 'technique');
+            },
+
+            // WHY: Challenge Resolve is before Accept. Copy replaces CHOSEN_TECHNIQUE so
+            // Accept preview / GENERATE_THREAT see the copy Id. No DuelCalculate — threat
+            // comes later. Resolve for the copy must be inDuel=false (02026 deferral).
+            'challenge copy replaces chosen technique without duel calculate' => function () {
+                $world = new TestWorld();
+                [$dame, $technique, $actor] = $this->scene($world);
+                $world->game->globals->set(Game::IN_DUEL, false);
+                $world->game->globals->set(Game::CHOSEN_TARGET, $world->theah->duelOpponent->Id);
+                $dame->OwnerId = 1;
+                $dame->ControllerId = 1;
+                $source = $actor->getTechniques()[0];
+
+                $technique->actFromTechniqueWithIds(
+                    $world->game,
+                    States::HIGH_DRAMA_CHALLENGE_ACTION_RESOLVE_TECHNIQUE_02055,
+                    'highDramaChallengeActionResolveTechnique_02055',
+                    [$source->Id]
+                );
+
+                $copyId = $actor->Id . '_copy_' . $source->ClassId;
+                Assert::true($actor->getTechniqueById($copyId) !== null, 'copied onto host');
+                Assert::same($copyId, $world->game->globals->get(Game::CHOSEN_TECHNIQUE), 'chosen is copy');
+                Assert::false($world->game->globals->get(Game::CHOSEN_TECHNIQUE_IS_MAIN), 'not main');
+
+                $resolve = $world->theah->queuedOfType(EventResolveTechnique::class);
+                Assert::false($resolve[0]->inDuel, 'challenge resolve');
+                Assert::same($world->theah->duelOpponent->Id, $resolve[0]->adversaryId, 'CHOSEN_TARGET');
+                Assert::count(0, $world->theah->queuedOfType(EventDuelCalculateTechniqueValues::class), 'no duel calc');
+                Assert::same($dame->Id, $world->theah->queuedOfType(EventCardAddedToFactionDeck::class)[0]->cardId, 'sinks');
+                Assert::same([null], $world->game->gamestate->transitions, 'bare next state');
             },
         ];
     }

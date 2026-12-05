@@ -2,6 +2,7 @@
 
 namespace Bga\Games\SeventhSeaCityOfFiveSails\cards\tac\techniques;
 
+use Bga\Games\SeventhSeaCityOfFiveSails\cards\Character;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\IHasTechniques;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\techniques\Technique;
 use Bga\Games\SeventhSeaCityOfFiveSails\EventFactory;
@@ -28,30 +29,55 @@ class Technique_02055 extends Technique
             return false;
         }
 
-        $inDuel = $theah->game->globals->get(Game::IN_DUEL, false);
-        if (! $inDuel)
+        $attachment = $this->getOwningAttachment($theah);
+        if ($attachment === null || ! $attachment->isAttached())
         {
             return false;
         }
 
-        $owner = $this->getOwningAttachment($theah);
-        if ($owner === null || ! $owner->isAttached())
+        $host = $this->getOwningCharacter($theah);
+        if ($host === null || $playerId != $host->ControllerId)
         {
             return false;
         }
 
-        $actor = $theah->getDuelRoundActor();
-        if ($actor === null || $actor->ControllerId != $playerId)
+        // WHY: Challenge activation has no duel round actor — only gate actor==host
+        // when IN_DUEL. Outside duel (challenge TechniqueAvailable), performer is
+        // already the host via getAvailableCharacterTechniques (04001 / 05GaryFlipped).
+        if ($theah->game->globals->get(Game::IN_DUEL, false))
         {
-            return false;
+            $actor = $theah->getDuelRoundActor();
+            if ($actor === null || $actor->Id !== $host->Id)
+            {
+                return false;
+            }
         }
 
         return count($this->getAvailableTechniques($theah)) > 0;
     }
 
+    /**
+     * Participant whose techniques Dame can copy: duel actor, or the equipped host
+     * during challenge (no duel round yet).
+     */
+    private function getParticipant(Theah $theah): ?Character
+    {
+        if ($theah->game->globals->get(Game::IN_DUEL, false))
+        {
+            return $theah->getDuelRoundActor();
+        }
+
+        return $this->getOwningCharacter($theah);
+    }
+
     private function getAvailableTechniques(Theah $theah): array
     {
-        $actor = $theah->getDuelRoundActor();
+        $actor = $this->getParticipant($theah);
+        if ($actor === null)
+        {
+            return [];
+        }
+
         $techniquesArray = [];
 
         // WHY not isAvailableToPlayer: Dame copies effects only — source costs /
@@ -135,9 +161,11 @@ class Technique_02055 extends Technique
     {
         $args = parent::getArgsFromTechnique($game, $state, $stateName);
 
-        if ($state == States::DUEL_CHOOSE_TECHNIQUE_02055)
+        // WHY: Same picker for challenge Resolve and duel Choose — dual hub routing
+        // (pattern-e) shares args; copy list uses getParticipant (host on challenge).
+        if ($state == States::DUEL_CHOOSE_TECHNIQUE_02055
+            || $state == States::HIGH_DRAMA_CHALLENGE_ACTION_RESOLVE_TECHNIQUE_02055)
         {
-            $playerId = $game->getActivePlayerId();
             $techniquesArray = $this->getAvailableTechniques($game->theah);
 
             $args['techniques'] = array_map(fn($t) => $t->getPropertyArray($game), $techniquesArray);
@@ -150,61 +178,94 @@ class Technique_02055 extends Technique
     {
         parent::actFromTechniqueWithIds($game, $state, $stateName, $ids);
 
-        if ($state == States::DUEL_CHOOSE_TECHNIQUE_02055)
+        if ($state != States::DUEL_CHOOSE_TECHNIQUE_02055
+            && $state != States::HIGH_DRAMA_CHALLENGE_ACTION_RESOLVE_TECHNIQUE_02055)
         {
-            $id = $ids[0];
-            $owner = $this->getOwningCard($game->theah);
-            $actor = $game->theah->getDuelRoundActor();
-            $technique = $game->theah->getTechniqueById($id);
-            $copy = clone $technique;
-            $copy->setOwnerId($actor->Id);
-            $copy->Id = $actor->Id . "_copy_" . $copy->ClassId;
-            $copy->IsTemporaryCopy = true;
+            return;
+        }
 
-            if ($actor instanceof IHasTechniques) $actor->addTechnique($copy, $game, $notify = false);
+        $id = $ids[0];
+        $owner = $this->getOwningCard($game->theah);
+        $inDuel = $state == States::DUEL_CHOOSE_TECHNIQUE_02055;
+        $actor = $inDuel
+            ? $game->theah->getDuelRoundActor()
+            : $this->getOwningCharacter($game->theah);
+        $technique = $game->theah->getTechniqueById($id);
+        $copy = clone $technique;
+        $copy->setOwnerId($actor->Id);
+        $copy->Id = $actor->Id . "_copy_" . $copy->ClassId;
+        $copy->IsTemporaryCopy = true;
 
-            $owner->IsUpdated = true;
+        if ($actor instanceof IHasTechniques) $actor->addTechnique($copy, $game, $notify = false);
 
-            $game->globals->set(Game::CHOSEN_TECHNIQUE, $copy->Id);
-            $game->globals->set(Game::CHOSEN_TECHNIQUE_IS_MAIN, false);
-            $game->globals->set(Game::TRANSITION_INTERNAL_ID, $copy->Id);
+        $owner->IsUpdated = true;
 
-            $adversaryId = $game->theah->getDuelOpponentId($actor->Id);
+        $game->globals->set(Game::CHOSEN_TECHNIQUE, $copy->Id);
+        $game->globals->set(Game::CHOSEN_TECHNIQUE_IS_MAIN, false);
+        $game->globals->set(Game::TRANSITION_INTERNAL_ID, $copy->Id);
 
-            $activateEvent = EventFactory::createTechniqueActivatedEvent($actor->ControllerId, $owner->Id, $copy->Id, $copied = true);
-            $game->theah->eventCheck($activateEvent);
-            $game->theah->queueEvent($activateEvent);
+        // WHY: Challenge has no duel participants yet — adversary is CHOSEN_TARGET
+        // (stHighDramaChallengeActionResolveTechnique). getDuelOpponentId fatals there.
+        $adversaryId = $inDuel
+            ? $game->theah->getDuelOpponentId($actor->Id)
+            : (int) $game->globals->get(Game::CHOSEN_TARGET, 0);
 
-            $resolveEvent = EventFactory::createResolveTechniqueEvent($actor->ControllerId, $actor->Id, $adversaryId, $copy->Id);
-            $game->theah->eventCheck($resolveEvent);
-            $game->theah->queueEvent($resolveEvent);
+        $activateEvent = EventFactory::createTechniqueActivatedEvent($actor->ControllerId, $owner->Id, $copy->Id, $copied = true);
+        $game->theah->eventCheck($activateEvent);
+        $game->theah->queueEvent($activateEvent);
 
+        $resolveEvent = EventFactory::createResolveTechniqueEvent($actor->ControllerId, $actor->Id, $adversaryId, $copy->Id);
+        // WHY: Default inDuel=true. Challenge Resolve must stay false so copied
+        // techniques that defer interactive effects (02026 / 04001) wait for
+        // GENERATE_THREAT + CHALLENGE_ACCEPTED instead of firing before Accept.
+        if (! $inDuel)
+        {
+            $resolveEvent->inDuel = false;
+        }
+        $game->theah->eventCheck($resolveEvent);
+        $game->theah->queueEvent($resolveEvent);
+
+        // WHY: Duel applies thrust via CalculateTechniqueValues. Challenge leaves
+        // CHOSEN_TECHNIQUE as the copy; GENERATE_THREAT later reads that Id so the
+        // copy's EventGenerateChallengeThreat handler adds Threat (01011 shape).
+        if ($inDuel)
+        {
             $threatEvent = EventFactory::createDuelCalculateTechniqueValuesEvent($actor->Id, $adversaryId, $copy->Id);
             $game->theah->eventCheck($threatEvent);
             $game->theah->queueEvent($threatEvent);
+        }
 
-            // Sink Dame of Swords: unequip, remove from UI, and put at bottom of faction deck
-            $character = $this->getOwningCharacter($game->theah);
-            if ($character)
-            {
-                // WHY: Technique Used clears on EventDuelEnd (ResetOnDayEnd=false).
-                // Faction decks are omitted from buildCity(), so DuelEnd never reaches
-                // a sunk Dame — Used would stick on redraw/re-equip. Soft-clear before
-                // sink (no setUsed/TechniqueUsed queue) so the deck copy is clean.
-                $this->Used = false;
-                $owner->IsUpdated = true;
+        // Sink Dame of Swords: unequip, remove from UI, and put at bottom of faction deck
+        $character = $this->getOwningCharacter($game->theah);
+        if ($character)
+        {
+            // WHY: Technique Used clears on EventDuelEnd (ResetOnDayEnd=false).
+            // Faction decks are omitted from buildCity(), so DuelEnd never reaches
+            // a sunk Dame — Used would stick on redraw/re-equip. Soft-clear before
+            // sink (no setUsed/TechniqueUsed notify) so the deck copy is clean.
+            // Challenge Refuse also never fires DuelEnd; same soft-clear applies.
+            $this->Used = false;
+            $owner->IsUpdated = true;
 
-                $unequipEvent = EventFactory::createAttachmentUnequippedEvent($owner->ControllerId, $character->Id, $owner->Id);
-                $game->theah->queueEvent($unequipEvent);
+            $unequipEvent = EventFactory::createAttachmentUnequippedEvent($owner->ControllerId, $character->Id, $owner->Id);
+            $game->theah->queueEvent($unequipEvent);
 
-                $removedEvent = EventFactory::createCardRemovedFromPlayEvent($owner->ControllerId, $owner->Id, $owner->Location);
-                $game->theah->queueEvent($removedEvent);
-    
-                $sinkEvent = EventFactory::createCardAddedToFactionDeckEvent($owner->OwnerId, $owner->Id, false);
-                $game->theah->queueEvent($sinkEvent);
-            }
+            $removedEvent = EventFactory::createCardRemovedFromPlayEvent($owner->ControllerId, $owner->Id, $owner->Location);
+            $game->theah->queueEvent($removedEvent);
 
+            $sinkEvent = EventFactory::createCardAddedToFactionDeckEvent($owner->OwnerId, $owner->Id, false);
+            $game->theah->queueEvent($sinkEvent);
+        }
+
+        if ($inDuel)
+        {
             $game->gamestate->nextState("cardChosen");
+        }
+        else
+        {
+            // WHY: Challenge state has a sole empty transition back to
+            // RESOLVE_TECHNIQUE_EVENTS (05GaryFlipped shape).
+            $game->gamestate->nextState();
         }
     }
 }

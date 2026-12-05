@@ -1643,6 +1643,9 @@ $machinestates = [
             "chooseNext" => States::HIGH_DRAMA_CHALLENGE_ACTION_RESOLVE_TECHNIQUE_CHOOSE_NEXT_ABILITY,
                     "01063" => States::HIGH_DRAMA_CHALLENGE_ACTION_RESOLVE_TECHNIQUE_01063,
                     "01067" => States::HIGH_DRAMA_CHALLENGE_ACTION_RESOLVE_TECHNIQUE_01067,
+                    // WHY: Dame of Swords copy picker before Accept — CHOSEN_TECHNIQUE
+                    // becomes the copy so Accept UI / GENERATE_THREAT read the right Id.
+                    "02055" => States::HIGH_DRAMA_CHALLENGE_ACTION_RESOLVE_TECHNIQUE_02055,
                     "03013" => States::HIGH_DRAMA_CHALLENGE_ACTION_RESOLVE_TECHNIQUE_03013,
                     // WHY: Iago Thrust/Parry choice before Accept — UseThrust must be set
                     // before GENERATE_THREAT reads it (01067 shape).

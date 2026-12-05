@@ -296,6 +296,14 @@
                 });
             },
 
+            // WHY: Same copy-picker buttons as duel — challenge Resolve hub uses a
+            // separate state name that must return to RESOLVE_TECHNIQUE_EVENTS.
+            'highDramaChallengeActionResolveTechnique_02055': () => {
+                args.args.techniques.forEach((technique) => {
+                    this.addActionButton(`actChooseTechnique-${technique.id}`, technique.name, () => this.bgaPerformAction('actFromCardWithIds', {ids: JSON.stringify([technique.id])}));
+                });
+            },
+
             'duelChooseTechnique_02006': () => {
                 this.addActionButton(`actChooseCardSelected`, _('Confirm'), () => this.onChooseInPlayCardConfirmed());
                 dojo.addClass('actChooseCardSelected', 'disabled');
