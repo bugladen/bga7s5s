@@ -778,6 +778,21 @@ Printed (Dmitri `_05Sawbones`): **`<b>Covert Action:</b> Send a character in you
 
 Reference: `Action_05Sawbonesb`; locker `_02053`; chooseList UX `Action_05Serenissima` step 1; Covert no-Engage `Action_05Vulture`.
 
+### Covert Action: target enemy trait • move them here
+
+Printed (Monsignor `_05Monsignor`): **`<b>Covert Action:</b> Target an enemy Sorcerer, Academic, or Zealot • Move them to this location.`**
+
+| Piece | Notes |
+|---|---|
+| Covert | `cardInCity` + uncontrolled; **recheck at resolve**. |
+| **enemy** | Different controller (Wardog) — **not** co-located opposing. Any site including Home; **exclude already at Owner**. |
+| Traits | OR of printed traits. |
+| Target left of `•` | Gate availability; `IAbilityThatTargetsCharacters`. |
+| Resolve | CharacterTargeted → `createCardMovingEvent(engage=false)` + unbatched `ActionResolved` (02023 seat). |
+| No Engage | Back legal on picker. |
+
+Reference: `Action_05Monsignor`; enemy-vs-opposing `Reaction_05Wardoga`; targeting-then-move `Action_02023`.
+
 ### Move-a-wound recipe
 
 ```php

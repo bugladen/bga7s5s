@@ -503,6 +503,9 @@ class States
         const HIGH_DRAMA_PLAYER_TURN_05BOGEYMAN = 405004;
         // CAD — Syrneth Morosometer (_05Forsythe). Exp 5 + card 5.
         const HIGH_DRAMA_PLAYER_TURN_05FORSYTHE = 405005;
+        // CAD — Monsignor Bascalle (_05Monsignor). CardNumber 5 shares with Forsythe
+        // (405005) — sit past as 405051 (Sawbones/Rum collision seat).
+        const HIGH_DRAMA_PLAYER_TURN_05MONSIGNOR = 405051;
         // CAD — Varvara Kurakina (_05Overcoat). Exp 5 + card 9.
         const HIGH_DRAMA_PLAYER_TURN_05OVERCOAT = 405009;
         // CAD — Syrneth Secrets (_05William). Exp 5 + card 10.

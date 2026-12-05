@@ -575,6 +575,21 @@ Same Giacinto location opposing Influence machinery (condition + Influence Modif
 
 Reference: `_05Seadog`; Giacinto `_04032`; Ren count `_01121`.
 
+### Opposing characters' Influence cannot exceed their base Influence
+
+For text like Monsignor `_05Monsignor` ("Opposing characters' [Influence] cannot exceed their base [Influence]"):
+
+Same Giacinto location opposing Influence **lifecycle** (Home empty, stale-DB on move, Destroy+Locker clear, Silence blank/unblank, condition + client notifs), but the stamp is a **variable cap**, not flat −1.
+
+1. **`$CappedAmounts[characterId => excess]`** on Owner — how much Influence this aura currently suppresses. Survive via `IsUpdated`.
+2. **Sync:** `trueInfluence = ModifiedInfluence + applied`; `desired = max(0, trueInfluence - printed Influence)`; queue InfluenceModified by `applied - desired` (delta) and set condition when `desired > 0`.
+3. **Optimistically write `ModifiedInfluence`** when queuing the delta — otherwise a second sync (or test `takeQueuedEvents`) treats the still-high chip as fresh excess on top of the pending stamp. EventHub will set the same `NewInfluence` on flush.
+4. **Re-sync on `EventCharacterInfluenceModified`** when Reason is **not** Owner's inject code — mid-aura +N must be re-absorbed.
+5. **Also `EventAttachmentEquipped` / `Unequipped`** — `addAttachment` / `removeAttachment` mutate Influence **without** emitting InfluenceModified (Dandy Crystal Eye trap).
+6. **Do not** copy Giacinto's `hasCondition` early-return alone — variable excess must recalculate.
+
+Reference: `_05Monsignor`; flat −1 siblings `_04032` Giacinto / `_05Seadog`.
+
 ### Location Technique grant aura — "Your other characters / your \<Trait\>s at this location gain: Technique: …"
 
 For text like Jean Urbain `_01067` ("Your other Musketeers … gain Technique"), Stranahan `_02022` ("Your Musketeers … gain Lethal"), Yepikhodov `_03051` ("Your other characters … gain Technique: Engage … Copy …"), Bastien `_01063` ("Your characters … gain Technique: Swap…"), or CAD Vissenta `_05Cooper` ("Your Thugs … gain Technique: +1 Thrust"). This is a **card-class `handleEvent` passive**, not a Reaction and not a Technique mounted on the aura source himself (unless the printed text also gives him the Technique).

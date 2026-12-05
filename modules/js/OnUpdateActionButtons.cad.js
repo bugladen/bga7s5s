@@ -28,6 +28,13 @@
                 dojo.addClass('actChooseCardSelected', 'disabled');
             },
 
+            // WHY: Covert Action — no Engage printed, so Back is legal (Serenissima / Corncob).
+            'highDramaPhase05Monsignor': () => {
+                this.statusBar.addActionButton('<', () => this.bgaPerformAction('actBack', {}), { id: 'actBack', color: 'alert' });
+                this.addActionButton(`actChooseCardSelected`, 'Confirm', () => this.onChooseInPlayCardConfirmed());
+                dojo.addClass('actChooseCardSelected', 'disabled');
+            },
+
             // WHY: Prototype CAD — plain button labels, no _() (hide from translators).
             'highDramaPhase05Forsythe': () => {
                 this.addActionButton(`actCityLocationsSelected`, 'Confirm Location', () => this.onCityLocationsSelected());

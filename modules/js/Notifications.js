@@ -94,6 +94,8 @@ return declare('seventhseacityoffivesails.notifications', null, {
             ['giacintoInfluenceReductionEnded', 1],
             ['seadogInfluenceReductionStarted', 1],
             ['seadogInfluenceReductionEnded', 1],
+            ['monsignorInfluenceCapStarted', 1],
+            ['monsignorInfluenceCapEnded', 1],
             ['solineElGatoConditionStarted', 1],
             ['solineElGatoConditionEnded', 1],
             ['tomoeSangoConditionStarted', 1],
@@ -2318,6 +2320,35 @@ return declare('seventhseacityoffivesails.notifications', null, {
         if (card)
         {
             card.conditions = card.conditions.filter(condition => condition !== this.SEADOG_INFLUENCE_REDUCTION_CONDITION);
+            this.refreshTooltipForCard(card);
+        }
+    },
+
+    notif_monsignorInfluenceCapStarted: function( notif )
+    {
+        debug( 'notif_monsignorInfluenceCapStarted' );
+        debug( notif );
+
+        const args = notif.args;
+        const card = this.cardProperties[args.cardId];
+        if (card)
+        {
+            if (!card.conditions.includes(this.MONSIGNOR_INFLUENCE_CAP_CONDITION))
+                card.conditions.push(this.MONSIGNOR_INFLUENCE_CAP_CONDITION);
+            this.refreshTooltipForCard(card);
+        }
+    },
+
+    notif_monsignorInfluenceCapEnded: function( notif )
+    {
+        debug( 'notif_monsignorInfluenceCapEnded' );
+        debug( notif );
+
+        const args = notif.args;
+        const card = this.cardProperties[args.cardId];
+        if (card)
+        {
+            card.conditions = card.conditions.filter(condition => condition !== this.MONSIGNOR_INFLUENCE_CAP_CONDITION);
             this.refreshTooltipForCard(card);
         }
     },

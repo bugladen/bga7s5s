@@ -1310,6 +1310,7 @@ $machinestates = [
                 "05Bogeyman" => States::HIGH_DRAMA_PLAYER_TURN_05BOGEYMAN,
                 "05Bogeyman_2" => States::HIGH_DRAMA_CHALLENGE_ACTION_TECHNIQUE_AVAILABLE,
                 "05Forsythe" => States::HIGH_DRAMA_PLAYER_TURN_05FORSYTHE,
+                "05Monsignor" => States::HIGH_DRAMA_PLAYER_TURN_05MONSIGNOR,
                 "05Overcoat" => States::HIGH_DRAMA_PLAYER_TURN_05OVERCOAT,
                 "05William" => States::HIGH_DRAMA_PLAYER_TURN_05WILLIAM,
                 "05Dandya" => States::HIGH_DRAMA_PLAYER_TURN_05DANDYA,

@@ -186,6 +186,7 @@ function (dojo, declare, domClass, gamegui, counter, stock, BgaAnimations, bgaCa
             this.CONTEMPT_AND_HATRED_CONDITION = 'Influence Reduced by Contempt and Hatred';
             this.GIACINTO_INFLUENCE_REDUCTION_CONDITION = 'Influence Reduced by Giacinto';
             this.SEADOG_INFLUENCE_REDUCTION_CONDITION = 'Influence Reduced by Mikael Smitski';
+            this.MONSIGNOR_INFLUENCE_CAP_CONDITION = 'Influence Capped by Monsignor Bascalle';
             this.SOLINE_EL_GATO_CONDITION = 'Finesse Modified by Soline el Gato';
             this.TOMOE_SANGO_CONDITION = 'Finesse Modified by Tomoe Sango';
             this.EPEE_SANGLANTE_CONDITION = 'Influence Modified by Épée Sanglante';
