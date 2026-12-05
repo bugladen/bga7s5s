@@ -73,6 +73,7 @@ class Action_04018_Test extends TestCase
                 $action->handleEvent($canceled);
                 Assert::count(0, $world->theah->queuedOfType(EventCardMoving::class), 'cancel: no move');
                 Assert::same([], $action->PlayersToDiscard, 'cancel: no discard list');
+                Assert::same('', $action->DiscardCheckLocation, 'cancel: no stash');
 
                 $survived = clone $targeted[0];
                 $survived->canceled = false;
@@ -82,9 +83,14 @@ class Action_04018_Test extends TestCase
                 Assert::same($targeted[0]->batchId, $move->batchId, 'shared batch');
                 Assert::same(Game::LOCATION_CITY_FORUM, $move->toLocation, 'forum');
                 Assert::false($move->engage, 'no engage');
-                Assert::same([2], $action->PlayersToDiscard, 'sorcerer controller');
+                // WHY deferred: list is empty until State_04018_2 refresh (post-reaction).
+                Assert::same([], $action->PlayersToDiscard, 'not baked at target time');
+                Assert::same(Game::LOCATION_CITY_FORUM, $action->DiscardCheckLocation, 'destination stashed');
                 Assert::count(1, $world->theah->queuedOfType(EventActionResolved::class), 'resolved first');
-                Assert::same('04018_2', $world->theah->queuedOfType(EventTransition::class)[0]->transition, 'discard');
+                Assert::same('04018_2', $world->theah->queuedOfType(EventTransition::class)[0]->transition, 'always queue discard check');
+
+                $action->refreshPlayersToDiscard($world->theah, 1);
+                Assert::same([2], $action->PlayersToDiscard, 'sorcerer controller after refresh');
 
                 $world->game->currentPlayerId = 2;
                 $action->actFromActionWithId($world->game, States::HIGH_DRAMA_PLAYER_TURN_04018_2, '', $hand->Id);
@@ -98,6 +104,35 @@ class Action_04018_Test extends TestCase
                     $threw = true;
                 }
                 Assert::true($threw, 'the actor does not discard');
+            },
+
+            // WHY: Daniella Continuous grant lands between move and discard check. Baking
+            // PlayersToDiscard at CharacterTargeted missed that Sorcerer; refresh sees it.
+            'discard refresh sees a Sorcerer granted after the move' => function () {
+                $world = new TestWorld();
+                $world->game->globals->set(Game::PLAYER_COUNT, 2);
+                $risk = $world->placeCard(new _04018(), Game::LOCATION_HAND, 1);
+                $performer = $world->placeCharacter(new GenericCharacter('Mine'), Game::LOCATION_CITY_DOCKS, 1);
+                $foe = $world->placeCharacter(new GenericCharacter('Foe'), Game::LOCATION_CITY_FORUM, 2);
+                $world->placeCard(new _04006(), Game::LOCATION_HAND, 2);
+                /** @var Action_04018 $action */
+                $action = $risk->getActions()[0];
+                $world->game->globals->set(Game::CHOSEN_PERFORMER, $performer->Id);
+
+                $targeted = new EventCharacterTargeted();
+                $targeted->theah = $world->theah;
+                $targeted->targetId = $foe->Id;
+                $targeted->abilityId = $action->Id;
+                $targeted->canceled = false;
+                $action->handleEvent($targeted);
+
+                Assert::same([], $action->PlayersToDiscard, 'not a sorcerer yet');
+                $action->refreshPlayersToDiscard($world->theah, 1);
+                Assert::same([], $action->PlayersToDiscard, 'still none before grant');
+
+                $foe->addTrait($world->game, 'Sorcerer');
+                $action->refreshPlayersToDiscard($world->theah, 1);
+                Assert::same([2], $action->PlayersToDiscard, 'grant visible to discard check');
             },
         ];
     }

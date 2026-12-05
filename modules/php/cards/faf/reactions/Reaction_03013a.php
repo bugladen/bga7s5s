@@ -65,19 +65,27 @@ class Reaction_03013a extends CardReaction
     }
 
     /**
-     * @return Character[] opposing characters at Daniella's location who do not already have Sorcerer
+     * @return Character[] opposing characters at the location who do not already have Sorcerer
      */
-    private function getEligibleTargets(Theah $theah, Character $owner): array
+    private function getEligibleTargets(Theah $theah, Character $owner, ?string $location = null): array
     {
+        // WHY $location override: EventCardMoved has runEventHubAfterCards = true, so
+        // $owner->Location is still FROM while handleEvent runs. Ability-caused self-moves
+        // (Seek Each Devil performer) must evaluate opposing characters at toLocation —
+        // same seat as Reaction_03025 / Reaction_03cd10.
+        $at = $location ?? $owner->Location;
+
         // WHY: LOCATION_PLAYER_HOME is one string for every player. getOpposingCharactersAtLocation
         // would treat enemies at *their* Homes as co-located with Daniella. Player Homes are
         // distinct spaces — you cannot oppose someone at Home (Benci / Action_04042).
-        if ($owner->Location === Game::LOCATION_PLAYER_HOME || ! $theah->cardInCity($owner))
+        // Gate on $at (not cardInCity($owner)) so a stale FROM Location during EventCardMoved
+        // does not blank a valid city destination.
+        if ($at === Game::LOCATION_PLAYER_HOME || ! $theah->locationInCity($at))
         {
             return [];
         }
 
-        $opposing = $theah->getOpposingCharactersAtLocation($owner->Location, $owner->ControllerId);
+        $opposing = $theah->getOpposingCharactersAtLocation($at, $owner->ControllerId);
         return array_values(array_filter(
             $opposing,
             fn(Character $c) => ! $c->hasTrait("Sorcerer")
@@ -179,9 +187,9 @@ class Reaction_03013a extends CardReaction
         return false;
     }
 
-    private function tryQueueReaction(Event $event, Character $owner): void
+    private function tryQueueReaction(Event $event, Character $owner, ?string $location = null): void
     {
-        if (count($this->getEligibleTargets($event->theah, $owner)) === 0)
+        if (count($this->getEligibleTargets($event->theah, $owner, $location)) === 0)
         {
             return;
         }
@@ -262,12 +270,43 @@ class Reaction_03013a extends CardReaction
             return;
         }
 
+        // WHY: Ability-caused self-move (Seek Each Devil performer, etc.). "Opposing"
+        // is at the destination. Do this before the broad sourceId gate — EventCardMoved
+        // still has Location = FROM here, so sourceId==Daniella would offer the wrong site.
+        // abilityId marks an ability effect (basic HD Move leaves it empty and does not
+        // stamp sourceId either — same historical non-trigger).
+        if ($event instanceof EventCardMoved
+            && $event->cardId === $owner->Id
+            && $event->abilityId !== '')
+        {
+            $this->tryQueueReaction($event, $owner, $event->toLocation);
+            return;
+        }
+
+        // WHY: EventCardMoving of self is the cancelable prelude; grant only on Moved.
+        // Also blocks a sourceId==Daniella Moving event from prompting at FROM.
+        if (($event instanceof EventCardMoving || $event instanceof EventCardMoved)
+            && $event->cardId === $owner->Id)
+        {
+            return;
+        }
+
         $triggered = $this->eventSourceIsOwner($event, $owner->Id)
             || $this->maneuverOrTechniqueWithOwnerAsActor($event, $owner);
 
         if ($triggered)
         {
-            $this->tryQueueReaction($event, $owner);
+            // WHY Cesca Reaction_03001 Case B: same-batch self-move may already be queued
+            // while sourceId still points at Daniella (her own Action). Prefer destination.
+            $queuedDestination = $event->theah->getQueuedCardMoveDestination($owner->Id);
+            if ($queuedDestination !== null && $event->theah->locationInCity($queuedDestination))
+            {
+                $this->tryQueueReaction($event, $owner, $queuedDestination);
+            }
+            else
+            {
+                $this->tryQueueReaction($event, $owner);
+            }
         }
     }
 

@@ -126,6 +126,52 @@ class Reaction_03013a_Test extends TestCase
                 $reaction->handleEvent($moved);
                 Assert::false($foe->hasTrait('Sorcerer'), 'left her location');
             },
+
+            // WHY: Seek Each Devil moves the performer; EventCardMoved still has Location=FROM
+            // during handleEvent. No foe at FROM → a Location-based check would skip; toLocation
+            // must still see the Forum foe and queue the grant prompt.
+            'ability-caused self-move offers Sorcerer grant at the destination' => function () {
+                $world = new TestWorld();
+                $daniella = $world->placeCharacter(new _03013(), Game::LOCATION_CITY_DOCKS, 1);
+                /** @var Reaction_03013a $reaction */
+                $reaction = $daniella->getReactions()[1];
+                $atDestination = $world->placeCharacter(new GenericCharacter('AtDest'), Game::LOCATION_CITY_FORUM, 2);
+
+                $moved = new EventCardMoved();
+                $moved->theah = $world->theah;
+                $moved->cardId = $daniella->Id;
+                $moved->fromLocation = Game::LOCATION_CITY_DOCKS;
+                $moved->toLocation = Game::LOCATION_CITY_FORUM;
+                $moved->abilityId = 'Action_04018';
+                $moved->sourceId = 999;
+                $reaction->handleEvent($moved);
+
+                Assert::count(1, $world->theah->queuedOfType(EventTransition::class), 'prompted from toLocation');
+
+                // Harness has no EventHub Location write; simulate arrival then check buttons.
+                $daniella->Location = Game::LOCATION_CITY_FORUM;
+                $buttons = array_column($reaction->getReactionButtonProperties($world->theah), 'reaction');
+                Assert::same(["grant-{$atDestination->Id}", 'pass'], $buttons, 'destination foe only');
+            },
+
+            'basic move without abilityId does not prompt the Continuous grant' => function () {
+                $world = new TestWorld();
+                $daniella = $world->placeCharacter(new _03013(), Game::LOCATION_CITY_DOCKS, 1);
+                /** @var Reaction_03013a $reaction */
+                $reaction = $daniella->getReactions()[1];
+                $world->placeCharacter(new GenericCharacter('AtDest'), Game::LOCATION_CITY_FORUM, 2);
+
+                $moved = new EventCardMoved();
+                $moved->theah = $world->theah;
+                $moved->cardId = $daniella->Id;
+                $moved->fromLocation = Game::LOCATION_CITY_DOCKS;
+                $moved->toLocation = Game::LOCATION_CITY_FORUM;
+                $moved->abilityId = '';
+                $moved->sourceId = 0;
+                $reaction->handleEvent($moved);
+
+                Assert::count(0, $world->theah->queuedOfType(EventTransition::class), 'framework move is not an ability use');
+            },
         ];
     }
 }

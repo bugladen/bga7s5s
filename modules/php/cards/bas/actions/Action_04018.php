@@ -22,6 +22,11 @@ class Action_04018 extends RiskAction implements IAbilityThatTargetsCharacters
     /** @var list<int> */
     public array $PlayersToDiscard = [];
 
+    // WHY: Discard check runs in State_04018_2 *after* move + CardMoved-window
+    // reactions (Daniella Continuous Sorcerer grant). Stash destination at target
+    // time so entry can recompute against the post-reaction board.
+    public string $DiscardCheckLocation = '';
+
     public function __construct()
     {
         parent::__construct();
@@ -154,6 +159,7 @@ class Action_04018 extends RiskAction implements IAbilityThatTargetsCharacters
         if ($event instanceof EventActionTriggered && $event->actionId == $this->Id)
         {
             $this->PlayersToDiscard = [];
+            $this->DiscardCheckLocation = '';
             $owner = $this->getOwningCard($event->theah);
             $owner->IsUpdated = true;
 
@@ -208,23 +214,39 @@ class Action_04018 extends RiskAction implements IAbilityThatTargetsCharacters
         $actionResolvedEvent = EventFactory::createActionResolvedEvent($performer->ControllerId);
         $theah->queueEvent($actionResolvedEvent);
 
-        $this->PlayersToDiscard = $this->getPlayersWhoMustDiscard(
-            $theah,
-            $destination,
-            $performer->ControllerId
-        );
+        // WHY defer PlayersToDiscard: Transition priority 9 runs after CardMoved-window
+        // reactions (priority 6). Daniella's Continuous Sorcerer grant at the destination
+        // must land before "each other player who controls a Sorcerer or Monster there".
+        // Computing here (pre-move / pre-reaction) permanently missed those grants.
+        // Always queue 04018_2; State entry recomputes and no-ops when empty.
+        $this->DiscardCheckLocation = $destination;
+        $this->PlayersToDiscard = [];
         $owner->IsUpdated = true;
 
-        if (count($this->PlayersToDiscard) > 0)
+        $transition = EventFactory::createTransitionEvent($owner->ControllerId, $owner->Id, "04018_2", $this->Id);
+        $theah->queueEvent($transition);
+    }
+
+    /**
+     * Recompute discarders at DiscardCheckLocation after move + reactions.
+     */
+    public function refreshPlayersToDiscard(Theah $theah, int $actingPlayerId): void
+    {
+        $location = $this->DiscardCheckLocation;
+        if ($location === '')
         {
-            $transition = EventFactory::createTransitionEvent($owner->ControllerId, $owner->Id, "04018_2", $this->Id);
-            $theah->queueEvent($transition);
+            $performer = $theah->getCharacterById((int)$theah->game->globals->get(Game::CHOSEN_PERFORMER));
+            $location = $performer !== null ? $performer->Location : '';
         }
-        else
+
+        $this->PlayersToDiscard = $location === ''
+            ? []
+            : $this->getPlayersWhoMustDiscard($theah, $location, $actingPlayerId);
+
+        $owner = $this->getOwningCard($theah);
+        if ($owner !== null)
         {
-            $game->notify->all("message", clienttranslate('${card_inject_code}: No other player who controls a Sorcerer or Monster there has a card to discard.'), [
-                "card_inject_code" => $owner->getInjectCode(),
-            ]);
+            $owner->IsUpdated = true;
         }
     }
 

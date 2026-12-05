@@ -32,8 +32,9 @@ class State_highDramaPhase04018_2 extends GameState
 
     function onEnteringState(int $activePlayerId): void
     {
-        // WHY: Activate only players stashed on Action_04018 (other controllers of
-        // Sorcerer/Monster at destination with a hand card). Empty list immediately
+        // WHY: Recompute discarders here — Transition priority 9 runs after CardMoved
+        // reactions (Daniella Continuous Sorcerer grant at destination). Baking the
+        // list at CharacterTargeted time missed those grants. Empty list immediately
         // fires multipleOk (same BGA behavior as dusk discard / 04005_2).
         $this->game->theah->buildCity();
 
@@ -41,11 +42,20 @@ class State_highDramaPhase04018_2 extends GameState
         $sourceId = $this->game->globals->get(Game::TRANSITION_SOURCE_ID);
         $internalId = $this->game->globals->get(Game::TRANSITION_INTERNAL_ID, '');
         $card = $this->game->theah->getCardById($sourceId);
+        $ability = null;
         if ($card !== null)
         {
             $ability = $card->getAbilityById($internalId);
             if ($ability instanceof Action_04018)
             {
+                $performerId = (int)$this->game->globals->get(Game::CHOSEN_PERFORMER);
+                $performer = $this->game->theah->getCharacterById($performerId);
+                $actingPlayerId = $performer !== null
+                    ? (int)$performer->ControllerId
+                    : (int)$activePlayerId;
+                $ability->refreshPlayersToDiscard($this->game->theah, $actingPlayerId);
+                $this->game->updateCardObjectInDb($card);
+
                 $deck = $this->game->getGameDeckObject();
                 foreach ($ability->PlayersToDiscard as $playerId)
                 {
@@ -56,6 +66,17 @@ class State_highDramaPhase04018_2 extends GameState
                         $playersToDiscard[] = $playerId;
                     }
                 }
+            }
+        }
+
+        if (count($playersToDiscard) === 0 && $ability instanceof Action_04018)
+        {
+            $owner = $ability->getOwningCard($this->game->theah);
+            if ($owner !== null)
+            {
+                $this->game->notify->all("message", clienttranslate('${card_inject_code}: No other player who controls a Sorcerer or Monster there has a card to discard.'), [
+                    "card_inject_code" => $owner->getInjectCode(),
+                ]);
             }
         }
 
