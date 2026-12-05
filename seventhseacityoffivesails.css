@@ -1259,10 +1259,14 @@ body._7sfs-halloween {
             rgba(255, 255, 255, 0.97) 0%, rgba(255, 255, 255, 0.75) 55%, transparent 78%);
 }
 
-/* WHY: CITY_CHRISTMAS snow drifts in the horizontal row-gaps between location
+/* WHY: CITY_CHRISTMAS snow drifts in the horizontal gutters between location
    strips. `~` not `+`: Templates.js puts display:none spacer <div>s between
    locations, so adjacent-sibling would never match. ::before on every location
-   after the first hangs into the 5px row-gap above it. */
+   after the first hangs into the gutter above it.
+   Default = wide/full city (dense fixed-px patches). Soft/feathered narrow
+   variant is gated on #city._7sfs-city-narrow (Holiday.js lights RO toggles
+   it from offsetWidth — container-type:inline-size would break #city's
+   width:fit-content). */
 ._7sfs-city-christmas ._7sfs-city-location ~ ._7sfs-city-location::before {
     content: '';
     position: absolute;
@@ -1288,6 +1292,41 @@ body._7sfs-halloween {
             rgba(255, 255, 255, 0.98) 0%, rgba(255, 255, 255, 0.8) 55%, transparent 80%),
         radial-gradient(ellipse 56px 13px at 96% 55%,
             rgba(255, 252, 248, 0.95) 0%, transparent 76%);
+}
+
+/* WHY: Narrow cities (~1–2 cards / empty strips) pack the dense ellipses into a
+   hard white bar. Soft shorter blobs + H∩V mask + taller gutter cover only when
+   Holiday.js sets _7sfs-city-narrow (enter <520px, exit ≥580px hysteresis). */
+._7sfs-city-christmas._7sfs-city-narrow ._7sfs-city-location ~ ._7sfs-city-location::before {
+    left: 0;
+    right: 0;
+    top: -20px;
+    height: 26px;
+    -webkit-mask-image:
+        linear-gradient(to right, transparent 0%, #000 10%, #000 90%, transparent 100%),
+        linear-gradient(to bottom, transparent 0%, #000 28%, #000 72%, transparent 100%);
+    -webkit-mask-composite: source-in;
+    mask-image:
+        linear-gradient(to right, transparent 0%, #000 10%, #000 90%, transparent 100%),
+        linear-gradient(to bottom, transparent 0%, #000 28%, #000 72%, transparent 100%);
+    mask-composite: intersect;
+    background-image:
+        radial-gradient(ellipse 36px 7px at 8% 62%,
+            rgba(255, 252, 248, 0.7) 0%, rgba(255, 252, 248, 0.28) 50%, transparent 76%),
+        radial-gradient(ellipse 68px 11px at 20% 42%,
+            rgba(248, 252, 255, 0.94) 0%, rgba(248, 252, 255, 0.5) 50%, transparent 76%),
+        radial-gradient(ellipse 46px 8px at 34% 64%,
+            rgba(255, 255, 255, 0.88) 0%, rgba(255, 255, 255, 0.4) 45%, transparent 72%),
+        radial-gradient(ellipse 64px 10px at 50% 38%,
+            rgba(255, 252, 248, 0.93) 0%, rgba(255, 252, 248, 0.48) 50%, transparent 76%),
+        radial-gradient(ellipse 54px 9px at 64% 70%,
+            rgba(248, 252, 255, 0.9) 0%, rgba(248, 252, 255, 0.42) 48%, transparent 74%),
+        radial-gradient(ellipse 70px 11px at 78% 44%,
+            rgba(255, 255, 255, 0.94) 0%, rgba(255, 255, 255, 0.5) 50%, transparent 76%),
+        radial-gradient(ellipse 42px 8px at 90% 58%,
+            rgba(255, 252, 248, 0.72) 0%, rgba(255, 252, 248, 0.3) 48%, transparent 74%),
+        radial-gradient(ellipse 28px 6px at 96% 48%,
+            rgba(248, 252, 255, 0.55) 0%, transparent 72%);
 }
 
 /* WHY: CITY_CHRISTMAS snow drifts on player home rows. Homes live outside #city,

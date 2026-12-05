@@ -192,6 +192,16 @@ return declare('seventhseacityoffivesails.holiday', null, {
                 setTimeout(() => place(force), 100);
                 return;
             }
+            // WHY: Gap-snow CSS has a narrow variant (soft/feathered) vs wide
+            // (denser patches). Same RO as lights — city width tracks card spread.
+            // Hysteresis avoids class flicker while cards animate across the cut.
+            const NARROW_ENTER = 520;
+            const NARROW_EXIT = 580;
+            const narrowNow = city.classList.contains('_7sfs-city-narrow')
+                ? w < NARROW_EXIT
+                : w < NARROW_ENTER;
+            city.classList.toggle('_7sfs-city-narrow', narrowNow);
+
             // WHY: ResizeObserver fires on sub-pixel noise during card anims —
             // only rebuild bulbs when the wall actually changed size.
             if (!force && w === lastW && h === lastH) {
