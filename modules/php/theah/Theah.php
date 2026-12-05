@@ -2457,27 +2457,14 @@ class Theah
         $opponentId = $this->getDuelOpponentId($actor->Id);
         $opponent = $this->getCharacterById($opponentId);
 
-        //Get last known information about the opponent
-        if ($opponent !== null && $this->game->characterIsInDiscardOrLocker($opponent))
+        // Last Known Information (rulebook): destroyed opponent's duel stats use the
+        // value last known when they were last in play — not the recreated printed card.
+        if ($opponent === null || $this->game->characterIsInDiscardOrLocker($opponent))
         {
-            $duelId = $this->game->globals->get(Game::DUEL_ID);
-            $round = $this->game->globals->get(Game::DUEL_ROUND) - 1;
-
-            if ($round > 0)
+            $lastKnown = $this->game->getLastKnownDuelCharacter($opponentId);
+            if ($lastKnown !== null)
             {
-                $sql = "SELECT actor_serialized FROM duel_round WHERE duel_id = $duelId AND round = $round";
-                $result = $this->db->getObject($sql);
-                $opponent = $this->game->safeUnserialize($result['actor_serialized']);
-            }
-            else
-            {
-                // WHY: Round 1 with a pre-dead challenger (Stiletto) has no prior
-                // actor_serialized — restore ChallengeIssued snapshot instead.
-                $lastKnown = $this->game->getChallengeLastKnownCharacter($opponentId);
-                if ($lastKnown !== null)
-                {
-                    $opponent = $lastKnown;
-                }
+                return $lastKnown;
             }
         }
 

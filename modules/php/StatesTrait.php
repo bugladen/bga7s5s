@@ -1916,7 +1916,8 @@ trait StatesTrait
 
         $sql = "SELECT challenger_id, defender_id FROM duel where duel_id = $duelId";
         $result = $this->getObjectListFromDB($sql)[0];
-        $challengerId = $result['challenger_id'];
+        $challengerId = (int) $result['challenger_id'];
+        $defenderId = (int) $result['defender_id'];
 
         $sql = "SELECT * FROM duel_round where duel_id = $duelId AND round = $round";
         $values = $this->getObjectListFromDB($sql)[0];
@@ -1926,6 +1927,7 @@ trait StatesTrait
 
         //Will get last known state of the opponent if they are in the discard or locker
         $adversary = $this->theah->getDuelRoundOpponent();
+        $adversaryId = ($actorId == $challengerId) ? $defenderId : $challengerId;
 
         // WHY order (location → adversary threat → actor wounds → EventDuelEndOfRound):
         // 1) Location check must see the board as it was during the round (mid-round
@@ -1994,10 +1996,25 @@ trait StatesTrait
         {
             $combatStatUsed = $this->globals->get(GAME::CHALLENGE_STAT);
 
+            // WHY: Restricted Hostilities caps at the adversary's duel-stat Last Known
+            // Information when they are destroyed (rulebook). Destroy recreates printed
+            // Modified*; getDuelRoundOpponent / getLastKnownDuelCharacter restore the
+            // in-play snapshot (attachments included). Same shape as refuse RH.
+            $rhSource = $adversary;
+            $liveAdversary = $this->theah->getCharacterById($adversaryId);
+            if ($liveAdversary === null || $this->characterIsInDiscardOrLocker($liveAdversary))
+            {
+                $lastKnown = $this->getLastKnownDuelCharacter($adversaryId);
+                if ($lastKnown !== null)
+                {
+                    $rhSource = $lastKnown;
+                }
+            }
+
             $stat = match ($combatStatUsed) {
-                GAME::STAT_FINESSE => $adversary->ModifiedFinesse,
-                GAME::STAT_INFLUENCE => $adversary->ModifiedInfluence,
-                default => $adversary->ModifiedCombat,
+                GAME::STAT_FINESSE => $rhSource->ModifiedFinesse,
+                GAME::STAT_INFLUENCE => $rhSource->ModifiedInfluence,
+                default => $rhSource->ModifiedCombat,
             };
             $reason = "<p>$threat " . $this->translate("Threat was left over in their Pool.");
 
@@ -2031,7 +2048,8 @@ trait StatesTrait
             // so movers ran before wound reactions (Friends at Sea / Scallywag on Odette EoR).
             // HIGH drains the wound pair before MEDIUM EndOfRound — matches the location →
             // adversary threat → actor wounds → EndOfRound order documented above.
-            $event = EventFactory::createCharacterBeingWoundedEvent($actor->Id, $adversary->Id, $wounds, $reason);
+            $sourceId = $adversary !== null ? $adversary->Id : $adversaryId;
+            $event = EventFactory::createCharacterBeingWoundedEvent($actor->Id, $sourceId, $wounds, $reason);
             $event->priority = Event::HIGH_PRIORITY;
             $this->theah->queueEvent($event);
         }

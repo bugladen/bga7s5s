@@ -1192,6 +1192,34 @@ trait UtilitiesTrait
     }
 
     /**
+     * Last Known Information for a duel participant that is no longer in play.
+     *
+     * WHY prefer most-recent actor_serialized for this id (not "previous round's actor"):
+     * the prior round's actor is often the *survivor*, and a post-destroy leftover wound
+     * on a recreated corpse can also overwrite that row with printed Modified* (no
+     * attachments). ChallengeIssued snapshot is the pre-duel fallback (Stiletto etc.).
+     */
+    public function getLastKnownDuelCharacter(int $characterId): ?Character
+    {
+        $duelId = $this->globals->get(Game::DUEL_ID, null);
+        if ($duelId !== null && $duelId !== '')
+        {
+            $sql = "SELECT actor_serialized FROM duel_round WHERE duel_id = {$duelId} AND actor_id = {$characterId} ORDER BY round DESC LIMIT 1";
+            $result = $this->getObjectFromDB($sql);
+            if ($result !== null && ! empty($result['actor_serialized']))
+            {
+                $character = $this->safeUnserialize($result['actor_serialized']);
+                if ($character instanceof Character && $character->Id == $characterId)
+                {
+                    return $character;
+                }
+            }
+        }
+
+        return $this->getChallengeLastKnownCharacter($characterId);
+    }
+
+    /**
      * WHY: Lethal ChallengeIssued reactions (e.g. Stiletto) destroy a participant before
      * GenerateThreat / refuse RH / round-1 getDuelRoundOpponent. Snapshot was taken at
      * EventChallengeIssued while both were still in play.

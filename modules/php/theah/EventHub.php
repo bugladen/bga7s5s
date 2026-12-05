@@ -2240,7 +2240,15 @@ trait EventHub
                     {
                         $character = $theah->getCardById($event->characterId);
                         $actor = $theah->getDuelRoundActor();
-                        if ($character->Id == $actor->Id)
+                        // WHY skip discard/locker: Destroy recreates printed Modified* (attachments
+                        // gone). Leftover-threat wounds on a corpse must not overwrite the in-play
+                        // actor_serialized used for Restricted Hostilities / Last Known Information.
+                        if (
+                            $character instanceof Character
+                            && $actor !== null
+                            && $character->Id == $actor->Id
+                            && ! $theah->game->characterIsInDiscardOrLocker($character)
+                        )
                         {
                             $serialized = addslashes(serialize($character));
                             $duelId = $theah->game->globals->get(Game::DUEL_ID);

@@ -108,6 +108,28 @@ class StatesTrait_DuelEnd_Test extends TestCase
                 }
             },
 
+            // WHY: Destroy recreates printed Modified* (Joern Finesse 2). Leftover RH must
+            // use Last Known Information (attachment → Finesse 3), not the locker corpse.
+            'stDuelEndOfRound Restricted Hostilities uses Last Known Information when the adversary is destroyed' => function () {
+                $game = new StatesTraitGame();
+                [$c, $t, $actor, $adversary] = $this->duel($game, true, ['ending_challenger_threat' => 5]);
+                $game->globals->set(Game::CHALLENGE_STAT, Game::STAT_FINESSE);
+                $adversary->ModifiedFinesse = 2;
+                $adversary->Location = 'Locker-2';
+                $game->discardOrLockerByCardId[$adversary->Id] = true;
+
+                $snapshot = new GenericCharacter('Joern (last known)');
+                $snapshot->Id = $adversary->Id;
+                $snapshot->ModifiedFinesse = 3;
+                $game->lastKnownCharacters[$adversary->Id] = $snapshot;
+
+                $game->stDuelEndOfRound();
+
+                $wound = $game->queued(EventCharacterBeingWounded::class)[0];
+                Assert::same(3, $wound->wounds, 'capped at last-known Finesse 3, not printed 2');
+                Assert::contains('Restricted Hostilities (Stat value of 3)', $wound->reason, 'LKI explained');
+            },
+
             'stDuelEndOfRound does not cap LETHAL threat' => function () {
                 $game = new StatesTraitGame();
                 $this->duel($game, true, ['ending_challenger_threat' => 5, 'challenger_threat_is_lethal' => 1]);

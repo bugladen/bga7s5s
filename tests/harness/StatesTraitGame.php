@@ -343,6 +343,13 @@ class StatesTraitGame extends Game
         return $this->lastKnownCharacters[$characterId] ?? null;
     }
 
+    // WHY: Production walks duel_round.actor_serialized then ChallengeIssued globals.
+    // Harness has no MySQL — seed lastKnownCharacters for Restricted Hostilities LKI.
+    public function getLastKnownDuelCharacter(int $characterId): ?Character
+    {
+        return $this->lastKnownCharacters[$characterId] ?? null;
+    }
+
     public function beginFactionDeckCountBatch(): void
     {
         $this->factionBatchBegins++;
