@@ -125,6 +125,8 @@ class Game
     final const SILVER_TONGUE_RECRUIT_TYPE = 3;
     // WHY: Action_01035v2. Must match Game.php (4). Back routes to the v2 states.
     final const KASPAR_V2_RECRUIT_TYPE = 4;
+    // WHY: Action_05Bloodpact. Must match Game.php (5). No Back on PAY (commit before pay).
+    final const BLOODPACT_RECRUIT_TYPE = 5;
 
     final const CONSTANZO_ID = 'constanzoId';
     // WHY: Reaction_01184 / Inauguration Day store the card whose location defines the

@@ -171,6 +171,8 @@ class States
         // CAD — Il Taglio che Lega (_05Bloodbond). Forum + another + up-to-3 Thugs. Exp 5 + card 6.
         const PLANNING_PHASE_RESOLVE_SCHEMES_05BLOODBOND = 2605006;
             const PLANNING_PHASE_RESOLVE_SCHEMES_05BLOODBOND_2 = 26050062;
+        // CAD — Signed in Blood (_05Bloodpact). Two-different-locations Renown. Exp 5 + card 7.
+        const PLANNING_PHASE_RESOLVE_SCHEMES_05BLOODPACT = 2605007;
         // CAD — The Measure of a Man (_05Hung). Forum + another + Attire discard. Exp 5 + card 10.
         // WHY 2605101: 2605010*=William (same stub CardNumber 10).
         const PLANNING_PHASE_RESOLVE_SCHEMES_05HUNG = 2605101;
@@ -511,6 +513,12 @@ class States
         const HIGH_DRAMA_PLAYER_TURN_05MONSIGNOR = 405051;
         // CAD — Varvara Kurakina (_05Overcoat). Exp 5 + card 9.
         const HIGH_DRAMA_PLAYER_TURN_05OVERCOAT = 405009;
+        // CAD — Signed in Blood (_05Bloodpact). Exp 5 + card 7.
+        // Merc pick / lose-control location / Parley → PAY_FOR_MERCENARY.
+        // WHY 405007: CardNumber 7. GaryFlipped shares 7 but uses 455/521 challenge/duel spaces.
+        const HIGH_DRAMA_PLAYER_TURN_05BLOODPACT = 405007;
+            const HIGH_DRAMA_PLAYER_TURN_05BLOODPACT_2 = 4050072;
+            const HIGH_DRAMA_PLAYER_TURN_05BLOODPACT_3 = 4050073;
         // CAD — Syrneth Secrets (_05William). Exp 5 + card 10.
         const HIGH_DRAMA_PLAYER_TURN_05WILLIAM = 405010;
             const HIGH_DRAMA_PLAYER_TURN_05WILLIAM_2 = 4050102;

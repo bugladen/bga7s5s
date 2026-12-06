@@ -6,7 +6,7 @@ When a scheme has a City Action / Action / Leader City Action / Risk City Action
 
 | Card phrase | Action base class |
 |---|---|
-| **`<b>Action:</b>`** on a scheme (not City Action) | `SchemeAction` — `RequiresPerformerSelected = false`; no city-performer gate |
+| **`<b>Action:</b>`** on a scheme (not City Action) | `SchemeAction` — default `RequiresPerformerSelected = false` (no city-performer gate). Set `true` when text wounds / uses "your performer"; override `getPerformersForAction` (parent returns `[]`) |
 | **`<b>City Action:</b>`** on a scheme | `SchemeCityAction` |
 | **`<b>Leader City Action:</b>`** on a scheme | `SchemeCityAction` (with a `hasTrait("Leader")` performer-filter) |
 | **`<b>Risk City Action:</b>`** | `RiskCityAction` (the Risk shape — pressures/wagers; see `create-character`) |
@@ -15,9 +15,11 @@ When a scheme has a City Action / Action / Leader City Action / Risk City Action
 
 **WHY not collapse Action into City Action:** `SchemeCityAction::isAvailableToPlayer` requires `count(getCharactersInCityByPlayerId) > 0`. A plain **Action:** that targets a location (or other non-performer thing) must use `SchemeAction` or it stays unavailable when you have no city characters — even if Kaspar/Daniella are at Home. Reference: `_04015`.
 
+**Performer-required SchemeAction (not City Action):** when the keyword is **Action:** but the cost/effect needs a performer (wound, Parley reminder) and the payoff is **not** tied to the performer's city site (e.g. recruit to a lost-control location), stay on `SchemeAction` + `RequiresPerformerSelected = true` + override `getPerformersForAction` to `getCharactersInPlayByPlayerId` filtered by `canPerformRiskAndSchemeAbilities()`. Do **not** force `SchemeCityAction` just because a performer exists — that greys the Action when everyone is at Home. Reference: `_05Bloodpact`. Contrast challenge-from-city En Garde "Action" → still `SchemeCityAction` (`_04045`).
+
 Pre-commit hook: `SchemeAction` / `SchemeCityAction` subclasses must call `createActionResolvedEvent()`. Don't call `setUsed` / `resetPlayerPassCount` / `announceAction` directly — those run centrally during `actHighDramaInPlayActionConfirm` (same as character actions).
 
-Reference: `_01044`'s `Action_01044`, `_02014`'s `Action_02014`, `_03029`'s `Action_03029`, `_03053`'s `Action_03053`, `_03054`'s `Action_03054`, `_03061`–`_03063`, `_04004`, `_04005`, `_04015`, `_04034`, `_04045`, `_05William`.
+Reference: `_01044`'s `Action_01044`, `_02014`'s `Action_02014`, `_03029`'s `Action_03029`, `_03053`'s `Action_03053`, `_03054`'s `Action_03054`, `_03061`–`_03063`, `_04004`, `_04005`, `_04015`, `_04034`, `_04045`, `_05William`, `_05Bloodpact`.
 
 **Action-object persistence:** public fields on the Action (`$MoveMode`, `$pendingMusterId`, …) survive only if you call `$game->updateCardObjectInDb($owner)` after mutating them. `$owner->IsUpdated = true` alone is **not** flushed before `stRunEvents` rebuilds cards from DB (learned on `_03029` / `_03062` / `_03063`).
 
@@ -380,6 +382,38 @@ Use when the City Action is **"Engage an Artifact equipped to your performer and
 **JS:** State 1 = performer highlight only + Back + one button per attachment. State 2 = performer highlight + optional chosen-attachment `_7sfs-chosen` + target selectable + Confirm/Back.
 
 Reference: `Action_05William`, `State_highDramaPhase05William{,_2}`. Engage-attachment siblings: `Reaction_04014`, `Technique_03049`.
+
+### Pattern P — Wound; reveal City Deck; may lose control to recruit a revealed Mercenary (Parley)
+
+Use when the printed scheme **Action:** is **"Wound your performer • Reveal the top N cards of the City Deck. You may lose control of a location to recruit a revealed Mercenary to this location at -X cost. Sink the rest. (Your performer may Parley.)"**. Canonical: `_05Bloodpact` (Signed in Blood). Reveal UX: Kaj `Action_01180`. Lose-control location pool: Rapsodia `Action_04039`. Recruit/Parley/PAY: Kaspar `Action_01035v2` (adapted).
+
+**Grammar / antecedents:**
+
+- Cost left of `•` = wound (always). Reveal + sink are effects. **"You may"** wraps the lose-control + recruit package only.
+- **"this location"** after "lose control of a location to recruit … to this location" = the **surrendered** City location, **not** the performer's location (Kaspar recruits to performer location — different).
+
+**Flow:**
+
+1. `SchemeAction` + `RequiresPerformerSelected = true`. Override `getPerformersForAction` = in-play + `canPerformRiskAndSchemeAbilities` (see base-table note above). Availability = `count(performers) > 0` — do **not** require a controlled location or a Mercenary in the top N (the "may" can fail; reveal still happens).
+2. `EventActionTriggered`: wound performer → peek top N via `getCardsOnTopOfCityDeck` → public notify with `cards[]` for log tooltips (Kaj) → stash property arrays in `Game::REVEALED_CARDS`. If **no** revealed Mercenary **or** no loseable location (`Controller == player` + `canLocationBecomeUncontrolledBy`): sink all + `createActionResolvedEvent` (no HD pick). Else Transition `"NNNNN"`.
+3. HD state 1 (merc pick): chooseList of revealed cards; EventHandlers only enable Mercenary ids; Pass = sink all + ActionResolved. Confirm → `CHOSEN_CARD` = merc id → `"mercenaryChosen"`.
+4. HD state 2 (location): `locationIds` = controlled + canBecomeUncontrolled; Back → state 1. On confirm stash `CHOSEN_LOCATION`.
+5. **Parley offer gate** (same as `stRecruit` Parleyable): merc `Negotiable` **and** performer `!Engaged && !hasTrait("Mercenary")`. If either fails → commit with `$parleying = false` (`recruitNoParley`). Else → state 3 (Yes/No + Back).
+6. **Commit before PAY** (lose-control + `createCityCardAddedToLocationEvent` to the surrendered loc + sink non-chosen revealed + optional engage + `EnteringPayState` + Transition `"NNNNN_pay"`). Then `nextState` to **`HIGH_DRAMA_PLAYER_TURN_EVENTS`**, not directly to PAY.
+7. HD_EVENTS map: `"NNNNN_pay" => HIGH_DRAMA_RECRUIT_ACTION_PAY_FOR_MERCENARY`. WHY drain via EVENTS: PAY UI reads `cardProperties[recruitId]` — merc must already be placed on the city (Kaspar places much earlier; Bloodpact places at commit).
+
+**-X cost / Parley / custom `RECRUIT_TYPE`:**
+
+| Piece | What |
+|---|---|
+| Printed -X | `DISCOUNT = getParleyDiscount(performer, $parleying) + X` (+ explanation line) |
+| New `…_RECRUIT_TYPE` | Next free int in `Game.php` / `FakeGame.php` / `seventhseacityoffivesails.js` |
+| Engage on Parley Yes | Queue `createCardEngagedEvent` in **commit** — `actHighDramaRecruitActionMercenaryChosen` only engages for `NORMAL_RECRUIT_TYPE`. Custom types that skip that state must engage themselves. Silver Tongue is the explicit no-engage exception. |
+| Back on PAY | **Hide** for this type (Cirilo/Silver Tongue shape). Commit already unclaimed + placed; Back cannot undo cleanly. Do **not** add `backBloodpact` transitions unless you also undo. |
+
+**JS:** State 1 = chooseList + Pass + EventHandlers merc filter. State 2 = locationIds + Back + Confirm. State 3 = Parley / No Parley buttons + Back. Resolve two-location Renown needs `PlayerActions.js` actionMap → `actCityLocationsForRenownSelected`. CAD prototype: plain strings.
+
+Reference: `Action_05Bloodpact`, `State_highDramaPhase05Bloodpact{,_2,_3}`, `State_planningPhaseResolveSchemes05Bloodpact`. Regression tests: `TestWorld::fireOn` typehints `Card` — call `$action->handleEvent($event)` after setting `$event->theah` (do not `fireOn` the Action object). Siblings: `Action_01035v2`, `Action_01180`, `Action_04039`, `Action_04059` (no-engage Parley contrast).
 
 ### GameState transition pitfall (BGA)
 

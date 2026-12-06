@@ -173,6 +173,80 @@
                 }
             },
 
+            'planningPhaseResolveSchemes_05Bloodpact': () => {
+                if (this.isCurrentPlayerActive()) {
+                    const locations = this.getListofAvailableCityLocationImages();
+                    this.numberOfCityLocationsSelectable = 2;
+                    locations.forEach((location) => {
+                        this.makeCityLocationSelectable(location);
+                    });
+                }
+            },
+
+            // WHY: Prototype CAD — plain strings, no _() (hide from translators).
+            'highDramaPhase05Bloodpact': () => {
+                if (this.isCurrentPlayerActive()) {
+                    dojo.removeClass('choose_container', 'hidden');
+                    dojo.removeClass('chooseList', 'hidden');
+                    this.chooseList.removeAll();
+
+                    if (args.args.args.performerId) {
+                        this.highlightCharacterChosen(args.args.args.performerId);
+                        this.clientStateArgs.performerId = args.args.args.performerId;
+                    }
+
+                    this.clientStateArgs.mercenaryIds = (args.args.args.mercenaryIds || []).map(Number);
+                    (args.args.args.cards || []).forEach((card) => {
+                        this.addCardToDeck(this.chooseList, card);
+                    });
+
+                    $('choose_container_name').innerHTML = 'Revealed City Deck Cards';
+                    this.chooseList.setSelectionMode(1);
+                }
+            },
+
+            'highDramaPhase05Bloodpact_2': () => {
+                if (this.isCurrentPlayerActive()) {
+                    if (args.args.args.performerId) {
+                        this.highlightCharacterChosen(args.args.args.performerId);
+                        this.clientStateArgs.performerId = args.args.args.performerId;
+                    }
+
+                    dojo.removeClass('choose_container', 'hidden');
+                    dojo.removeClass('chooseList', 'hidden');
+                    this.chooseList.removeAll();
+                    if (args.args.args.character) {
+                        this.addCardToDeck(this.chooseList, args.args.args.character);
+                    }
+                    $('choose_container_name').innerHTML = 'Chosen Mercenary';
+                    this.chooseList.setSelectionMode(0);
+
+                    this.numberOfCityLocationsSelectable = 1;
+                    (args.args.args.locationIds || []).forEach((locationId) => {
+                        const imageElement = this.getCityLocationElement(locationId);
+                        this.makeCityLocationSelectable(imageElement);
+                    });
+                }
+            },
+
+            'highDramaPhase05Bloodpact_3': () => {
+                if (this.isCurrentPlayerActive()) {
+                    if (args.args.args.performerId) {
+                        this.highlightCharacterChosen(args.args.args.performerId);
+                        this.clientStateArgs.performerId = args.args.args.performerId;
+                    }
+
+                    dojo.removeClass('choose_container', 'hidden');
+                    dojo.removeClass('chooseList', 'hidden');
+                    this.chooseList.removeAll();
+                    if (args.args.args.character) {
+                        this.addCardToDeck(this.chooseList, args.args.args.character);
+                    }
+                    $('choose_container_name').innerHTML = 'Chosen Mercenary';
+                    this.chooseList.setSelectionMode(0);
+                }
+            },
+
             // WHY: Prototype CAD — plain strings, no _() (hide from translators).
             // "Up to three" Thugs — multi-select, Pass always legal (unlike Hung Attire).
             'planningPhaseResolveSchemes_05Bloodbond_2': () => {

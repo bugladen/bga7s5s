@@ -224,6 +224,9 @@ class Game extends \Bga\GameFramework\Table
     // WHY: Kaspar clone (_01035v2). Same recruit rules as KASPAR_RECRUIT_TYPE, but Back on
     // pay must return to the v2 states, not 01035_3 / 01035_4.
     final const KASPAR_V2_RECRUIT_TYPE = 4;
+    // WHY: Signed in Blood (_05Bloodpact). Lose-control + place already committed before pay —
+    // hide Back on PAY (Cirilo/Silver Tongue shape); no backBloodpact transitions.
+    final const BLOODPACT_RECRUIT_TYPE = 5;
 
     //Pressure global variables
     final const PRESSURING_PLAYER = "pressuringPlayer";

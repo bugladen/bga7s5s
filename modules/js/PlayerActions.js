@@ -65,6 +65,7 @@ return declare('seventhseacityoffivesails.actions', null, {
             'planningPhaseResolveSchemes_03053': 'actCityLocationsForRenownSelected',
             'planningPhaseResolveSchemes_04015': 'actCityLocationsForRenownSelected',
             'planningPhaseResolveSchemes_04044': 'actCityLocationsForRenownSelected',
+            'planningPhaseResolveSchemes_05Bloodpact': 'actCityLocationsForRenownSelected',
             'highDramaMoveActionChooseLocation': 'actHighDramaMoveActionDestinationChosen',
         };
 

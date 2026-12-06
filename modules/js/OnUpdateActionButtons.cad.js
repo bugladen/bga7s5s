@@ -74,6 +74,30 @@
                 dojo.addClass('actCityLocationsSelected', 'disabled');
             },
 
+            'planningPhaseResolveSchemes_05Bloodpact': () => {
+                this.addActionButton(`actCityLocationsSelected`, 'Confirm Locations', () => this.onCityLocationsSelected());
+                dojo.addClass('actCityLocationsSelected', 'disabled');
+            },
+
+            // WHY: Prototype CAD — plain button labels, no _() (hide from translators).
+            'highDramaPhase05Bloodpact': () => {
+                this.addActionButton(`actChooseCardSelected`, 'Confirm Selection', () => this.onChooseListCardConfirmed());
+                this.statusBar.addActionButton('Pass', () => this.bgaPerformAction('actFromCardPass', {}), { id: 'actPass', color: 'alert' });
+                dojo.addClass('actChooseCardSelected', 'disabled');
+            },
+
+            'highDramaPhase05Bloodpact_2': () => {
+                this.statusBar.addActionButton('<', () => this.bgaPerformAction('actBack', {}), { id: 'actBack', color: 'alert' });
+                this.addActionButton(`actCityLocationsSelected`, 'Confirm Location', () => this.onCityLocationsSelected());
+                dojo.addClass('actCityLocationsSelected', 'disabled');
+            },
+
+            'highDramaPhase05Bloodpact_3': () => {
+                this.statusBar.addActionButton('<', () => this.bgaPerformAction('actBack', {}), { id: 'actBack', color: 'alert' });
+                this.addActionButton(`actChooseYes`, 'Parley', () => this.bgaPerformAction('actFromCardWithId', { id: 1 }));
+                this.addActionButton(`actChooseNo`, 'No Parley', () => this.bgaPerformAction('actFromCardWithId', { id: 2 }));
+            },
+
             // WHY: Prototype CAD — plain button labels, no _() (hide from translators).
             // Pass always legal ("up to three"); Confirm enables for 1–3 selected.
             'planningPhaseResolveSchemes_05Bloodbond_2': () => {

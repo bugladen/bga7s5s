@@ -246,6 +246,27 @@ return declare('seventhseacityoffivesails.eventhandlers', null, {
                 }
             },
 
+            // WHY: Signed in Blood — only revealed Mercenaries are legal picks (Kaj Artifact shape).
+            'highDramaPhase05Bloodpact': () => {
+                if (item_id === undefined) return;
+                var items = this.chooseList.getSelectedItems();
+                items.forEach((item) => {
+                    if (item.id != item_id) {
+                        this.chooseList.unselectItem(item.id);
+                    }
+                });
+                const mercenaryIds = (this.clientStateArgs.mercenaryIds || []).map(Number);
+                if (! mercenaryIds.includes(Number(item_id))) {
+                    this.chooseList.unselectItem(item_id);
+                }
+
+                if (this.chooseList.getSelectedItems().length === 1) {
+                    dojo.removeClass('actChooseCardSelected', 'disabled');
+                } else {
+                    dojo.addClass('actChooseCardSelected', 'disabled');
+                }
+            },
+
             'highDramaPhase01192': () => {
                 if (item_id === undefined) return;
                 var items = this.chooseList.getSelectedItems();

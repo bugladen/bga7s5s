@@ -99,6 +99,49 @@
                 }
             },
 
+            'planningPhaseResolveSchemes_05Bloodpact': () => {
+                if (this.isCurrentPlayerActive()) {
+                    this.resetCityLocations();
+                    this.selectedCityLocations = [];
+                    this.numberOfCityLocationsSelectable = 0;
+                }
+            },
+
+            'highDramaPhase05Bloodpact': () => {
+                dojo.addClass('choose_container', 'hidden');
+                dojo.addClass('chooseList', 'hidden');
+                this.chooseList.removeAll();
+                if (this.clientStateArgs.performerId) {
+                    this.unhighlightCharacterChosen(this.clientStateArgs.performerId);
+                }
+                this.clientStateArgs = {};
+            },
+
+            'highDramaPhase05Bloodpact_2': () => {
+                dojo.addClass('choose_container', 'hidden');
+                dojo.addClass('chooseList', 'hidden');
+                this.chooseList.removeAll();
+                if (this.isCurrentPlayerActive()) {
+                    this.resetCityLocations();
+                    this.selectedCityLocations = [];
+                    this.numberOfCityLocationsSelectable = 0;
+                }
+                if (this.clientStateArgs.performerId) {
+                    this.unhighlightCharacterChosen(this.clientStateArgs.performerId);
+                }
+                this.clientStateArgs = {};
+            },
+
+            'highDramaPhase05Bloodpact_3': () => {
+                dojo.addClass('choose_container', 'hidden');
+                dojo.addClass('chooseList', 'hidden');
+                this.chooseList.removeAll();
+                if (this.clientStateArgs.performerId) {
+                    this.unhighlightCharacterChosen(this.clientStateArgs.performerId);
+                }
+                this.clientStateArgs = {};
+            },
+
             'planningPhaseResolveSchemes_05Bloodbond_2': () => {
                 dojo.addClass('choose_container', 'hidden');
                 dojo.addClass('chooseList', 'hidden');

@@ -819,6 +819,7 @@ $machinestates = [
                 "05William_4" => States::PLANNING_PHASE_RESOLVE_SCHEMES_05WILLIAM_4,
                 "05Bloodbond" => States::PLANNING_PHASE_RESOLVE_SCHEMES_05BLOODBOND,
                 "05Bloodbond_2" => States::PLANNING_PHASE_RESOLVE_SCHEMES_05BLOODBOND_2,
+                "05Bloodpact" => States::PLANNING_PHASE_RESOLVE_SCHEMES_05BLOODPACT,
                 "05Hung" => States::PLANNING_PHASE_RESOLVE_SCHEMES_05HUNG,
                 "05Hung_2" => States::PLANNING_PHASE_RESOLVE_SCHEMES_05HUNG_2,
                 "05Hacked_2" => States::PLANNING_PHASE_RESOLVE_SCHEMES_05HACKED,
@@ -1314,6 +1315,9 @@ $machinestates = [
                 "05Forsythe" => States::HIGH_DRAMA_PLAYER_TURN_05FORSYTHE,
                 "05Monsignor" => States::HIGH_DRAMA_PLAYER_TURN_05MONSIGNOR,
                 "05Overcoat" => States::HIGH_DRAMA_PLAYER_TURN_05OVERCOAT,
+                "05Bloodpact" => States::HIGH_DRAMA_PLAYER_TURN_05BLOODPACT,
+                // WHY: After lose-control/place/sink commit — lands on PAY with merc already in city.
+                "05Bloodpact_pay" => States::HIGH_DRAMA_RECRUIT_ACTION_PAY_FOR_MERCENARY,
                 "05William" => States::HIGH_DRAMA_PLAYER_TURN_05WILLIAM,
                 "05Dandya" => States::HIGH_DRAMA_PLAYER_TURN_05DANDYA,
                 "05Dandya_2" => States::HIGH_DRAMA_PLAYER_TURN_05DANDYA_2,

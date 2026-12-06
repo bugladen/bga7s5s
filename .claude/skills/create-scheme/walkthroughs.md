@@ -243,6 +243,25 @@ Card text (prototype CAD — plain strings):
 
 Full implementation: `modules/php/cards/cad/_05Rum.php`, `actions/Action_05Rum.php`, `States/cad/State_planningPhaseResolveSchemes05Rum{,_2}.php`, `States/cad/State_highDramaPhase05Rum{,_2}.php`.
 
+## Walkthrough: implementing `_05Bloodpact` (Signed in Blood)
+
+Card text (prototype CAD — plain strings):
+
+> Add a Renown to two different locations.
+> **Action:** Wound your performer • Reveal the top six cards of the City Deck. You may lose control of a location to recruit a revealed Mercenary to this location at -1 cost. Sink the rest. *(Your performer may Parley.)*
+
+1. **Constructor.** Vodacce, Init 54 / Panache 0 (match art). Traits Bargain + Duress. Register `IHasActions` + `Action_05Bloodpact`. CAD prototype: plain strings — no `clienttranslate`.
+2. **Resolve.** Two-different-locations Renown — Pattern A `actCityLocationsForRenownSelected` + JS `numberOfCityLocationsSelectable = 2` + **`PlayerActions.js` actionMap**. Planning state `2605007` / `"05Bloodpact"`.
+3. **Action base (Pattern P).** Printed **Action:** not City Action → `SchemeAction` + `RequiresPerformerSelected = true`. Override `getPerformersForAction` = in-play + `canPerformRiskAndSchemeAbilities`. Recruit destination is the lost-control location, so Home performers are legal — do **not** use `SchemeCityAction`.
+4. **Availability.** `count(performers) > 0` only. Do **not** require a controlled location or a Mercenary already in the top N (the "may" can fail; reveal still happens).
+5. **`EventActionTriggered`.** Wound → peek top 6 → public notify (`cards[]`) → stash in `Game::REVEALED_CARDS`. No merc **or** no loseable location → sink all + `ActionResolved`. Else Transition `"05Bloodpact"`.
+6. **HD states.** (1) merc chooseList + Pass (`405007`); (2) lose-control location (`4050072`); (3) Parley Yes/No only if Negotiable **and** performer `!Engaged && !Mercenary` (`4050073`) — else commit with `$parleying = false`.
+7. **Commit before PAY.** Unclaim + place merc at surrendered loc + sink rest + engage performer when Parleying (custom `BLOODPACT_RECRUIT_TYPE` skips NORMAL's engage in `mercenaryChosen`) + `EnteringPayState` + Transition `"05Bloodpact_pay"` via **HD_EVENTS** (not direct PAY — pay UI needs merc already on the city). Hide Back on PAY. `DISCOUNT = getParleyDiscount + 1`.
+8. **JS (cad).** State 1 = chooseList + Pass + EventHandlers merc filter. State 2 = locationIds + Back + Confirm. State 3 = Parley / No Parley + Back. Register `BLOODPACT_RECRUIT_TYPE = 5` in Game / FakeGame / JS.
+
+Full implementation: `modules/php/cards/cad/_05Bloodpact.php`, `actions/Action_05Bloodpact.php`, `States/cad/State_planningPhaseResolveSchemes05Bloodpact.php`, `State_highDramaPhase05Bloodpact{,_2,_3}.php`. See Pattern P in actions.md.
+
+
 ## Walkthrough: implementing `_04005` (Denounced, Disgraced)
 
 Card text:
