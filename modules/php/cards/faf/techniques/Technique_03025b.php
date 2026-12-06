@@ -104,11 +104,34 @@ class Technique_03025b extends Technique
                 "location_name" => $location,
             ]);
 
-            $moveEvent = EventFactory::createCardMovingEvent($adversary->ControllerId, $adversary->Id, $adversary->Location, $location, $engage = false, $actor->Id, $this->Id);
-            $game->theah->queueEvent($moveEvent);
+            // WHY shared batchId: Cornered/UL deleteEventBatch at intercept strips both
+            // halves before either converts to CardMoved. Adversary first so Cornered's
+            // offer stacks before the actor sibling would drain.
+            $batchId = $game->getNextEventBatchId();
 
-            $moveEvent = EventFactory::createCardMovingEvent($actor->ControllerId, $actor->Id, $actor->Location, $location, $engage = false, $actor->Id, $this->Id);
-            $game->theah->queueEvent($moveEvent);
+            $moveAdversary = EventFactory::createCardMovingEvent(
+                $adversary->ControllerId,
+                $adversary->Id,
+                $adversary->Location,
+                $location,
+                $engage = false,
+                $actor->Id,
+                $this->Id
+            );
+            $moveAdversary->batchId = $batchId;
+            $game->theah->queueEvent($moveAdversary);
+
+            $moveActor = EventFactory::createCardMovingEvent(
+                $actor->ControllerId,
+                $actor->Id,
+                $actor->Location,
+                $location,
+                $engage = false,
+                $actor->Id,
+                $this->Id
+            );
+            $moveActor->batchId = $batchId;
+            $game->theah->queueEvent($moveActor);
 
             $game->gamestate->nextState();
         }

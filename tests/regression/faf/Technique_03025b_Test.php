@@ -44,9 +44,9 @@ class Technique_03025b_Test extends TestCase
     {
         return [
             // WHY: Gambling, she is the actor, and the adversary is still in play.
-            // Destinations are city locations only. The adversary moves, then she does.
-            // Neither move engages. Resolve spends the technique before the pick.
-            'moves both participants to a city location' => function () {
+            // Destinations are city locations only. Both moves share a batchId so
+            // Cornered's intercept extractEventBatch strips them together.
+            'moves both participants to a city location on one batch' => function () {
                 $world = new TestWorld();
                 [$angeline, $technique, $adversary] = $this->scene($world);
                 Assert::true($technique->isAvailableToPlayer(1, $world->theah), 'available');
@@ -86,6 +86,8 @@ class Technique_03025b_Test extends TestCase
                 Assert::same(Game::LOCATION_CITY_BAZAAR, $moves[0]->toLocation, 'destination');
                 Assert::false($moves[0]->engage, 'adversary unengaged');
                 Assert::false($moves[1]->engage, 'she unengaged');
+                Assert::true($moves[0]->batchId !== null, 'adversary batched');
+                Assert::same($moves[0]->batchId, $moves[1]->batchId, 'same batch');
                 Assert::same([null], $world->game->gamestate->transitions, 'bare nextState');
             },
         ];
