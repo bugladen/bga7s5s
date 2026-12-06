@@ -349,6 +349,8 @@ class Game
     final const STEWARD_PRESSURE_TYPE = 4194304;
     // WHY: Measure of a Man — count only characters equipped with Attire.
     final const MEASURE_OF_A_MAN_PRESSURE_TYPE = 8388608;
+    // WHY: Reaction_05Molotovb ORs this onto PRESSURE_TYPE. Must match Game.php (16777216).
+    final const MOLOTOV_WIN_TIES_PRESSURE_TYPE = 16777216;
     final const STEWARD_PLAYER_ID = 'stewardPlayerId';
     final const EVENT_BATCH_ID = 'eventBatchId';
     final const CHALLENGE_LAST_KNOWN_CHALLENGER = 'challengeLastKnownChallenger';

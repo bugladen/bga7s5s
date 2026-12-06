@@ -271,6 +271,8 @@ class Game extends \Bga\GameFramework\Table
     final const STEWARD_PRESSURE_TYPE = 4194304;
     // WHY: Measure of a Man — count only characters equipped with Attire (Claude / Meritee filter shape).
     final const MEASURE_OF_A_MAN_PRESSURE_TYPE = 8388608;
+    // WHY: Molotov Covert Reaction — win ties when you initiate a pressure at his location.
+    final const MOLOTOV_WIN_TIES_PRESSURE_TYPE = 16777216;
     final const SOLOMONIA_ID = "solomoniaId";
     final const LOYAL_PLAYER_ID = "loyalPlayerId";
     final const VANTAGE_POINT_PLAYER_ID = "vantagePointPlayerId";

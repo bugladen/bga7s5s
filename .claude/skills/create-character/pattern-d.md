@@ -612,6 +612,52 @@ WHY no opponent-effect gate: text does not say "by an opponent's effect." WHY Co
 
 Reference: `Reaction_05Seadog`; move Decline sibling `Reaction_04041`; Covert location gate `Action_05Overcoat` / `Action_05DabneyUS01`.
 
+### Lose control of a location → En Garde Owner
+
+Printed (Volya `_05Molotov`): **"<b>City Reaction:</b> After you lose control of a location • En garde Volya."**
+
+Button-based Pattern D — no state class / no JS. Listen on **both** control-loss paths:
+
+| Event | When |
+|---|---|
+| `EventLocationBecomesUncontrolled` | Explicit unclaim (Glass, Bloodpact, IW clear, …) |
+| `EventLocationClaimed` | Opponent claims a location you controlled (hub overwrites Controller; no Uncontrolled) |
+
+**Critical — `previousControllerId`:** both events run hub **before** cards (`runEventHubAfterCards=false`), so Controller is already 0 / the new claimer during `handleEvent`. EventHub stamps `$event->previousControllerId` from the live CityLocation **before** clearing/overwriting. Gate on that field == `owner.ControllerId`. **Do not** use `$event->playerId` on Uncontrolled — Glass / similar pass the *causing* player, not the loser.
+
+| Gate | Notes |
+|---|---|
+| City Reaction | `cardInCity($owner)` |
+| Engaged | `$owner->Engaged` — En Garde is a no-op when already ready (skip Pass-only prompt) |
+| Self-claim | Claimed with `playerId == owner.ControllerId` is **not** a loss |
+
+**Resolve:** En Garde / Pass. En Garde queues `EventFactory::createCardEngardedEvent` (Yevgeni `Reaction_01116a` / Stash) — hub sets `Engaged=false`. **`createCardEngagedEvent` engages** (`Engaged=true`). Pass does not `setUsed`.
+
+Dusk cleanup clears controllers **without** these events — end-of-day uncontrol does not fire the Reaction (correct; no interactive window mid-cleanup).
+
+Reference: `Reaction_05Molotova`; En Garde sibling `Reaction_01116a`; hub stamp in `EventHub` LocationBecomesUncontrolled / LocationClaimed.
+
+### Covert initiate pressure → succeed even if tied
+
+Printed (Volya `_05Molotov`): **"<b>Covert Reaction:</b> When you initiate a pressure at this location • You succeed even if tied."**
+
+Button-based Pattern D on **`EventPressureOccuring`** — no state class / no JS. Same Covert gate as Wardogb / FunkyCheese; win-ties bit like Orel's initiator arm, but **player choice**.
+
+| Piece | Notes |
+|---|---|
+| Covert | `cardInCity` + location **uncontrolled**; re-check in `performReaction` |
+| Initiator | `$event->playerId == owner.ControllerId` — printed "When **you** initiate" |
+| Location | `$event->location == owner.Location` |
+| Flag | Mint a **new** `Game::*_WIN_TIES_PRESSURE_TYPE` power-of-two — **do not** reuse `OREL_WIN_TIES_PRESSURE_TYPE` |
+| Resolve | `setGlobalFlag(PRESSURE_TYPE, …)`; Pass does not `setUsed` |
+| Wire | OR the bit into `UtilitiesTrait::pressureLocation`'s win-ties list; mirror on `FakeGame` |
+
+WHY not Orel `_05Orel`: Orel's win-ties is a **passive** on the same card as a +1 aura (no prompt). A printed **Reaction** needs Succeed-on-ties / Pass and once-per-day `setUsed`.
+
+WHY not Steward +1: Steward changes the total; this only flips the tie rule.
+
+Reference: `Reaction_05Molotovb`; Covert gate `Reaction_05Wardogb` / `Reaction_05FunkyCheese`; win-ties list sibling `OREL_WIN_TIES_PRESSURE_TYPE`.
+
 ### Pressure at this location → +1 to your total
 
 Printed (Steward `_05Steward`): **"<b>Reaction:</b> When a pressure is initiated at this location • Add +1 to your total."**

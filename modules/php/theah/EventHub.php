@@ -1026,6 +1026,12 @@ trait EventHub
                 $handler = function (Theah $theah, EventLocationBecomesUncontrolled $event)
                 {
                     $location = $theah->getCityLocation($event->location);
+                    // WHY: Stamp before clear — hub runs before cards; Molotov / similar need
+                    // the prior controller. Prefer in-memory CityLocation (same-request writes).
+                    if ($event->previousControllerId == 0)
+                    {
+                        $event->previousControllerId = $location->Controller;
+                    }
                     $theah->game->setControllerForLocation($location->Name, 0);
                     $location->Controller = 0;
         
@@ -1041,6 +1047,11 @@ trait EventHub
             case $event instanceof EventLocationClaimed:
                 $handler = function (Theah $theah, EventLocationClaimed $event)
                 {
+                    // WHY: Stamp before overwrite — same hub-before-cards timing as Uncontrolled.
+                    if ($event->previousControllerId == 0)
+                    {
+                        $event->previousControllerId = $this->cityLocations[$event->location]->Controller;
+                    }
                     $theah->game->setControllerForLocation($event->location, $event->playerId);
                     $this->cityLocations[$event->location]->Controller = $event->playerId;
 

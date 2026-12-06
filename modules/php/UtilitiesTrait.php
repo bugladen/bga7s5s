@@ -995,6 +995,7 @@ trait UtilitiesTrait
             || $this->isGlobalFlagSet(Game::PRESSURE_TYPE, Game::USSURAN_INTRIGUE_PRESSURE_TYPE)
             || $this->isGlobalFlagSet(Game::PRESSURE_TYPE, Game::SOLINE_PRESSURE_TYPE)
             || $this->isGlobalFlagSet(Game::PRESSURE_TYPE, Game::OREL_WIN_TIES_PRESSURE_TYPE)
+            || $this->isGlobalFlagSet(Game::PRESSURE_TYPE, Game::MOLOTOV_WIN_TIES_PRESSURE_TYPE)
         )
         {
             //Ties win

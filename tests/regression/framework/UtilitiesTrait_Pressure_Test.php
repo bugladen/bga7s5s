@@ -326,6 +326,20 @@ class UtilitiesTrait_Pressure_Test extends TestCase
                 Assert::contains('Player One:(2)', $totals, 'orel +1');
             },
 
+            'MOLOTOV_WIN_TIES wins ties without a +1 aura' => function () {
+                $host = $this->host();
+                $host->setGlobalFlag(Game::PRESSURE_TYPE, Game::MOLOTOV_WIN_TIES_PRESSURE_TYPE);
+                $a = $host->place(new GenericCharacter('A'), Game::LOCATION_CITY_DOCKS, 1);
+                $a->Influence = 2;
+                $a->resetCard();
+                $b = $host->place(new GenericCharacter('B'), Game::LOCATION_CITY_DOCKS, 2);
+                $b->Influence = 2;
+                $b->resetCard();
+
+                [$ok] = $this->pressure($host, 1, $a, Game::LOCATION_CITY_DOCKS);
+                Assert::true($ok, 'molotov win-ties');
+            },
+
             'WARDOG adds +1 to the chosen player' => function () {
                 $host = $this->host();
                 $host->setGlobalFlag(Game::PRESSURE_TYPE, Game::WARDOG_PRESSURE_TYPE);
