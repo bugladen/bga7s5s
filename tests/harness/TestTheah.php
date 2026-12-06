@@ -341,6 +341,24 @@ class TestTheah extends Theah
         ));
     }
 
+    /**
+     * @return list<\Bga\Games\SeventhSeaCityOfFiveSails\theah\events\Event>
+     */
+    public function extractEventBatch(int $batchId): array
+    {
+        $extracted = [];
+        $remaining = [];
+        foreach ($this->queuedEvents as $event) {
+            if ($event->batchId === $batchId) {
+                $extracted[] = $event;
+            } else {
+                $remaining[] = $event;
+            }
+        }
+        $this->queuedEvents = array_values($remaining);
+        return $extracted;
+    }
+
     // WHY: Production deletes the events-table row. Defending Honor re-emits "01078"
     // when a canceled targeting event is passed back; tests only have $queuedEvents.
     public function deleteQueuedTransitionsNamed(string $transitionName): void

@@ -662,6 +662,9 @@ trait EventHub
                         $movedEvent->engage = $event->engage;
                         $movedEvent->sourceId = $event->sourceId;
                         $movedEvent->abilityId = $event->abilityId;
+                        // WHY: Depose/Retainer/Cornered deleteEventBatch must still catch the
+                        // CardMoved row if a sibling Moving already converted before cancel.
+                        $movedEvent->batchId = $event->batchId;
                     }
                     $theah->queueEvent($movedEvent);
                 };

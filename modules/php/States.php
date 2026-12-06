@@ -525,6 +525,10 @@ class States
         // CAD — Fear (_05Gasp). Exp 5 + card 10. Target wounded non-Leader → Home.
         // WHY 405100: natural 405010 is owned by William (same CardNumber stub).
         const HIGH_DRAMA_PLAYER_TURN_05GASP = 405100;
+        // CAD — Nowhere to Run (_05Cornered). Exp 5 + card 12. Target wounded enemy → Duelist/Thug City.
+        // WHY 405012: Glass/Volk share CardNumber 12 but need no HD player-turn states.
+        const HIGH_DRAMA_PLAYER_TURN_05CORNERED = 405012;
+            const HIGH_DRAMA_PLAYER_TURN_05CORNERED_2 = 4050122;
         // CAD — Claude de la Roche (_05Dandy). Exp 5 + card 14. Action a pay / location, action b pay.
         const HIGH_DRAMA_PLAYER_TURN_05DANDYA = 4050141;
             const HIGH_DRAMA_PLAYER_TURN_05DANDYA_2 = 40501412;

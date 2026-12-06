@@ -2160,6 +2160,14 @@ class Theah
         $this->db->deleteEventBatch($batchId);
     }
 
+    /**
+     * @return list<\Bga\Games\SeventhSeaCityOfFiveSails\theah\events\Event>
+     */
+    public function extractEventBatch(int $batchId): array
+    {
+        return $this->db->extractEventBatch($batchId);
+    }
+
     public function deleteQueuedTransitionsNamed(string $transitionName): void
     {
         $this->db->deleteQueuedTransitionsNamed($transitionName);

@@ -195,6 +195,30 @@ class DB
         $this->executeSql($sql);
     }
 
+    /**
+     * Pull every queued event stamped with $batchId, then delete them.
+     * WHY: Cornered/UL-style cancel at intercept must hold siblings for Decline/revert
+     * (eager dual-queue like Technique_03025b) — delete-only would lose the actor move.
+     *
+     * @return list<\Bga\Games\SeventhSeaCityOfFiveSails\theah\events\Event>
+     */
+    public function extractEventBatch(int $batchId): array
+    {
+        $sql = "SELECT event_serialized FROM events
+                WHERE event_serialized LIKE '%batchId\";i:{$batchId}%'";
+        $events = [];
+        foreach ($this->getCollection($sql) as $row)
+        {
+            $event = $this->game->safeUnserialize($row['event_serialized']);
+            if ($event instanceof \Bga\Games\SeventhSeaCityOfFiveSails\theah\events\Event)
+            {
+                $events[] = $event;
+            }
+        }
+        $this->deleteEventBatch($batchId);
+        return $events;
+    }
+
     // WHY: Hub-exit transitions (e.g. CAD Valeri "05DabneyUS01_2") can be orphaned
     // when EventCharacterTargeted is re-delivered. Match value form like reaction
     // lookups (`s:N:"name"`), not the property key — serialize is s:10:"transition";s:N:"…".
