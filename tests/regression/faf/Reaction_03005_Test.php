@@ -70,10 +70,14 @@ class Reaction_03005_Test extends TestCase
 
                 $hand->ControllerId = 1;
                 $hand->removeTrait($world->game, 'Red Hand');
+                // WHY: removeTrait queues TraitRemoved (Rosine Influence observers). Drop
+                // that setup noise before asserting the reaction did not offer.
+                $world->theah->queuedEvents = [];
                 $reaction->handleEvent($event);
                 Assert::count(0, $world->theah->queuedEvents, 'not Red Hand');
 
                 $hand->addTrait($world->game, 'Red Hand', true);
+                $world->theah->queuedEvents = [];
                 $world->theah->setLocationCanBeClaimed(Game::LOCATION_CITY_DOCKS, false);
                 $reaction->handleEvent($event);
                 Assert::count(0, $world->theah->queuedEvents, 'cannot be claimed');

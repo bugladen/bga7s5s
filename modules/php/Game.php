@@ -196,6 +196,15 @@ class Game extends \Bga\GameFramework\Table
     final const BORETS_MANEUVER_TECHNIQUE_LOCK = "boretsManeuverTechniqueLock";
     final const DEAL_WITH_THE_DEVIL = "Deal with the Devil";
     final const DEAL_WITH_THE_DEVIL_GRANTED_MONSTER = "Deal with the Devil Granted Monster";
+    // WHY: Il Taglio che Lega (_05Bloodbond). Schemes hit The Locker in dusk cleanup
+    // before EventDuskPhaseEnd. BLOODBOND_ACTIVE on the Leader arms the End-of-Dusk
+    // Reaction delivery + Locker fail-closed exception. CREW_CAP_CONDITION tracks the
+    // temporary +1 ModifiedCrewCap until EventDuskEndOfDay. LOST_BRUTE_CONDITION tracks
+    // the temporary Brute strip — rulebook Duration: lasting effects end at End of Day
+    // unless otherwise noted (parenthetical applies to both halves of the Reaction).
+    final const BLOODBOND_ACTIVE = "Bloodbond End-of-Dusk Armed";
+    final const BLOODBOND_CREW_CAP_CONDITION = "Crew Cap Modified by Il Taglio che Lega";
+    final const BLOODBOND_LOST_BRUTE_CONDITION = "Brute Removed by Il Taglio che Lega";
 
     //Equip global variables
     final const SMUGGLED_ITEM_ATTACHMENT_ID = 'smuggledItemId';

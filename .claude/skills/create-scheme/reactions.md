@@ -10,6 +10,12 @@ This was a worry during `_03005` implementation. Verified: `Theah::buildCity()` 
 
 `CardReaction::handleEvent` resets `Used` to `false` on `EventDuskEndOfDay`, so a scheme reaction is once-per-day, same as a character reaction.
 
+### Exception: "At the end of Dusk" on a scheme
+
+Cleanup sends schemes to The Locker **before** `EventDuskPhaseEnd` (rulebook order). Locker cards are omitted from `buildCity`, and reaction transitions from Locker are fail-closed (Great Game orphan fix). A bare CardReaction on the scheme will not see PhaseEnd.
+
+Pattern (`_05Bloodbond`): arm the Leader on resolve (`BLOODBOND_ACTIVE`); Theah delivers PhaseEnd to those locker schemes; fail-closed allows the offer only while the Leader is still armed. Cap/buff clear on EndOfDay. Sibling host-off-scheme: Deal with the Devil condition on the mustered Character. Character-hosted dusk Reaction that needs no special casing: Constanzo `Reaction_01006`.
+
 ### Identity gates inside the reaction's `handleEvent`
 
 `$this->getOwningCard($event->theah)` returns the *scheme* (which is the owner of this reaction). The scheme's `ControllerId` is set to the player who chose it for this turn. Standard idiom:

@@ -163,6 +163,35 @@
                 }
             },
 
+            'planningPhaseResolveSchemes_05Bloodbond': () => {
+                if (this.isCurrentPlayerActive()) {
+                    this.numberOfCityLocationsSelectable = 1;
+                    (args.args.args.locationIds || []).forEach((locationId) => {
+                        const imageElement = this.getCityLocationElement(locationId);
+                        this.makeCityLocationSelectable(imageElement);
+                    });
+                }
+            },
+
+            // WHY: Prototype CAD — plain strings, no _() (hide from translators).
+            // "Up to three" Thugs — multi-select, Pass always legal (unlike Hung Attire).
+            'planningPhaseResolveSchemes_05Bloodbond_2': () => {
+                if (this.isCurrentPlayerActive()) {
+                    dojo.removeClass('choose_container', 'hidden');
+                    dojo.removeClass('chooseList', 'hidden');
+                    $('choose_container_name').innerHTML = 'Your Discard Pile';
+
+                    const player = this.gamedatas.players[this.getActivePlayerId()];
+                    const ids = (args.args.args.ids || []).map(Number);
+                    player.discard.forEach((card) => {
+                        if (ids.includes(Number(card.id))) {
+                            this.addCardToDeck(this.chooseList, card);
+                        }
+                    });
+                    this.chooseList.setSelectionMode(2);
+                }
+            },
+
             'planningPhaseResolveSchemes_05Hung': () => {
                 if (this.isCurrentPlayerActive()) {
                     this.numberOfCityLocationsSelectable = 1;

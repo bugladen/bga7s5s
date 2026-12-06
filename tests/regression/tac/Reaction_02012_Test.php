@@ -88,6 +88,8 @@ class Reaction_02012_Test extends TestCase
                 $world = new TestWorld();
                 [$turais, $reaction, $foe] = $this->scene($world);
                 $turais->removeTrait($world->game, 'Berserker');
+                // WHY: removeTrait queues TraitRemoved — clear before the no-offer assert.
+                $world->theah->queuedEvents = [];
 
                 $reaction->handleEvent($this->issued($world, $turais->Id, $foe->Id));
                 Assert::count(0, $world->theah->queuedEvents, 'no Berserker');

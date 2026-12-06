@@ -40,6 +40,7 @@ use Bga\Games\SeventhSeaCityOfFiveSails\theah\actions\OlesInnAction;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventChallengeIssued;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventChangeActivePlayer;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventDuskEndOfDay;
+use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventDuskPhaseEnd;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventGenerateChallengeThreat;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventTransition;
 
@@ -504,9 +505,17 @@ class Theah
             // CardReaction reset Used on EventDuskEndOfDay, so a sunk card (Lodestone
             // Action_03065, Action_04010, etc.) would keep Used=true forever and look
             // "already used" when redrawn/re-equipped. Deliver dusk only to that pile.
+            if ($event instanceof EventDuskPhaseEnd)
+            {
+                // WHY: Bloodbond End-of-Dusk Reaction — schemes already in Locker by cleanup.
+                $this->deliverDuskPhaseEndToBloodbondSchemes($event);
+            }
+
             if ($event instanceof EventDuskEndOfDay)
             {
                 $this->deliverDuskEndOfDayToFactionDecks($event);
+                // WHY: Cap buff + arming clear when scheme is locker'd (not in buildCity).
+                $this->deliverDuskEndOfDayToBloodbondSchemes($event);
             }
 
             //Run the event for theah actions
@@ -564,9 +573,18 @@ class Theah
                     // reaction transitions (Great Game). Played Risks live in Discard-*
                     // during post-pay stages — Unyielding Loyalty cost choice, Vantage
                     // Point opponent pick, etc. — and must still open playerReaction.
+                    // Bloodbond exception: End-of-Dusk Reaction is printed on the scheme
+                    // but fires after cleanup lockered it. Leader BLOODBOND_ACTIVE arms
+                    // the intentional offer; Great Game orphans lack that condition.
                     if (strpos($card->Location, 'Locker-') !== false)
                     {
-                        continue;
+                        $allowBloodbond = $card instanceof \Bga\Games\SeventhSeaCityOfFiveSails\cards\cad\_05Bloodbond
+                            && ($leader = $this->getLeaderByPlayerId($card->ControllerId))
+                            && $leader->hasCondition(Game::BLOODBOND_ACTIVE);
+                        if (! $allowBloodbond)
+                        {
+                            continue;
+                        }
                     }
                 }
 
@@ -669,6 +687,107 @@ class Theah
             $deckCards = $this->db->getCardObjectsAtLocation($deckName);
             foreach ($deckCards as $card)
             {
+                $this->addCardToWorld($card);
+                $card->handleEvent($event);
+                unset($this->cards[$card->Id]);
+
+                if ($card->IsUpdated)
+                {
+                    $card->IsUpdated = false;
+                    $this->db->updateCardObject($card);
+                }
+            }
+        }
+    }
+
+    /**
+     * Pin today's Bloodbond schemes from The Locker so their End-of-Dusk Reaction can fire.
+     * Keep pinned for the rest of this request so the reaction transition finds them in world.
+     */
+    private function deliverDuskPhaseEndToBloodbondSchemes(EventDuskPhaseEnd $event): void
+    {
+        $playerIds = $this->db->getPlayerIds();
+        foreach ($playerIds as $playerIdRow)
+        {
+            $playerId = (int)$playerIdRow['id'];
+            $leader = $this->getLeaderByPlayerId($playerId);
+            if ($leader === null || ! $leader->hasCondition(Game::BLOODBOND_ACTIVE))
+            {
+                continue;
+            }
+
+            $lockerName = $this->game->getPlayerLockerName($playerId);
+            foreach ($this->db->getCardObjectsAtLocation($lockerName) as $card)
+            {
+                if (! ($card instanceof \Bga\Games\SeventhSeaCityOfFiveSails\cards\cad\_05Bloodbond))
+                {
+                    continue;
+                }
+
+                // WHY: CardSentToLocker updates Location but does not unset from $this->cards.
+                // When dusk Cleanup→Discard→PhaseEnd chains in one request, cityBuilt stays
+                // true so buildCity is a no-op — the lockered scheme is still in the world
+                // map and the main foreach already delivered PhaseEnd. Delivering again
+                // from the locker DB double-queues the Reaction (chooseNext shows two).
+                if (array_key_exists($card->Id, $this->cards))
+                {
+                    continue;
+                }
+
+                $this->addCardToWorld($card);
+                $card->handleEvent($event);
+
+                if ($card->IsUpdated)
+                {
+                    $card->IsUpdated = false;
+                    $this->db->updateCardObject($card);
+                }
+            }
+        }
+    }
+
+    /**
+     * Deliver EndOfDay to locker Bloodbonds so arming/Cap safety clears on the Reaction can run.
+     * Also clear Leader Cap buff here (scheme may already have been processed).
+     * Brute restore lives on Character (BLOODBOND_LOST_BRUTE_CONDITION) so in-play targets
+     * always see EventDuskEndOfDay without depending on locker scheme delivery.
+     */
+    private function deliverDuskEndOfDayToBloodbondSchemes(EventDuskEndOfDay $event): void
+    {
+        $playerIds = $this->db->getPlayerIds();
+        foreach ($playerIds as $playerIdRow)
+        {
+            $playerId = (int)$playerIdRow['id'];
+            $leader = $this->getLeaderByPlayerId($playerId);
+            if ($leader !== null && $leader->hasCondition(Game::BLOODBOND_CREW_CAP_CONDITION))
+            {
+                $leader->ModifiedCrewCap = max($leader->CrewCap, $leader->ModifiedCrewCap - 1);
+                $leader->removeCondition(Game::BLOODBOND_CREW_CAP_CONDITION);
+                $leader->IsUpdated = true;
+                $this->game->notify->all('bloodbondCrewCapConditionEnded', '${leader_inject_code}: +1 Crew Cap from Il Taglio che Lega ends.', [
+                    'leader_inject_code' => $leader->getInjectCode(),
+                    'cardId' => $leader->Id,
+                    'playerId' => $leader->ControllerId,
+                    'leader' => $leader->getPropertyArray($this->game),
+                ]);
+                $this->game->updateCardObjectInDb($leader);
+            }
+
+            if ($leader !== null && $leader->hasCondition(Game::BLOODBOND_ACTIVE))
+            {
+                $leader->removeCondition(Game::BLOODBOND_ACTIVE);
+                $leader->IsUpdated = true;
+                $this->game->updateCardObjectInDb($leader);
+            }
+
+            $lockerName = $this->game->getPlayerLockerName($playerId);
+            foreach ($this->db->getCardObjectsAtLocation($lockerName) as $card)
+            {
+                if (! ($card instanceof \Bga\Games\SeventhSeaCityOfFiveSails\cards\cad\_05Bloodbond))
+                {
+                    continue;
+                }
+
                 $this->addCardToWorld($card);
                 $card->handleEvent($event);
                 unset($this->cards[$card->Id]);

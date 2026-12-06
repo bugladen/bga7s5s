@@ -15,5 +15,7 @@ A one-off callback couples them. Central trait events also fix Reaction_03013a, 
 ## Pitfall for tests
 Do not `removeTrait('Sorcerer')` on a GenericCharacter whose `Traits` is only `['Sorcerer']`. Empty `ModifiedTraits` makes `hasTrait()` re-copy from `Traits` and restore the printed trait. Temporary grants (add then remove on a non-Sorcerer base) are the right fixture.
 
+Also: any test that `addTrait`/`removeTrait`s as setup, then asserts `count(0, queuedEvents)`, must clear the queue first — TraitAdded/Removed stay queued. See `2026-12-06-02-trait-event-test-noise.md` (five suites patched).
+
 ## Tests
 Card_01041 / Card_01041v2 trait add/remove/no-double; Action_03013 asserts TraitAdded queued + duel runEvents.

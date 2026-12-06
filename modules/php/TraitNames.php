@@ -155,6 +155,7 @@ class TraitNames
             "Nature",
             "Noble",
             "Numa",
+            "Oath",
             "Oathsworn",
             "Ontoquas",
             "Orphan",

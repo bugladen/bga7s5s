@@ -184,6 +184,22 @@ return declare('seventhseacityoffivesails.eventhandlers', null, {
                 }
             },
 
+            // WHY: Bloodbond "up to three" Thugs — clamp at 3; Confirm for 1–3.
+            'planningPhaseResolveSchemes_05Bloodbond_2': () => {
+                if (item_id === undefined) return;
+
+                if (this.chooseList.getSelectedItems().length > 3) {
+                    this.chooseList.unselectItem(item_id);
+                }
+
+                const selected = this.chooseList.getSelectedItems().length;
+                if (selected >= 1 && selected <= 3) {
+                    dojo.removeClass('actChooseCardSelected', 'disabled');
+                } else {
+                    dojo.addClass('actChooseCardSelected', 'disabled');
+                }
+            },
+
             'highDramaPhase01134_2': () => {
                 const performerId = this.clientStateArgs.performerId;                
                 const performer = this.cardProperties[performerId];

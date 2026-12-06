@@ -69,6 +69,19 @@
                 dojo.addClass('actCityLocationsSelected', 'disabled');
             },
 
+            'planningPhaseResolveSchemes_05Bloodbond': () => {
+                this.addActionButton(`actCityLocationsSelected`, 'Confirm Location', () => this.onCityLocationsSelected());
+                dojo.addClass('actCityLocationsSelected', 'disabled');
+            },
+
+            // WHY: Prototype CAD — plain button labels, no _() (hide from translators).
+            // Pass always legal ("up to three"); Confirm enables for 1–3 selected.
+            'planningPhaseResolveSchemes_05Bloodbond_2': () => {
+                this.addActionButton(`actChooseCardSelected`, 'Confirm Selection', () => this.onMultipleChooseListCardsConfirmed());
+                dojo.addClass('actChooseCardSelected', 'disabled');
+                this.statusBar.addActionButton('Pass', () => this.bgaPerformAction('actFromCardPass', {}), { id: 'actPass', color: 'alert' });
+            },
+
             'planningPhaseResolveSchemes_05Hung': () => {
                 this.addActionButton(`actCityLocationsSelected`, 'Confirm Location', () => this.onCityLocationsSelected());
                 dojo.addClass('actCityLocationsSelected', 'disabled');

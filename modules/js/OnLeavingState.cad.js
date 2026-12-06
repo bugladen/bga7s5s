@@ -91,6 +91,20 @@
                 }
             },
 
+            'planningPhaseResolveSchemes_05Bloodbond': () => {
+                if (this.isCurrentPlayerActive()) {
+                    this.resetCityLocations();
+                    this.selectedCityLocations = [];
+                    this.numberOfCityLocationsSelectable = 0;
+                }
+            },
+
+            'planningPhaseResolveSchemes_05Bloodbond_2': () => {
+                dojo.addClass('choose_container', 'hidden');
+                dojo.addClass('chooseList', 'hidden');
+                this.chooseList.removeAll();
+            },
+
             'planningPhaseResolveSchemes_05Hung': () => {
                 if (this.isCurrentPlayerActive()) {
                     this.resetCityLocations();

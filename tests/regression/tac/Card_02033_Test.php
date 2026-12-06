@@ -95,6 +95,8 @@ class Card_02033_Test extends TestCase
                 $rosa = $world->placeCharacter(new _02033(), Game::LOCATION_CITY_DOCKS, 1);
                 $combat = $world->placeCard(new _02039(), Game::LOCATION_HAND, 2);
                 $combat->addTrait($world->game, 'Revelry', true);
+                // WHY: addTrait queues TraitAdded — clear before asserting Rosa stayed silent.
+                $world->theah->queuedEvents = [];
 
                 $event = new EventDuelCalculateCombatCardStats();
                 $event->actorId = 999;

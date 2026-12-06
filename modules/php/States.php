@@ -168,6 +168,9 @@ class States
             const PLANNING_PHASE_RESOLVE_SCHEMES_05WILLIAM_2 = 26050102;
             const PLANNING_PHASE_RESOLVE_SCHEMES_05WILLIAM_3 = 26050103;
             const PLANNING_PHASE_RESOLVE_SCHEMES_05WILLIAM_4 = 26050104;
+        // CAD — Il Taglio che Lega (_05Bloodbond). Forum + another + up-to-3 Thugs. Exp 5 + card 6.
+        const PLANNING_PHASE_RESOLVE_SCHEMES_05BLOODBOND = 2605006;
+            const PLANNING_PHASE_RESOLVE_SCHEMES_05BLOODBOND_2 = 26050062;
         // CAD — The Measure of a Man (_05Hung). Forum + another + Attire discard. Exp 5 + card 10.
         // WHY 2605101: 2605010*=William (same stub CardNumber 10).
         const PLANNING_PHASE_RESOLVE_SCHEMES_05HUNG = 2605101;

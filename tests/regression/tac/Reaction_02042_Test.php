@@ -41,6 +41,9 @@ class Reaction_02042_Test extends TestCase
         $card = new _02041();
         $placed = $world->placeCard($card, Game::LOCATION_HAND, 1);
         $placed->addTrait($world->game, 'Sorcery');
+        // WHY: addTrait queues TraitAdded (Rosine observers). Setup helper must not
+        // leave that event in the queue for subsequent no-offer asserts.
+        $world->theah->queuedEvents = [];
         return $placed;
     }
 

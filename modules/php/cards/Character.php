@@ -636,6 +636,24 @@ abstract class Character extends Card implements IHasTechniques
             Action_01130::endEffect($event->theah->game, $this, $this->Location);
         }
 
+        // WHY: Il Taglio che Lega (_05Bloodbond) strips Brute at End of Dusk. Rulebook
+        // Duration — lasting effects end at End of Day. Restore here (not on the locker
+        // scheme) so in-play targets always receive EventDuskEndOfDay. Runs after
+        // stDuskEndOfDay's Brute-discard snapshot, so they skip discard then regain Brute.
+        if ($event instanceof EventDuskEndOfDay && $this->hasCondition(Game::BLOODBOND_LOST_BRUTE_CONDITION))
+        {
+            $game = $event->theah->game;
+            if (! $this->hasTrait('Brute'))
+            {
+                $this->addTrait($game, 'Brute');
+            }
+            $this->removeCondition(Game::BLOODBOND_LOST_BRUTE_CONDITION);
+            $this->IsUpdated = true;
+            $game->notify->all('message', '${inject_code}: [Brute] returns (Il Taglio che Lega ends).', [
+                'inject_code' => $this->getInjectCode(),
+            ]);
+        }
+
         // WHY: Deal with the Devil (_03062) stamps DEAL_WITH_THE_DEVIL when mustering
         // from The Locker. The scheme is already in the locker by DuskPhaseEnd and is
         // not in buildCity()'s card list, so cleanup must live on the character (at Home).

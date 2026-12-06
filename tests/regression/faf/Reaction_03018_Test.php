@@ -79,6 +79,8 @@ class Reaction_03018_Test extends TestCase
                 Assert::count(0, $world->theah->queuedEvents, 'no zealot or hunter');
 
                 $challenger->addTrait($world->game, 'Zealot', true);
+                // WHY: addTrait queues TraitAdded — clear before the no-offer assert.
+                $world->theah->queuedEvents = [];
                 $challenger->ControllerId = 2;
                 $reaction->handleEvent($this->refused($world, $challenger->Id, $target->Id));
                 Assert::count(0, $world->theah->queuedEvents, 'not your challenger');

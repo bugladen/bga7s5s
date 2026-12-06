@@ -69,6 +69,10 @@ class Game
     final const FORGED_FOR_BATTLE_CONDITION = "Finesse Modified by Forged for Battle";
     final const ADRIFT_IN_THE_WIND_CONDITION = "Finesse Modified by Adrift in the Wind";
     final const DEAL_WITH_THE_DEVIL = "Deal with the Devil";
+    // WHY: Must match Game.php — _05Bloodbond dusk Reaction / Crew Cap / Brute restore suites.
+    final const BLOODBOND_ACTIVE = "Bloodbond End-of-Dusk Armed";
+    final const BLOODBOND_CREW_CAP_CONDITION = "Crew Cap Modified by Il Taglio che Lega";
+    final const BLOODBOND_LOST_BRUTE_CONDITION = "Brute Removed by Il Taglio che Lega";
 
     // WHY: StatesTrait regression suites (tests/regression/framework) exercise these state-machine
     // globals / phase ids / victory types. Values must match Game.php.

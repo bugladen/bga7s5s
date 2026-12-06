@@ -104,6 +104,8 @@ return declare('seventhseacityoffivesails.notifications', null, {
             ['epeeSanglanteConditionEnded', 1],
             ['forgedForBattleConditionStarted', 1],
             ['forgedForBattleConditionEnded', 1],
+            ['bloodbondCrewCapConditionStarted', 1],
+            ['bloodbondCrewCapConditionEnded', 1],
             ['adriftInTheWindConditionStarted', 1],
             ['adriftInTheWindConditionEnded', 1],
             ['harpoonConditionStarted', 1],
@@ -2466,6 +2468,63 @@ return declare('seventhseacityoffivesails.notifications', null, {
         {
             card.conditions = card.conditions.filter(condition => condition !== this.FORGED_FOR_BATTLE_CONDITION);
             this.refreshTooltipForCard(card);
+        }
+    },
+
+    notif_bloodbondCrewCapConditionStarted: function( notif )
+    {
+        debug( 'notif_bloodbondCrewCapConditionStarted' );
+        debug( notif );
+
+        const args = notif.args;
+        const crewCap = args.leader?.modifiedCrewCap;
+        const card = this.cardProperties[args.cardId];
+        if (card)
+        {
+            if (!card.conditions.includes(this.BLOODBOND_CREW_CAP_CONDITION))
+                card.conditions.push(this.BLOODBOND_CREW_CAP_CONDITION);
+            if (crewCap !== undefined)
+                card.modifiedCrewCap = crewCap;
+            this.refreshTooltipForCard(card);
+        }
+
+        // WHY: Mirror panacheModified — home board + score chips read modifiedCrewCap at
+        // setup only; without this the Cap buff is invisible until refresh.
+        if (crewCap !== undefined && args.playerId)
+        {
+            if ($(`${args.playerId}-score-crewcap`))
+                $(`${args.playerId}-score-crewcap`).innerHTML = crewCap;
+            if ($(`${args.playerId}-crewcap`))
+                $(`${args.playerId}-crewcap`).innerHTML = crewCap;
+            if (this.gamedatas.players[args.playerId]?.leader)
+                this.gamedatas.players[args.playerId].leader.modifiedCrewCap = crewCap;
+        }
+    },
+
+    notif_bloodbondCrewCapConditionEnded: function( notif )
+    {
+        debug( 'notif_bloodbondCrewCapConditionEnded' );
+        debug( notif );
+
+        const args = notif.args;
+        const crewCap = args.leader?.modifiedCrewCap;
+        const card = this.cardProperties[args.cardId];
+        if (card)
+        {
+            card.conditions = card.conditions.filter(condition => condition !== this.BLOODBOND_CREW_CAP_CONDITION);
+            if (crewCap !== undefined)
+                card.modifiedCrewCap = crewCap;
+            this.refreshTooltipForCard(card);
+        }
+
+        if (crewCap !== undefined && args.playerId)
+        {
+            if ($(`${args.playerId}-score-crewcap`))
+                $(`${args.playerId}-score-crewcap`).innerHTML = crewCap;
+            if ($(`${args.playerId}-crewcap`))
+                $(`${args.playerId}-crewcap`).innerHTML = crewCap;
+            if (this.gamedatas.players[args.playerId]?.leader)
+                this.gamedatas.players[args.playerId].leader.modifiedCrewCap = crewCap;
         }
     },
 
