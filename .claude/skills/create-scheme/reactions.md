@@ -108,6 +108,36 @@ When the bullet text has multiple sentences but no internal "may", the decision 
 
 `CardReaction` subclasses must include the literal strings `$this->setUsed(` and `$this->isAvailable(` somewhere in the file. The `handleEvent` `isAvailable` check + the `setUsed(true)` in `performReaction`'s success branch satisfy both. Decline/Pass branches deliberately skip `setUsed` — the reaction stays available for the next trigger that day. Mirror `Reaction_03005` / `Reaction_02004` / `Reaction_03017` for this discipline.
 
+### Equip-discount Reaction (`IPayTimeCostDiscount` / EnteringPayState)
+
+Scheme (or character) text like Aurora:
+
+> **Reaction:** When equipping an attachment, if you control [The City Docks] • It has -1 cost.
+
+1. **Shape:** `CardReaction` + **`implements IPayTimeCostDiscount`** (Yevgeni `Reaction_01116b` / Daniella `Reaction_03013`). Not a GameState — Activate/Pass buttons on the reaction UI.
+2. **Trigger:** `EventEnteringPayState` + `$this->isAvailable()` + `$event->playerId == owner->ControllerId`.
+3. **Pay-type gate:** scheme Aurora is **equip-only** → `$event->payStateType == Game::PAY_STATE_EQUIP_ATTACHMENT`. Yevgeni is broader (any non-Character `IWealthCost`); Daniella is Faith/Sorcery; Cooper41 is Maneuver-from-combat-card. Match the printed trigger.
+4. **Cost left of `•`:** location control / trait gates belong in the offer filter (`getCityLocation(DOCKS)->Controller == owner`). Re-check at Activate if the board can change mid-window.
+5. **Zero printed WealthCost:** skip when `$card->getWealthCost() <= 0`. Gate on **printed** cost, not post-discount effective — same as Yevgeni/Cooper (an already-free attachment has nothing to discount).
+6. **Offer:** stash `$PayStateType` / `$DiscountedCardId` / `$InternalId` + `$owner->IsUpdated = true`; **`stackEvent`** the reaction transition (interrupt before pay UI settles — queue would be too late).
+7. **Activate:** `$IsActive = true`; `setUsed(true)`; `Game::ABNORMAL_FLOW`; `addCardToWorld($owner)`; `calculateInHandPayDiscount(...)` so the pay chip refreshes. Pass does **not** `setUsed` (may Activate on a later equip).
+8. **Discount:** override `getEquipDiscount` — +1 only while `$IsActive` and `$attachment->Id == $DiscountedCardId` and performer controlled by owner. Implement `isDiscountActive` / `retargetDiscountedCard` / `clearActiveDiscount` for Kaj-style Back→other-attachment (Yevgeni WHY).
+9. **Clear active:** `EventPlayerTurnEnd` / `EventActionResolved` / `EventDuelEndOfRound` when `$IsActive` (Yevgeni trio).
+10. **Tests:** set `Game::CHOSEN_PERFORMER` before Activate — `calculateInHandPayDiscount` for `PAY_STATE_EQUIP_ATTACHMENT` reads it (`Card_05Aurora_Test`).
+
+Reference: `Reaction_05Auroraa`; character exemplars `Reaction_01116b` / `Reaction_03013`.
+
+### Two identical printed Reactions (dual ClassId)
+
+When Text literally prints the same Reaction twice (Aurora), you need **two reaction instances with distinct Ids**. `CardAbilityTrait::setOwnerId` builds `$id_{$ClassId}` from the unqualified class name — two instances of the same class collide.
+
+1. **`Reaction_…a`** holds the full implementation; **`Reaction_…b extends …a`** with an empty body (ClassId differs; constructor/`initializeAbility` still see `$this` as b).
+2. Register both on the scheme: `$this->Reactions = [new Reaction_…a(), new Reaction_…b()];`.
+3. Both stack on the same `EventEnteringPayState` when still available — player can Activate both for −2 when WealthCost ≥ 2, or one each across two equips.
+4. **Sibling clear when Activate floors cost to 0:** after `calculateInHandPayDiscount` / `getEquipDiscount`, if `WealthCost - discount <= 0`, call `deleteTransitionEvents($sibling->Id)` for the other Aurora reaction. Objection / Embarrassing sibling-clear idiom. **Do not** `deleteTransitionEventsBySourceId` — both share the scheme as `sourceId` and would wipe the just-activated transition path / both offers. Sibling stays **unused** so it can fire on a later equip that day. When cost stays ≥1 after the first −1, keep the sibling prompt.
+
+Reference: `Reaction_05Auroraa::clearSiblingAuroraReactionIfCostZero` / `Reaction_05Aurorab`; dual-reaction ClassId siblings Wardog `Reaction_05Wardoga`/`b`, Sniper43 a/b (different text, same Id discipline).
+
 ### Continuous Reaction — never set to Used
 
 Default scheme reactions are once-per-day (`setUsed(true)` on success; `EventDuskEndOfDay` resets). Some printed abilities are **Continuous**:

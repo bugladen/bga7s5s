@@ -58,6 +58,8 @@ class Game
     final const GIACINTO_INFLUENCE_REDUCTION_CONDITION = "Influence Reduced by Giacinto";
     // WHY: Must match Game.php — _05Seadog Influence aura regression suites.
     final const SEADOG_INFLUENCE_REDUCTION_CONDITION = "Influence Reduced by Mikael Smitski";
+    // WHY: Must match Game.php — _05Aurora Influence aura regression suites.
+    final const AURORA_INFLUENCE_REDUCTION_CONDITION = "Influence Reduced by Aurora";
     // WHY: Must match Game.php — _05Monsignor Influence-cap regression suites.
     final const MONSIGNOR_INFLUENCE_CAP_CONDITION = "Influence Capped by Monsignor Bascalle";
     final const SOLINE_EL_GATO_CONDITION = "Finesse Modified by Soline el Gato";

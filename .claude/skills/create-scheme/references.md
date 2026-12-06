@@ -173,4 +173,9 @@
 | `modules/php/States/cad/State_highDramaPhase05Rum.php` | Private Unique Attachment chooseList (`attachmentChosen` / `pass`). |
 | `modules/php/States/cad/State_highDramaPhase05Rum_2.php` | Pay-to-equip hand wealth (Corncob_3 idiom). |
 | `modules/php/cards/tac/_02045.php` (Path to Poluchatel) | Place-on-city sibling (outermost + two Renown; Sorcerer Influence → trait-to-hand, no equip). |
+| `modules/php/cards/cad/_05Aurora.php` (Aurora) | **Fixed dual Renown (Bazaar + Forum) + unequipped-enemies-at-Docks −1 Influence aura + two identical equip-discount Reactions.** CAD prototype. Init 18 / Panache 0 / Bargain+Market. CardNumber stub 13 collides with Wildcall — no GameState ids needed. Aura: `AURORA_INFLUENCE_REDUCTION_CONDITION` + CardMoved from/to + Equipped/Unequipped + locker clear. |
+| `modules/php/cards/cad/reactions/Reaction_05Auroraa.php` | `IPayTimeCostDiscount` on `EventEnteringPayState` / `PAY_STATE_EQUIP_ATTACHMENT`; Docks control + printed WealthCost>0 gates; Activate/Pass; sibling `deleteTransitionEvents($other->Id)` when cost floors to 0. |
+| `modules/php/cards/cad/reactions/Reaction_05Aurorab.php` | Empty subclass of Auroraa — distinct ClassId for dual printed Reactions. |
+| `modules/php/cards/_7s5s/reactions/Reaction_01116b.php` (Yevgeni) | Canonical EnteringPayState Activate discount (any non-Character pay); retarget/`IPayTimeCostDiscount` for Kaj Back. |
+| `modules/php/cards/faf/reactions/Reaction_03013.php` (Daniella) | Faith/Sorcery-scoped EnteringPayState Activate sibling of Yevgeni. |
 

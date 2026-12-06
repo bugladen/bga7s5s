@@ -154,6 +154,9 @@ class Game extends \Bga\GameFramework\Table
     // WHY: Mikael Smitski (_05Seadog) −1 Influence on opposing characters when that
     // opponent controls equal or more characters. Tooltip source like Giacinto.
     final const SEADOG_INFLUENCE_REDUCTION_CONDITION = "Influence Reduced by Mikael Smitski";
+    // WHY: Aurora (_05Aurora) −1 Influence on unequipped enemies at The City Docks while
+    // the scheme is at Home. Tooltip source like Seadog / Contempt.
+    final const AURORA_INFLUENCE_REDUCTION_CONDITION = "Influence Reduced by Aurora";
     // WHY: Monsignor Bascalle (_05Monsignor) caps opposing Influence at printed base.
     // Variable excess tracked on the card; condition is the tooltip stamp (Giacinto seat).
     final const MONSIGNOR_INFLUENCE_CAP_CONDITION = "Influence Capped by Monsignor Bascalle";

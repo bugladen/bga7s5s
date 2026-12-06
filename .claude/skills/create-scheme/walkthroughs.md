@@ -261,6 +261,26 @@ Card text (prototype CAD — plain strings):
 
 Full implementation: `modules/php/cards/cad/_05Bloodpact.php`, `actions/Action_05Bloodpact.php`, `States/cad/State_planningPhaseResolveSchemes05Bloodpact.php`, `State_highDramaPhase05Bloodpact{,_2,_3}.php`. See Pattern P in actions.md.
 
+## Walkthrough: implementing `_05Aurora` (Aurora)
+
+Card text (prototype CAD — plain strings):
+
+> Add a Renown to [The Grand Bazaar] and [The City Forum].
+> Unequipped enemies at [The City Docks] have -1 [Influence].
+> **Reaction:** When equipping an attachment, if you control [The City Docks] • It has -1 cost.
+> **Reaction:** When equipping an attachment, if you control [The City Docks] • It has -1 cost.
+
+1. **Constructor.** Vodacce, Init 18 / Panache 0. Traits Bargain + Market. CAD prototype: plain strings. CardNumber stub 13 collides with Wildcall — **no GameState ids** (trivial resolve + button Reactions), so keep 13 and document WHY.
+2. **Resolve.** Pattern A trivial: Bazaar + Forum Renown (SnowWhite / Crash the Party). No pick / no JS. Apply the Influence aura on the same `EventResolveScheme` (scheme already at Home).
+3. **Passive (on the scheme).** Unequipped enemies at Docks → −1 Influence. `isSchemeInPlay` = Home. Unequipped = `count(Attachments)==0`. Enemies = opposing controllers at Docks. Stamp `AURORA_INFLUENCE_REDUCTION_CONDITION` + InfluenceModified ±1 + Started/Ended notifs. Recompute: CardMoved from/to Docks (**use from/to**); Equipped/Unequipped (Attachments already updated); muster/recruit/destroy resync. Clear on scheme locker — strip in-play **and** locker rows (Contempt direct +1 write).
+4. **Two Reactions.** `Reaction_05Auroraa` full `IPayTimeCostDiscount` impl; empty `Reaction_05Aurorab extends Auroraa` for distinct ClassId. Both on `$this->Reactions`.
+5. **Offer.** `EventEnteringPayState` + `PAY_STATE_EQUIP_ATTACHMENT` + Docks controlled by owner + printed `WealthCost > 0`. `stackEvent` transition. Activate → Used + discount refresh; Pass leaves unused. Clear IsActive on TurnEnd / ActionResolved / DuelEndOfRound.
+6. **Sibling clear.** After Activate, if `WealthCost - getEquipDiscount <= 0`, `deleteTransitionEvents($sibling->Id)` only — never BySourceId. Sibling stays unused for a later equip; cost ≥2 keeps the second prompt.
+7. **Wire.** `Game::AURORA_INFLUENCE_REDUCTION_CONDITION` + FakeGame + JS constant + `Notifications.js` Started/Ended. No states.inc / cad.js (no interactive states).
+8. **Tests.** Resolve renown; aura stamp/clear/equip/unequip/move; both reactions offer with distinct Ids; no offer without Docks / non-equip pay / WealthCost 0; Activate discount + Pass unused; sibling clear vs keep. Set `CHOSEN_PERFORMER` before Activate.
+
+Full implementation: `modules/php/cards/cad/_05Aurora.php`, `reactions/Reaction_05Auroraa.php`, `Reaction_05Aurorab.php`. See reactions.md equip-discount + dual-ClassId sections.
+
 
 ## Walkthrough: implementing `_04005` (Denounced, Disgraced)
 
