@@ -204,6 +204,7 @@ class TraitNames
             "Scion",
             "Scoundrel",
             "Seaborn",
+            "Serpent",
             "Shamanism",
             "Shenzhou",
             "Shield",

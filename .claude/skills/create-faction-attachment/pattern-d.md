@@ -143,7 +143,9 @@ return $activatingPlayerId == $actor->ControllerId;
 
 **`HIGH_PRIORITY` on every reaction transition in the cancel chain.** `createReactionTransitionEvent` defaults to `REACTION_PRIORITY` (6), which is *later* than MEDIUM (3) Resolve events. Override to `Event::HIGH_PRIORITY` (2) on the offer transition *and* every follow-up cross-player transition, or Resolve fires mid-decision.
 
-**Hard cancel (single click):** `deleteTechniqueEvents` / `deleteManeuverEvents`, clear `CHOSEN_TECHNIQUE` / `CHOSEN_MANEUVER` (+ `CHOSEN_TECHNIQUE_IS_MAIN`), queue `createTechniqueCanceledEvent` / `createManeuverCanceledEvent`. Store `$TechniqueId` / `$ManeuverId` as **public** fields (like `01047` / `01146b`).
+**Hard cancel (single click):** `deleteTechniqueEvents` / `deleteManeuverEvents`, clear `CHOSEN_TECHNIQUE` / `CHOSEN_MANEUVER` (+ `CHOSEN_TECHNIQUE_IS_MAIN`), queue `createTechniqueCanceledEvent` / `createManeuverCanceledEvent`. Store `$TechniqueId` / `$ManeuverId` as **public** fields (like `01047` / `01146b`). Capture `CHOSEN_TECHNIQUE_IS_MAIN` **before** delete so `*Canceled` still consumes the main Technique slot.
+
+**Wound equipped • Cancel (hard cancel with wound cost) — Miasma `_05Snek`:** Printed "wound the equipped character • Cancel the effects" (no engage, no "unless discard"). Same Activated / `IN_DUEL` / adversary-id / `HIGH_PRIORITY` / hard-cancel bones as above. On accept: queue `createCharacterBeingWoundedEvent` on the **equipped host** first (cost left of •; `sourceId` = attachment; no survivability gate — Daniella / Clap), then hard-cancel. Pass clears ids and does not `setUsed`. **Not** Torres Cloak cancel-unless-discard. Reference: `Reaction_05Snek`.
 
 ### Cancel unless discard (Pattern D + multi-stage) — Torres Cloak `_03044`
 
