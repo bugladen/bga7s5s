@@ -52,6 +52,8 @@ The framework hydrates each ability separately. No cross-talk needed between the
 
 **Covert Technique + Gambling Maneuver:** `_05Pocketknife` hosts `Technique_05Pocketknife` (Covert uncontrolled + equipped + IN_DUEL; Dame sink `onTop=true`; Maya discard) and `Maneuver_05Pocketknife` (Gambling; Henry wound; dueling-line→hand). No cross-talk — Technique requires equipped host; Maneuver is combat-card-in-line. Prototype CAD plain strings; state ids `52105242` / `52505242`.
 
+**Leave-play → hand + Covert dual-wound Technique:** `_05Clap` (Gutter Cutter) hosts Forced leave-play redirect on the attachment class (Pattern B two-path stash — IsDying discard vs Destroy/Locker; not attachment-only discard) and `Technique_05Clap` (Covert + IN_DUEL; Resolve self-wound then adversary). No cross-talk; Technique does not touch leave-play flags. No GameState / JS. Prototype CAD plain strings.
+
 **Finesse-threshold equip + ignore-wound Reaction:** `_04053` (Leather Spaulders) hosts Pattern A `ModifiedFinesse >= 2` dual-gate and `Reaction_04053` (Cascade ignore-wound gates + engage cost). No Technique/Action; no GameState. Same Risk→Attachment cost swap shape as Pompon vs Objection.
 
 **Two Techniques (free PlusOne* + engage +stat):** `_04054` (Sabre) hosts `Technique_PlusOneThrust` with `setId('Technique_04054a')` and `Technique_04054b` (engage +1 Riposte, Pompon availability/Resolve, Calculate `riposte += 1`). No equip restriction. `setId` only works because PlusOneThrust already has the right (non-Gambling) gates.

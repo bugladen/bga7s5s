@@ -55,6 +55,7 @@ Event factories you'll likely need:
 - `createCardAddedToFactionDeckEvent($playerId, $cardId, $onTop)` — `$onTop = false` sinks to bottom; use `$attachment->OwnerId` for the playerId
 - `createAttachmentDiscardedFromPlayEvent($attachment, $sourceId = 0, $asEffect = false, ?$fromLocation = null, $cityDiscardPlayerId = 0)` — city vs faction discard; use this for destroy/discard of attachments
 - `createCardDiscardedFromPlayEvent($ownerId, $cardId, $location, $sourceId, $asEffect)` — faction cards / characters only; prefer `createAttachmentDiscardedFromPlayEvent` for attachments
+- `createCardRemovedFromPlayerDiscardPileEvent($playerId, $cardId, …)` + `createCardAddedToHandEvent($playerId, $cardId)` — **steal-to-hand / leave-play→hand staging** (`Action_04029`, `Maneuver_01113`, `_05Clap`). Use `$attachment->OwnerId` for faction attachments (matches discard routing). Do **not** veto discard instead — orphans the card. See Pattern B "leave-play → hand".
 - `createCardDiscardedFromHandEvent($ownerId, $cardId, $sourceId, $asPayment, $asPlayed, $asEffect)` — adversary hand discard from Technique (`Technique_04017` / `01093`); usually `$asEffect = true`
 - `createCardEngagedEvent($playerId, $cardId, $sourceId, $abilityId)` — "Engage this card" on an attachment Technique: `$cardId` = attachment id
 - `createCardMovingEvent($playerId, $cardId, $from, $to, $engage = true, $sourceId = 0, $abilityId = '')` — default `$engage = true`; pass `false` when move is an effect and engage/sink was a separate cost. `$unstoppable = true` bypasses Harpoon-style move blocks (Lodestone Home-from-opponent gate does not check unstoppable — printed text is ability-scoped).
@@ -64,7 +65,7 @@ Event factories you'll likely need:
 - `createLocationPressureResultEvent($playerId, $performerId, $location, $pressureType, $success, $totalsExplanation, $highDramaBasicAction, $abilityId)` — rebuild pressure outcome after `deletePressureResultEvents()` (`Reaction_04026` / `Reaction_01027`); pass `success: false` to fail
 - `createTransitionEvent($playerId, $sourceId, $transition, $abilityId)` — for attachment Actions, `$sourceId` is usually the **attachment** id
 - `createTechniqueTransitionEvent($playerId, $sourceId, $transition, $abilityId)` — HIGHEST_PRIORITY choice interrupt (adversary discard picker, attachment destroy pick). Attachment-hosted: `$sourceId` = attachment id (`Technique_04017` / `04013`)
-- `createCharacterBeingWoundedEvent($characterId, $sourceId, $wounds, $reason, $abilityId = '')`
+- `createCharacterBeingWoundedEvent($characterId, $sourceId, $wounds, $reason, $abilityId = '')` — Technique/Reaction wounds (only wound factory). Attachment-hosted Technique: `$sourceId` = attachment id (`Technique_05Clap` / `01050`). Self-wound cost before effect when cost is left of `•` (Daniella `03013`, Clap).
 - `createReactionTransitionEvent($playerId, $sourceId, $reactionId)`
 - `createRenownMovingBetweenLocationsEvent($playerId, $from, $to, $amount, $description)` — animation/intent half of a relocate; pair with Removed + Added and a shared `batchId`
 - `createRenownRemovedFromLocationEvent($playerId, $location, $amount, $source)` — mutate the from-slot

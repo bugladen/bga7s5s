@@ -68,7 +68,13 @@ Contrast sink-to-bottom (`onTop=false` — `Technique_02055` / `Action_03065`).
 
 **Duel-only vs challenge:** when the effect needs a duel-round adversary (discard / wound), gate `IN_DUEL` + actor == owning character and skip the challenge Accept path unless you deliberately mirror `Technique_04017`. Corncob Covert +1 Parry can stay challenge-capable via PlusOneParry parent.
 
-Reference: `Technique_05Pocketknife` / Character sibling `Technique_05Corncob`.
+**Wound the equipped character • Wound the adversary** (no engage, no picker — `_05Clap`):
+1. Availability = Covert gate + `IN_DUEL` + attached + actor == owning character (adversary wound needs `getDuelRoundOpponent()`).
+2. On `EventResolveTechnique` (no stat mod → **not** `EventDuelCalculateTechniqueValues`): queue self-wound **first** (cost left of •), then adversary wound (effect). Skip adversary if null (L→R if possible).
+3. `createCharacterBeingWoundedEvent($id, $attachment->Id, 1, $attachment->getInjectCode(), $this->Id)` — attachment `sourceId`. No survivability / Resolve-check gate (Daniella `Technique_03013` wounds self the same way).
+4. No GameState / JS / transition.
+
+Reference: `Technique_05Pocketknife` (Covert + unequip/discard), `Technique_05Clap` (Covert + dual wound), Character sibling `Technique_05Corncob`.
 
 ### "Put a card from your dueling line into your hand" (Maneuver)
 

@@ -174,6 +174,39 @@ if ($event instanceof EventDuelCalculateCombatCardStats && $this->isAttached())
 
 Reference: `_05TimebombFlipped`. Apply siblings: So It Begins `_01183`, Technique_01204 apply half, CAD GaryFlipped note shape.
 
+### Forced leave-play → return to hand
+
+When text is **"When the equipped character would leave play, return this card to your hand"** (often unkeyworded Forced — `_05Clap`):
+
+`Character::unEquipAllAttachments` always queues `EventAttachmentUnequipped` then `createAttachmentDiscardedFromPlayEvent` for every attachment. The card must **redirect** that discard to hand when the *host character* is leaving play — not when this attachment alone is discarded.
+
+**Do not:**
+- **`eventCheck`-veto `EventCardDiscardedFromPlay` / unequip** — orphans the card (not in play, not discard, not hand). Unequip must still clear the host's `Attachments[]`.
+- **Redirect on every unequip+discard** — type-limit, steal staging, and destroy-attachment also unequip+discard while the character stays in play.
+- **Gate on `IsDying` alone** — NameGate / ability destroy / crew-cap Locker / Deal-with-the-Devil call `unEquipAllAttachments` **without** setting `IsDying` first, then queue `EventCharacterDestroyed` or `EventCardSentToLocker`.
+
+**Two-path stash** (on the attachment class):
+
+1. **`EventAttachmentUnequipped` for self** — stash `$leavePlayHostId = $event->characterId` (EventHub already zeroed `AttachedToId`). If `$character->IsDying`, also arm `$returnOnNextDiscard = true`.
+2. **Death path** — on `EventCardDiscardedFromPlay` for self while `$returnOnNextDiscard`: queue remove-from-discard + add-to-hand; clear flags.
+3. **Non-dying leave-play** — on `EventCharacterDestroyed` (`characterId`) or `EventCardSentToLocker` (`cardId`) matching `$leavePlayHostId`: same remove + add-to-hand; clear flags. Discard already ran (queued before Destroy/Locker).
+4. **Attachment-only discard** — stash remains, no Destroy/Locker → **no** return. Clear stash on `EventDuskEndOfDay`.
+
+**Redirect staging** (mirror steal-to-hand `Action_04029` / `Maneuver_01113`):
+
+```php
+$event->theah->queueEvent(EventFactory::createCardRemovedFromPlayerDiscardPileEvent($this->OwnerId, $this->Id));
+$event->theah->queueEvent(EventFactory::createCardAddedToHandEvent($this->OwnerId, $this->Id));
+```
+
+**WHY `OwnerId`:** `createAttachmentDiscardedFromPlayEvent` routes faction attachments to the owner's discard — hand must match. **WHY queue on DiscardedFromPlay works:** that event has `runEventHubAfterCards = true`, so card `handleEvent` queues remove/add **before** the hub `moveCardInDeck`; the drain order is discard → remove → hand.
+
+**Edge not covered by Destroy/Locker:** Retainer/Steward `placeOutOfPlay` → Purgatory after unequip with neither event. Document if Rules need it; prototype Clap accepts the gap.
+
+**Contrast permanence (B):** Porcelain Heart / Syrneth Hand *block* unequip unless dying. Leave-play → hand *wants* unequip and redirects the discard. Do not mix the veto into this shape.
+
+Reference: `_05Clap`. Steal staging siblings: `Action_04029`, `Maneuver_01113`. Dying-host stash sibling (different outcome): `Reaction_05Vulture`.
+
 ### Forced destroy at end of High Drama
 
 When text is **`<b>Forced:</b> At the end of High Drama • Destroy this attachment`** (often paired with B'' on the same card — `_03066`):
