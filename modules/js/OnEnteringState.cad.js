@@ -703,6 +703,18 @@
                 }
             },
 
+            // WHY: City Action Target opposing wounded non-Leader → Home (03020 character-chooser shape).
+            'highDramaPhase05Gasp': () => {
+                if (this.isCurrentPlayerActive()) {
+                    this.numberOfCardsSelectable = 1;
+                    this.highlightCharacterChosen(args.args.args.performerId);
+                    this.clientStateArgs.performerId = args.args.args.performerId;
+
+                    this.clientStateArgs.ids = args.args.args.ids;
+                    this.highlightCardsAsSelectable(args.args.args.ids);
+                }
+            },
+
             // WHY: Character → hand-owner reveals four → owning player sinks one.
             'highDramaPhase05RedTape': () => {
                 if (this.isCurrentPlayerActive()) {

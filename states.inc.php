@@ -1357,6 +1357,7 @@ $machinestates = [
                 // sink; local nextState cannot change active player across controllers.
                 "05RedTape" => States::HIGH_DRAMA_PLAYER_TURN_05REDTAPE,
                 "05Shakedown" => States::HIGH_DRAMA_PLAYER_TURN_05SHAKEDOWN,
+                "05Gasp" => States::HIGH_DRAMA_PLAYER_TURN_05GASP,
                 "05RedTape_2" => States::HIGH_DRAMA_PLAYER_TURN_05REDTAPE_2,
                 "05RedTape_3" => States::HIGH_DRAMA_PLAYER_TURN_05REDTAPE_3,
                 "pressureLocation" => States::HIGH_DRAMA_PRESSURE_LOCATION,

@@ -522,6 +522,9 @@ class States
         // CAD — Syrneth Secrets (_05William). Exp 5 + card 10.
         const HIGH_DRAMA_PLAYER_TURN_05WILLIAM = 405010;
             const HIGH_DRAMA_PLAYER_TURN_05WILLIAM_2 = 4050102;
+        // CAD — Fear (_05Gasp). Exp 5 + card 10. Target wounded non-Leader → Home.
+        // WHY 405100: natural 405010 is owned by William (same CardNumber stub).
+        const HIGH_DRAMA_PLAYER_TURN_05GASP = 405100;
         // CAD — Claude de la Roche (_05Dandy). Exp 5 + card 14. Action a pay / location, action b pay.
         const HIGH_DRAMA_PLAYER_TURN_05DANDYA = 4050141;
             const HIGH_DRAMA_PLAYER_TURN_05DANDYA_2 = 40501412;
