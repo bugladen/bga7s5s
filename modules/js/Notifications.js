@@ -1227,6 +1227,9 @@ return declare('seventhseacityoffivesails.notifications', null, {
         const args = notif.args;
 
         const card = this.cardProperties[args.cardId];
+        if (!card) {
+            return;
+        }
         card.engaged = true;
         
         const cardElement = $(`${card.divId}_image`);
@@ -1242,6 +1245,9 @@ return declare('seventhseacityoffivesails.notifications', null, {
         const args = notif.args;
 
         const card = this.cardProperties[args.cardId];
+        if (!card) {
+            return;
+        }
         card.engaged = false;
         
         const cardElement = $(`${card.divId}_image`);
