@@ -13,6 +13,7 @@ use Bga\Games\SeventhSeaCityOfFiveSails\cards\_7s5s\_01063;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\_7s5s\techniques\Technique_01063;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\_7s5s\techniques\Technique_01063Swap;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\Character;
+use Bga\Games\SeventhSeaCityOfFiveSails\cards\faf\_03cd20;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventCardMoved;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventCardSentToLocker;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventCharacterDestroyed;
@@ -199,6 +200,19 @@ class Card_01063_Test extends TestCase
 
                 $world->fireOn($bastien, $this->moved($foe->Id, Game::LOCATION_CITY_FORUM, Game::LOCATION_CITY_DOCKS));
                 Assert::false($this->hasSwap($foe), 'foe');
+            },
+
+            // WHY: production TypeError — EventCardMoved for controlled city event _03cd20
+            // at Bastien's location previously passed a non-Character into removeSwapTechnique.
+            'non-character card moving at Bastien location does not TypeError' => function () {
+                $world = new TestWorld();
+                $bastien = $world->placeCharacter(new _01063(), Game::LOCATION_CITY_DOCKS, 1);
+                $eventCard = $world->placeCard(new _03cd20(), Game::LOCATION_CITY_DOCKS, 1);
+
+                $world->fireOn($bastien, $this->moved($eventCard->Id, Game::LOCATION_CITY_DOCKS, Game::LOCATION_PLAYER_HOME));
+                $world->fireOn($bastien, $this->moved($eventCard->Id, Game::LOCATION_PLAYER_HOME, Game::LOCATION_CITY_DOCKS));
+
+                Assert::true(true, 'no TypeError on city-event CardMoved');
             },
 
             'Bastien moving swaps the aura from old location allies to new location allies' => function () {

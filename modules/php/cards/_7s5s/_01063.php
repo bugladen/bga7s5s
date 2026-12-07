@@ -154,10 +154,13 @@ class _01063 extends Character
                 }
             }
             //Handle the case where character is moved to Bastien's location.
+            // WHY: EventCardMoved fires for every card (city events, attachments, etc.).
+            // getCardById + ControllerId-only gate TypeErrors on Character-typed helpers
+            // when Early Morning Arrangements (_03cd20) leaves a city location for Home.
             else if ($event->toLocation == $this->Location && $event->toLocation != Game::LOCATION_PLAYER_HOME)
             {
-                $character = $event->theah->getCardById($event->cardId);
-                if ($character->ControllerId == $this->ControllerId)
+                $character = $event->theah->getCharacterById($event->cardId);
+                if ($character && $character->ControllerId == $this->ControllerId)
                 {
                     $this->addSwapTechnique($character, $event->theah->game);
                 }
@@ -165,8 +168,8 @@ class _01063 extends Character
             //Handle the case where character is moved from Bastien's location.
             else if ($event->fromLocation == $this->Location && $event->fromLocation != Game::LOCATION_PLAYER_HOME)
             {
-                $character = $event->theah->getCardById($event->cardId);
-                if ($character->ControllerId == $this->ControllerId)
+                $character = $event->theah->getCharacterById($event->cardId);
+                if ($character && $character->ControllerId == $this->ControllerId)
                 {
                     $this->removeSwapTechnique($character, $event->theah->game);
                 }
