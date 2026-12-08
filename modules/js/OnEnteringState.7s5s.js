@@ -1107,8 +1107,11 @@
                     });
 
                     card = this.cardProperties[args.args.args.performerId];
-                    const image = $(`${card.divId}_image`);
-                    dojo.addClass(image, '_7sfs-chosen');
+                    if (card)
+                    {
+                        const image = $(`${card.divId}_image`);
+                        dojo.addClass(image, '_7sfs-chosen');
+                    }
                     this.clientStateArgs.performerId = args.args.args.performerId;
                 }
             },
