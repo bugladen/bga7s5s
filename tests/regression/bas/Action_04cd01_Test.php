@@ -43,8 +43,8 @@ class Action_04cd01_Test extends TestCase
     {
         return [
             // WHY: Cost is engaging the attachment. The host may already be engaged.
-            // Home has neighbors, but the printed move is a city-location move.
-            'available while the attachment is unengaged on a city character' => function () {
+            // Destination is an adjacent City location; Home is adjacent to every City site.
+            'available while the attachment is unengaged on a city or home character' => function () {
                 $world = new TestWorld();
                 [$penya, $action, $host] = $this->equipped($world);
                 Assert::true($action->isAvailableToPlayer(1, $world->theah), 'ready');
@@ -58,7 +58,7 @@ class Action_04cd01_Test extends TestCase
                 $penya->Engaged = false;
 
                 $host->Location = Game::LOCATION_PLAYER_HOME;
-                Assert::false($action->isAvailableToPlayer(1, $world->theah), 'home');
+                Assert::true($action->isAvailableToPlayer(1, $world->theah), 'home');
                 $host->Location = Game::LOCATION_CITY_DOCKS;
 
                 $penya->AttachedToId = 0;
@@ -71,6 +71,28 @@ class Action_04cd01_Test extends TestCase
                 // This action does not add the isControlled gate that Astrid's action has.
                 $penya->ControllerId = 0;
                 Assert::true($action->isAvailableToPlayer(2, $world->theah), 'uncontrolled still offered');
+            },
+
+            'from home args list every adjacent city site and a legal pick moves there' => function () {
+                $world = new TestWorld();
+                [$penya, $action, $host] = $this->equipped($world);
+                $host->Location = Game::LOCATION_PLAYER_HOME;
+                $penya->Location = Game::LOCATION_PLAYER_HOME;
+
+                $args = $action->getArgsFromAction($world->game, States::HIGH_DRAMA_PLAYER_TURN_04CD01, '');
+                Assert::same($host->Id, $args['performerId'], 'host');
+                Assert::same(
+                    [Game::LOCATION_CITY_DOCKS, Game::LOCATION_CITY_FORUM, Game::LOCATION_CITY_BAZAAR],
+                    $args['locationIds'],
+                    'home neighbors (2p)'
+                );
+
+                $action->actFromActionWithIds($world->game, States::HIGH_DRAMA_PLAYER_TURN_04CD01, '', [Game::LOCATION_CITY_BAZAAR]);
+
+                $moving = $world->theah->queuedOfType(EventCardMoving::class);
+                Assert::count(1, $moving, 'move');
+                Assert::same(Game::LOCATION_PLAYER_HOME, $moving[0]->fromLocation, 'from home');
+                Assert::same(Game::LOCATION_CITY_BAZAAR, $moving[0]->toLocation, 'to bazaar');
             },
 
             'trigger opens the location choice for the attachment controller' => function () {
