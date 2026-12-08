@@ -22,7 +22,7 @@ class Reaction_05Sniper43b extends CardReaction
         parent::__construct();
 
         // WHY: Prototype CAD — plain strings, no clienttranslate.
-        $this->Name = "Wound Challenger or Challenged";
+        $this->Name = "Covert: Wound Challenger or Challenged";
     }
 
     public function getReactionDescription(Theah $theah): string
@@ -72,15 +72,20 @@ class Reaction_05Sniper43b extends CardReaction
             return;
         }
 
+        // WHY: Covert Reaction — only at uncontrolled City locations (Molotovb / Quack / Seadog).
+        if (! $this->isCovertSite($event->theah, $owner))
+        {
+            return;
+        }
+
         $challenger = $event->theah->getCharacterById($event->challengerId);
         if ($challenger === null)
         {
             return;
         }
 
-        // WHY: "this location or an adjacent one". Same location includes Home.
-        // Adjacent is the city list without Home, matching other adjacent-location
-        // reactions: a challenge at Home is in range only when Eleanor is at Home.
+        // WHY: "this location or an adjacent one". Covert already keeps Eleanor in City,
+        // so same-location is her uncontrolled site; adjacent is city-only (no Home).
         if (! $this->challengeIsInRange($event->theah, $owner, $challenger->Location))
         {
             return;
@@ -117,6 +122,12 @@ class Reaction_05Sniper43b extends CardReaction
                 throw new UserException("Choose the challenger or the challenged character");
             }
 
+            // WHY: Covert still required at resolve — claim mid-reaction must not complete.
+            if (! $this->isCovertSite($game->theah, $owner))
+            {
+                throw new UserException("Eleanor must be at an uncontrolled City location.");
+            }
+
             $game->notify->all("message", '${character_inject_code}: ${player_name} wounds ${target_inject_code}.', [
                 "character_inject_code" => $owner->getInjectCode(),
                 "player_name" => $game->getPlayerNameById($owner->ControllerId),
@@ -139,6 +150,17 @@ class Reaction_05Sniper43b extends CardReaction
         }
 
         $game->gamestate->nextState("done");
+    }
+
+    private function isCovertSite(Theah $theah, Character $owner): bool
+    {
+        if (! $theah->cardInCity($owner))
+        {
+            return false;
+        }
+
+        $cityLocation = $theah->getCityLocation($owner->Location);
+        return $cityLocation !== null && ! $cityLocation->isControlled();
     }
 
     private function challengeIsInRange(Theah $theah, Character $owner, string $challengeLocation): bool

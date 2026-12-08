@@ -39,7 +39,7 @@ class _05Sniper43 extends Character implements IHasReactions
         ];
 
         $this->Text = "<p><b>Reaction:</b> After Eleanor equips a Ranged Weapon • Draw a card.</p>
-<p><b>Reaction:</b> When a challenge is issued at this location or an adjacent one • Wound the challenger or the challenged character.</p>
+<p><b>Covert Reaction:</b> When a challenge is issued at this location or an adjacent one • Wound the challenger or the challenged character.</p>
 <p><b>Technique:</b> Gain Lethal.</p>";
 
         $this->resetCard();

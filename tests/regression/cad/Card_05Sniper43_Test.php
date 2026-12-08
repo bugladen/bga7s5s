@@ -126,9 +126,11 @@ class Card_05Sniper43_Test extends TestCase
                 Assert::true($equipDraw->Used, 'spent');
             },
 
-            'offers when a challenge is issued at her location' => function () {
+            // WHY: Covert Reaction — Eleanor must sit at an uncontrolled City location.
+            'offers when a challenge is issued at her uncontrolled location' => function () {
                 $world = new TestWorld();
                 [$eleanor, , $challengeWound] = $this->place($world, Game::LOCATION_CITY_FORUM);
+                $world->theah->setLocationController(Game::LOCATION_CITY_FORUM, 0);
                 $challenger = $world->placeCharacter(new GenericCharacter('Challenger'), Game::LOCATION_CITY_FORUM, 2);
                 $defender = $world->placeCharacter(new GenericCharacter('Defender'), Game::LOCATION_CITY_FORUM, 1);
 
@@ -139,9 +141,10 @@ class Card_05Sniper43_Test extends TestCase
                 Assert::same($eleanor->Id, $transitions[0]->sourceId, 'source');
             },
 
-            'offers for an adjacent city and from Home, not for a far city or Home while she is in the city' => function () {
+            'offers for an adjacent city, not for a far city, Home, or claimed seat' => function () {
                 $world = new TestWorld();
                 [, , $atDocks] = $this->place($world, Game::LOCATION_CITY_DOCKS);
+                $world->theah->setLocationController(Game::LOCATION_CITY_DOCKS, 0);
                 $forumChallenger = $world->placeCharacter(new GenericCharacter('Forum'), Game::LOCATION_CITY_FORUM, 2);
                 $forumDefender = $world->placeCharacter(new GenericCharacter('ForumDef'), Game::LOCATION_CITY_FORUM, 1);
                 $atDocks->handleEvent($this->issued($world, $forumChallenger->Id, $forumDefender->Id));
@@ -159,12 +162,17 @@ class Card_05Sniper43_Test extends TestCase
 
                 [, , $atHome] = $this->place($world, Game::LOCATION_PLAYER_HOME);
                 $atHome->handleEvent($this->issued($world, $forumChallenger->Id, $forumDefender->Id));
-                Assert::count(1, $world->theah->queuedOfType(EventTransition::class), 'home sees forum');
+                Assert::count(0, $world->theah->queuedEvents, 'Covert not from Home');
+
+                $world->theah->setLocationController(Game::LOCATION_CITY_DOCKS, 1);
+                $atDocks->handleEvent($this->issued($world, $forumChallenger->Id, $forumDefender->Id));
+                Assert::count(0, $world->theah->queuedEvents, 'not Covert when claimed');
             },
 
             'wound choice wounds that character and pass does not spend the reaction' => function () {
                 $world = new TestWorld();
                 [$eleanor, , $challengeWound] = $this->place($world, Game::LOCATION_CITY_FORUM);
+                $world->theah->setLocationController(Game::LOCATION_CITY_FORUM, 0);
                 $challenger = $world->placeCharacter(new GenericCharacter('Challenger'), Game::LOCATION_CITY_FORUM, 2);
                 $defender = $world->placeCharacter(new GenericCharacter('Defender'), Game::LOCATION_CITY_FORUM, 1);
                 $challengeWound->handleEvent($this->issued($world, $challenger->Id, $defender->Id));
@@ -185,6 +193,7 @@ class Card_05Sniper43_Test extends TestCase
             'does not offer again after the challenge reaction is used' => function () {
                 $world = new TestWorld();
                 [, , $challengeWound] = $this->place($world, Game::LOCATION_CITY_FORUM);
+                $world->theah->setLocationController(Game::LOCATION_CITY_FORUM, 0);
                 $challenger = $world->placeCharacter(new GenericCharacter('Challenger'), Game::LOCATION_CITY_FORUM, 2);
                 $defender = $world->placeCharacter(new GenericCharacter('Defender'), Game::LOCATION_CITY_FORUM, 1);
                 $challengeWound->Used = true;
