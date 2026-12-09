@@ -222,8 +222,26 @@ class StatesTraitGame extends Game
 
     public function getObjectListFromDb(string $sql): array
     {
+        // WHY: DB::updateRoundWithCombatStats SELECTs duel_round JOIN duel and COALESCE
+        // aliases. Merge duel ids + default R/P/T so Resolve Threat commit works in-harness.
         if (preg_match('/\bfrom\s+duel_round\b/i', $sql)) {
-            return [$this->duelRoundRow];
+            $row = $this->duelRoundRow;
+            $row['challenger_id'] = $this->duelRow['challenger_id'] ?? ($row['challenger_id'] ?? null);
+            $row['defender_id'] = $this->duelRow['defender_id'] ?? ($row['defender_id'] ?? null);
+            foreach ([
+                'starting_challenger_threat', 'starting_defender_threat',
+                'ending_challenger_threat', 'ending_defender_threat',
+                'challenger_threat_is_lethal', 'defender_threat_is_lethal',
+                'combat_riposte', 'combat_parry', 'combat_thrust',
+                'maneuver_riposte', 'maneuver_parry', 'maneuver_thrust',
+                'technique_riposte', 'technique_parry', 'technique_thrust',
+                'wounds_taken',
+            ] as $col) {
+                if (!array_key_exists($col, $row) || $row[$col] === null) {
+                    $row[$col] = 0;
+                }
+            }
+            return [$row];
         }
         if (preg_match('/\bfrom\s+duel\b/i', $sql)) {
             return [$this->duelRow];
@@ -236,8 +254,17 @@ class StatesTraitGame extends Game
         parent::DbQuery($sql);
         if (preg_match('/^\s*UPDATE\s+duel_round\s+SET\s+(.+?)\s+WHERE/is', $sql, $m)) {
             foreach (explode(',', $m[1]) as $assignment) {
-                [$column, $value] = array_map('trim', explode('=', $assignment));
-                $this->duelRoundRow[$column] = (int) $value;
+                $assignment = trim($assignment);
+                // WHY: rebuild uses `maneuver_riposte = maneuver_riposte + 0` — must not
+                // cast the RHS expression to int (that zeros the column).
+                if (preg_match('/^(\w+)\s*=\s*\1\s*\+\s*(-?\d+)$/i', $assignment, $am)) {
+                    $col = $am[1];
+                    $this->duelRoundRow[$col] = ((int) ($this->duelRoundRow[$col] ?? 0)) + (int) $am[2];
+                    continue;
+                }
+                if (preg_match('/^(\w+)\s*=\s*(-?\d+)$/', $assignment, $am)) {
+                    $this->duelRoundRow[$am[1]] = (int) $am[2];
+                }
             }
         }
     }

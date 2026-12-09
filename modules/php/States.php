@@ -845,6 +845,10 @@ class States
         const DUEL_CHOOSE_GAMBLE_CARD_CHOOSE_NEXT_ABILITY = 5275;
             const DUEL_CHOOSE_GAMBLE_CARD_03047 = 52703047;
         const DUEL_SET_NEXT_COMBAT_CARD = 528;
+        // WHY: Book Resolve Threat — commit visual mid-round R/P/T with live Absent
+        // Adversary, then leftover→wounds, before End of Round movers. New id (not a
+        // renumber of 529) so in-flight tables already in DUEL_END_OF_ROUND* stay valid.
+        const DUEL_RESOLVE_THREAT = 5285;
         const DUEL_END_OF_ROUND = 529;
             const DUEL_END_OF_ROUND_EVENTS = 5290;
                 const DUEL_END_OF_ROUND_01031 = 52901031;

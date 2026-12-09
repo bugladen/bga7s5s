@@ -1907,7 +1907,16 @@ trait StatesTrait
         $this->gamestate->nextState("processEvents");
     }
 
-    public function stDuelEndOfRound(): void
+    /**
+     * Book Resolve Threat: commit mid-round visual R/P/T with live Absent Adversary,
+     * then convert the actor's leftover pool to wounds. End of Round movers run next.
+     *
+     * WHY: Hub updates ending_* as combat/maneuver/technique resolve for the duel table
+     * (visual projection). Destroy can race after Calculate, and last-known Location made
+     * EoR miss locker — combat-card Riposte/Thrust then carried. One commit here matches
+     * Combat Values then Resolve Threat without changing mid-round UX.
+     */
+    public function stDuelResolveThreat(): void
     {
         $this->theah->buildCity();
 
@@ -1922,51 +1931,119 @@ trait StatesTrait
         $sql = "SELECT * FROM duel_round where duel_id = $duelId AND round = $round";
         $values = $this->getObjectListFromDB($sql)[0];
 
-        $actorId = $values['actor_id'];
+        $actorId = (int) $values['actor_id'];
         $actor = $this->theah->getCharacterById($actorId);
-
-        //Will get last known state of the opponent if they are in the discard or locker
-        $adversary = $this->theah->getDuelRoundOpponent();
         $adversaryId = ($actorId == $challengerId) ? $defenderId : $challengerId;
+        // Last-known for RH / messaging when the live card is in the Locker.
+        $adversary = $this->theah->getDuelRoundOpponent();
 
-        // WHY order (location → adversary threat → actor wounds → EventDuelEndOfRound):
-        // 1) Location check must see the board as it was during the round (mid-round
-        //    moves like Maneuver_01033 already applied; EndOfRound movers like
-        //    Technique_01036 have NOT moved yet).
-        // 2) If still co-located, adversary pool threat is kept for the next round.
-        //    Daniella then moves on EventDuelEndOfRound AFTER this commit — her flee
-        //    must not wipe that pool.
-        // 3) Actor leftover wounds run before EndOfRound moves so a same-location
-        //    death still leaves adversary threat already committed (duel continues).
-        $actorIsDead = strpos($actor->Location, "Locker-") !== false;
-        if ($actor->hasTrait("Brute"))
-            $actorIsDead = strpos($actor->Location, "Discard-") !== false;
+        $projectedChallenger = (int) $values['ending_challenger_threat'];
+        $projectedDefender = (int) $values['ending_defender_threat'];
 
-        $adversaryIsDead = strpos($adversary->Location, "Locker-") !== false;
-        if ($adversary->hasTrait("Brute"))
-            $adversaryIsDead = strpos($adversary->Location, "Discard-") !== false;
+        // Commit Combat Values from starting_* + stored combat/maneuver/technique R/P/T.
+        // Live adversaryAbsent discards Riposte bounce / Thrust (rulebook p.27).
+        $this->theah->rebuildDuelRoundEndingThreats();
 
-        $bothDead = $actorIsDead && $adversaryIsDead;
+        $sql = "SELECT * FROM duel_round where duel_id = $duelId AND round = $round";
+        $values = $this->getObjectListFromDB($sql)[0];
+        $committedChallenger = (int) $values['ending_challenger_threat'];
+        $committedDefender = (int) $values['ending_defender_threat'];
 
-        // If the actor is not in the same location as the adversary, adversary threat
-        // is nullified. If the actor is in the locker, threat remains. If both are in
-        // the locker, the duel will end when pools are empty.
-        if ($bothDead || ($actor->Location != $adversary->Location && !$actorIsDead))
+        // WHY both-dead only: Absent Adversary already dropped *new* sends on commit.
+        // Wiping a living split or locker adversary would also clear starting_* carry
+        // (Final Strike / cannot escape threat already in pool). Both dead leaves no one
+        // to resolve the destroyed side's pool — clear it so empty-pool end can fire.
+        $liveAdversary = $this->theah->getCharacterById($adversaryId);
+        $actorIsDead = $actor !== null && (
+            strpos($actor->Location, "Locker-") !== false
+            || ($actor->hasTrait("Brute") && strpos($actor->Location, "Discard-") !== false)
+        );
+        $adversaryIsDead = $liveAdversary === null
+            || $this->characterIsInDiscardOrLocker($liveAdversary)
+            || strpos($liveAdversary->Location, "Locker-") !== false
+            || ($liveAdversary->hasTrait("Brute") && strpos($liveAdversary->Location, "Discard-") !== false);
+
+        if ($actorIsDead && $adversaryIsDead)
         {
             $adversaryThreatField = ($actorId == $challengerId)
                 ? "ending_defender_threat"
                 : "ending_challenger_threat";
             $sql = "UPDATE duel_round SET $adversaryThreatField = 0 WHERE duel_id = $duelId AND round = $round";
             $this->DbQuery($sql);
+            $committedChallenger = ($adversaryThreatField === "ending_challenger_threat") ? 0 : $committedChallenger;
+            $committedDefender = ($adversaryThreatField === "ending_defender_threat") ? 0 : $committedDefender;
+        }
 
-            $this->notifyAllPlayers("message", clienttranslate('Due to the challenger and defender not sharing the same location, any threat from ${actor_name} to ${adversary_name} is nullified.'), [
-                'i18n' => ['actor_name', 'adversary_name'],
-                "actor_name" => $actor->Name,
-                "adversary_name" => $adversary->Name
+        if ($projectedChallenger != $committedChallenger || $projectedDefender != $committedDefender)
+        {
+            $challenger = $this->theah->getCharacterById($challengerId) ?? $adversary;
+            $defender = $this->theah->getCharacterById($defenderId) ?? $adversary;
+            if ($actorId == $challengerId)
+            {
+                $challenger = $actor ?? $challenger;
+                $defender = $liveAdversary ?? $adversary ?? $defender;
+            }
+            else
+            {
+                $defender = $actor ?? $defender;
+                $challenger = $liveAdversary ?? $adversary ?? $challenger;
+            }
+
+            $effects = "";
+            if ($projectedChallenger != $committedChallenger && $challenger !== null)
+            {
+                $effects .= sprintf(
+                    $this->translate("<p>%s Threat committed from %d to %d (Absent Adversary / Combat Values)."),
+                    $challenger->getInjectCode(),
+                    $projectedChallenger,
+                    $committedChallenger
+                );
+            }
+            if ($projectedDefender != $committedDefender && $defender !== null)
+            {
+                $effects .= sprintf(
+                    $this->translate("<p>%s Threat committed from %d to %d (Absent Adversary / Combat Values)."),
+                    $defender->getInjectCode(),
+                    $projectedDefender,
+                    $committedDefender
+                );
+            }
+
+            $woundsTaken = ($actorId == $challengerId) ? $committedChallenger : $committedDefender;
+            $deck = $this->getGameDeckObject();
+            $handCount = $actor !== null ? count($deck->getPlayerHand($actor->ControllerId)) : 0;
+
+            // WHY mode combat + statsAddedToExistingCombatCard: client updates ending chips
+            // without placing a card or mutating R/P/T cells when deltas are 0. New notif
+            // names would break older clients mid-table.
+            $this->notify->all("updateRoundWithCombatStats", clienttranslate('Duel Update: Combat Values resolved. ${effects}'), [
+                'i18n' => ['effects'],
+                "round" => $round,
+                "mode" => "combat",
+                "statsAddedToExistingCombatCard" => true,
+                "combatCard" => [
+                    "id" => 0,
+                    "image" => "",
+                    "controllerId" => $actor->ControllerId ?? 0,
+                    "dashedRiposte" => false,
+                    "dashedParry" => false,
+                    "dashedThrust" => false,
+                ],
+                "effects" => $effects,
+                "riposte" => 0,
+                "parry" => 0,
+                "thrust" => 0,
+                "endingChallengerThreatBefore" => $projectedChallenger,
+                "endingDefenderThreatBefore" => $projectedDefender,
+                "endingChallengerThreatAfter" => $committedChallenger,
+                "endingDefenderThreatAfter" => $committedDefender,
+                "challengerThreatIsLethal" => (int) ($values['challenger_threat_is_lethal'] ?? 0),
+                "defenderThreatIsLethal" => (int) ($values['defender_threat_is_lethal'] ?? 0),
+                "wounds" => $woundsTaken,
+                "handCount" => $handCount,
             ]);
         }
 
-        // Re-read after possible adversary-threat nullify
         $sql = "SELECT * FROM duel_round where duel_id = $duelId AND round = $round";
         $values = $this->getObjectListFromDB($sql)[0];
 
@@ -1992,7 +2069,7 @@ trait StatesTrait
         $sql = "UPDATE duel_round SET $field = 0, $lethalField = 0 WHERE duel_id = $duelId AND round = $round";
         $this->DbQuery($sql);
 
-        if ($threat > 0)
+        if ($threat > 0 && $actor !== null)
         {
             $combatStatUsed = $this->globals->get(GAME::CHALLENGE_STAT);
 
@@ -2001,7 +2078,6 @@ trait StatesTrait
             // Modified*; getDuelRoundOpponent / getLastKnownDuelCharacter restore the
             // in-play snapshot (attachments included). Same shape as refuse RH.
             $rhSource = $adversary;
-            $liveAdversary = $this->theah->getCharacterById($adversaryId);
             if ($liveAdversary === null || $this->characterIsInDiscardOrLocker($liveAdversary))
             {
                 $lastKnown = $this->getLastKnownDuelCharacter($adversaryId);
@@ -2046,17 +2122,34 @@ trait StatesTrait
             // WHY HIGH: BeingWounded only *queues* CharacterWounded (hub). Default MEDIUM
             // put CharacterWounded after EventDuelEndOfRound (same priority, later event_id),
             // so movers ran before wound reactions (Friends at Sea / Scallywag on Odette EoR).
-            // HIGH drains the wound pair before MEDIUM EndOfRound — matches the location →
-            // adversary threat → actor wounds → EndOfRound order documented above.
             $sourceId = $adversary !== null ? $adversary->Id : $adversaryId;
             $event = EventFactory::createCharacterBeingWoundedEvent($actor->Id, $sourceId, $wounds, $reason);
             $event->priority = Event::HIGH_PRIORITY;
             $this->theah->queueEvent($event);
         }
 
+        $this->gamestate->nextState();
+    }
+
+    public function stDuelEndOfRound(): void
+    {
+        $this->theah->buildCity();
+
+        $duelId = $this->globals->get(Game::DUEL_ID);
+        $round = $this->globals->get(Game::DUEL_ROUND);
+
+        $sql = "SELECT actor_id FROM duel_round where duel_id = $duelId AND round = $round";
+        $actorId = (int) $this->getUniqueValueFromDB($sql);
+        $actor = $this->theah->getCharacterById($actorId);
+        if ($actor === null)
+        {
+            $actor = $this->theah->getDuelRoundActor();
+        }
+
         // EndOfRound movers (Technique_01036, Maneuver_01164, Escape, etc.) run after
-        // adversary threat was committed above.
-        $event = EventFactory::createDuelEndOfRoundEvent($actor->ControllerId, $actor->Id);
+        // Resolve Threat committed pools and queued leftover wounds.
+        $controllerId = $actor !== null ? $actor->ControllerId : (int) $this->globals->get(Game::DUEL_CURRENT_PLAYER);
+        $event = EventFactory::createDuelEndOfRoundEvent($controllerId, $actorId);
         $this->theah->queueEvent($event);
 
         $this->globals->delete(GAME::CHOSEN_TECHNIQUE_IS_MAIN);
@@ -2093,9 +2186,9 @@ trait StatesTrait
         $round = $this->globals->get(Game::DUEL_ROUND);
         $challengerId = $this->theah->getDuelChallengerId();
 
-        // WHY: Adversary-threat nullify already ran in stDuelEndOfRound BEFORE
-        // EventDuelEndOfRound movers. Pool values below are post-nullify; do not
-        // zero them again here (would wipe threat after Daniella flees).
+        // WHY: Combat Values commit + leftover zero already ran in
+        // stDuelResolveThreat BEFORE EndOfRound movers. Pool values below are
+        // post-commit; do not zero them again here (would wipe threat after Daniella flees).
         $sql = "SELECT * FROM duel_round where duel_id = $duelId AND round = $round";
         $values = $this->getObjectListFromDB($sql)[0];
         $endingChallengerThreat = $values['ending_challenger_threat'];

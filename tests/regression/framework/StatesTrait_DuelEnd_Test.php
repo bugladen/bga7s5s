@@ -20,12 +20,12 @@ use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventCharacterBeingWounded;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventDuelEnd;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventDuelEndOfRound;
 
-/** StatesTrait: end of a duel round, choosing the next actor, and tearing the duel down. */
+/** StatesTrait: resolve threat, end of a duel round, next actor, and tearing the duel down. */
 class StatesTrait_DuelEnd_Test extends TestCase
 {
     public function name(): string
     {
-        return 'StatesTrait: duel end of round / next player / end';
+        return 'StatesTrait: duel resolve threat / end of round / next player / end';
     }
 
     /**
@@ -52,11 +52,30 @@ class StatesTrait_DuelEnd_Test extends TestCase
         ];
         $game->duelRoundRow = $roundRow + [
             'actor_id' => $actor->Id,
+            'starting_challenger_threat' => 0,
+            'starting_defender_threat' => 0,
             'ending_challenger_threat' => 0,
             'ending_defender_threat' => 0,
             'challenger_threat_is_lethal' => 0,
             'defender_threat_is_lethal' => 0,
+            'combat_riposte' => 0,
+            'combat_parry' => 0,
+            'combat_thrust' => 0,
+            'maneuver_riposte' => 0,
+            'maneuver_parry' => 0,
+            'maneuver_thrust' => 0,
+            'technique_riposte' => 0,
+            'technique_parry' => 0,
+            'technique_thrust' => 0,
         ];
+        // WHY: Resolve Threat rebuilds from starting_* + R/P/T. Leftover-wound suites
+        // that only set ending_* would commit back to 0 without this mirror.
+        if (!array_key_exists('starting_challenger_threat', $roundRow)) {
+            $game->duelRoundRow['starting_challenger_threat'] = (int) $game->duelRoundRow['ending_challenger_threat'];
+        }
+        if (!array_key_exists('starting_defender_threat', $roundRow)) {
+            $game->duelRoundRow['starting_defender_threat'] = (int) $game->duelRoundRow['ending_defender_threat'];
+        }
         $game->globals->set(Game::DUEL_CURRENT_PLAYER, $actor->ControllerId);
         $game->theah->duelActor = $actor;
         $game->theah->duelOpponent = $adversary;
@@ -68,27 +87,26 @@ class StatesTrait_DuelEnd_Test extends TestCase
     public function tests(): array
     {
         return [
-            // ---- stDuelEndOfRound: leftover threat -> wounds ------------------------------------
+            // ---- stDuelResolveThreat: commit + leftover → wounds --------------------------------
 
-            'stDuelEndOfRound wounds the actor with the leftover threat and resets their pool' => function () {
+            'stDuelResolveThreat wounds the actor with the leftover threat and resets their pool' => function () {
                 $game = new StatesTraitGame();
                 [$c, $t] = $this->duel($game, true, ['ending_challenger_threat' => 1]);
 
-                $game->stDuelEndOfRound();
+                $game->stDuelResolveThreat();
 
                 $wounds = $game->queued(EventCharacterBeingWounded::class);
                 Assert::count(1, $wounds, 'one wound event');
                 Assert::same([$c->Id, $t->Id, 1], [$wounds[0]->characterId, $wounds[0]->sourceId, $wounds[0]->wounds], 'actor wounded by the adversary');
                 Assert::contains('1 Threat was left over', $wounds[0]->reason, 'reason');
                 Assert::false(str_contains($wounds[0]->reason, 'Restricted Hostilities'), 'no cap needed');
-                // WHY: HIGH so CharacterWounded (inherits) drains before MEDIUM EndOfRound.
                 Assert::same(Event::HIGH_PRIORITY, $wounds[0]->priority, 'wound before EndOfRound movers');
                 Assert::same(0, $game->duelRoundRow['ending_challenger_threat'], 'pool reset');
                 Assert::same(0, $game->duelRoundRow['challenger_threat_is_lethal'], 'lethal flag reset');
-                Assert::same([null], $game->gamestate->transitions, 'bare nextState');
+                Assert::same([null], $game->gamestate->transitions, 'bare nextState to EndOfRound');
             },
 
-            'stDuelEndOfRound applies Restricted Hostilities: wounds are capped at the adversary stat for the duel stat' => function () {
+            'stDuelResolveThreat applies Restricted Hostilities: wounds are capped at the adversary stat for the duel stat' => function () {
                 foreach ([
                     'combat' => [Game::STAT_COMBAT, 'ModifiedCombat', 'Combat'],
                     'finesse' => [Game::STAT_FINESSE, 'ModifiedFinesse', 'Finesse'],
@@ -99,7 +117,7 @@ class StatesTrait_DuelEnd_Test extends TestCase
                     $game->globals->set(Game::CHALLENGE_STAT, $stat);
                     $adversary->$modified = 2;
 
-                    $game->stDuelEndOfRound();
+                    $game->stDuelResolveThreat();
 
                     $wound = $game->queued(EventCharacterBeingWounded::class)[0];
                     Assert::same(2, $wound->wounds, "{$label}: capped at 2");
@@ -110,7 +128,7 @@ class StatesTrait_DuelEnd_Test extends TestCase
 
             // WHY: Destroy recreates printed Modified* (Joern Finesse 2). Leftover RH must
             // use Last Known Information (attachment → Finesse 3), not the locker corpse.
-            'stDuelEndOfRound Restricted Hostilities uses Last Known Information when the adversary is destroyed' => function () {
+            'stDuelResolveThreat Restricted Hostilities uses Last Known Information when the adversary is destroyed' => function () {
                 $game = new StatesTraitGame();
                 [$c, $t, $actor, $adversary] = $this->duel($game, true, ['ending_challenger_threat' => 5]);
                 $game->globals->set(Game::CHALLENGE_STAT, Game::STAT_FINESSE);
@@ -123,134 +141,175 @@ class StatesTrait_DuelEnd_Test extends TestCase
                 $snapshot->ModifiedFinesse = 3;
                 $game->lastKnownCharacters[$adversary->Id] = $snapshot;
 
-                $game->stDuelEndOfRound();
+                $game->stDuelResolveThreat();
 
                 $wound = $game->queued(EventCharacterBeingWounded::class)[0];
                 Assert::same(3, $wound->wounds, 'capped at last-known Finesse 3, not printed 2');
                 Assert::contains('Restricted Hostilities (Stat value of 3)', $wound->reason, 'LKI explained');
             },
 
-            'stDuelEndOfRound does not cap LETHAL threat' => function () {
+            'stDuelResolveThreat does not cap LETHAL threat' => function () {
                 $game = new StatesTraitGame();
                 $this->duel($game, true, ['ending_challenger_threat' => 5, 'challenger_threat_is_lethal' => 1]);
 
-                $game->stDuelEndOfRound();
+                $game->stDuelResolveThreat();
 
                 $wound = $game->queued(EventCharacterBeingWounded::class)[0];
                 Assert::same(5, $wound->wounds, 'full wounds');
                 Assert::contains('Threat was LETHAL', $wound->reason, 'lethal noted');
             },
 
-            'stDuelEndOfRound uses the defender fields when the defender is the actor' => function () {
+            'stDuelResolveThreat uses the defender fields when the defender is the actor' => function () {
                 $game = new StatesTraitGame();
                 [$c, $t] = $this->duel($game, false, ['ending_defender_threat' => 1, 'ending_challenger_threat' => 0]);
 
-                $game->stDuelEndOfRound();
+                $game->stDuelResolveThreat();
 
                 $wound = $game->queued(EventCharacterBeingWounded::class)[0];
                 Assert::same([$t->Id, $c->Id, 1], [$wound->characterId, $wound->sourceId, $wound->wounds], 'defender wounded by the challenger');
                 Assert::same(0, $game->duelRoundRow['ending_defender_threat'], 'defender pool reset');
             },
 
-            'stDuelEndOfRound queues no wound when the actor has no threat left, but still ends the round' => function () {
+            'stDuelResolveThreat queues no wound when the actor has no threat left' => function () {
                 $game = new StatesTraitGame();
-                [$c] = $this->duel($game);
+                $this->duel($game);
 
-                $game->stDuelEndOfRound();
+                $game->stDuelResolveThreat();
 
                 Assert::count(0, $game->queued(EventCharacterBeingWounded::class), 'no wound');
-                $end = $game->queued(EventDuelEndOfRound::class);
-                Assert::same([1, $c->Id], [$end[0]->playerId, $end[0]->actorId], 'DuelEndOfRound for the actor controller');
+                Assert::count(0, $game->queued(EventDuelEndOfRound::class), 'EndOfRound is the next state');
             },
 
-            'stDuelEndOfRound commits the wound before the DuelEndOfRound event (movers run afterwards)' => function () {
+            // WHY: Mid-round projection can land Riposte/Thrust before a Technique lockers
+            // the adversary. Commit rebuilds with live Absent — bounce/thrust discarded.
+            'stDuelResolveThreat discards projected Riposte bounce and Thrust when the adversary is in the Locker' => function () {
                 $game = new StatesTraitGame();
-                $this->duel($game, true, ['ending_challenger_threat' => 1]);
+                [$c, $t, $actor, $adversary] = $this->duel($game, true, [
+                    'starting_challenger_threat' => 4,
+                    'starting_defender_threat' => 0,
+                    // Visual projection after combat card while adversary was still present.
+                    'combat_riposte' => 2,
+                    'combat_thrust' => 3,
+                    'ending_challenger_threat' => 2,
+                    'ending_defender_threat' => 5,
+                ]);
+                $adversary->Location = 'Locker-2';
+                $adversary->ModifiedCombat = 5;
+                $game->discardOrLockerByCardId[$adversary->Id] = true;
 
-                $game->stDuelEndOfRound();
+                $game->stDuelResolveThreat();
 
-                Assert::same(
-                    [EventCharacterBeingWounded::class, EventDuelEndOfRound::class],
-                    array_map(fn($e) => $e::class, $game->theah->queuedEvents),
-                    'wound first'
-                );
+                // Commit: riposte still reduces actor (4→2); bounce + thrust discarded.
+                Assert::same(0, $game->duelRoundRow['ending_defender_threat'], 'no threat carried onto locker adversary');
+                $wound = $game->queued(EventCharacterBeingWounded::class)[0];
+                Assert::same(2, $wound->wounds, 'actor leftover after committed Riposte');
+                $commitNotifies = array_values(array_filter(
+                    $game->notify->messages,
+                    fn($m) => ($m['type'] ?? '') === 'updateRoundWithCombatStats'
+                ));
+                Assert::true(count($commitNotifies) >= 1, 'table synced when commit differs from projection');
             },
 
-            // ---- stDuelEndOfRound: adversary threat nullification ----------------------------------
-
-            'stDuelEndOfRound keeps the adversary pool when both are still at the same location' => function () {
+            'stDuelResolveThreat keeps starting adversary carry when co-located (commit matches projection)' => function () {
                 $game = new StatesTraitGame();
-                $this->duel($game, true, ['ending_defender_threat' => 4]);
+                $this->duel($game, true, [
+                    'starting_challenger_threat' => 0,
+                    'starting_defender_threat' => 4,
+                    'ending_challenger_threat' => 0,
+                    'ending_defender_threat' => 4,
+                ]);
 
-                $game->stDuelEndOfRound();
+                $game->stDuelResolveThreat();
 
                 Assert::same(4, $game->duelRoundRow['ending_defender_threat'], 'adversary pool untouched');
-                Assert::count(0, $game->notify->messages, 'no nullify message');
+                Assert::count(0, $game->queued(EventCharacterBeingWounded::class), 'no actor leftover');
             },
 
-            'stDuelEndOfRound nullifies adversary threat when a living actor is no longer co-located' => function () {
+            // Absent discards *new* sends only — starting carry stays (cannot escape pool).
+            'stDuelResolveThreat keeps starting adversary carry when living participants are split' => function () {
                 $game = new StatesTraitGame();
-                [$c, $t, $actor, $adversary] = $this->duel($game, true, ['ending_defender_threat' => 4, 'ending_challenger_threat' => 1]);
+                [$c, $t, $actor, $adversary] = $this->duel($game, true, [
+                    'starting_challenger_threat' => 1,
+                    'starting_defender_threat' => 4,
+                    'combat_thrust' => 2,
+                    'ending_challenger_threat' => 1,
+                    'ending_defender_threat' => 6,
+                ]);
                 $adversary->Location = 'Elsewhere';
 
-                $game->stDuelEndOfRound();
+                $game->stDuelResolveThreat();
 
-                Assert::same(0, $game->duelRoundRow['ending_defender_threat'], 'adversary pool nullified');
-                Assert::contains('nullified', $game->notify->messages[0]['message'], 'message');
-                Assert::count(1, $game->queued(EventCharacterBeingWounded::class), 'the actor still takes their own leftover threat');
+                Assert::same(4, $game->duelRoundRow['ending_defender_threat'], 'starting carry kept; thrust discarded');
+                Assert::count(1, $game->queued(EventCharacterBeingWounded::class), 'actor still takes leftover');
             },
 
-            'stDuelEndOfRound nullifies the challenger pool when the defender is the actor' => function () {
+            'stDuelResolveThreat keeps adversary threat when only the actor died elsewhere' => function () {
                 $game = new StatesTraitGame();
-                [, , $actor, $adversary] = $this->duel($game, false, ['ending_challenger_threat' => 4]);
-                $adversary->Location = 'Elsewhere';
-
-                $game->stDuelEndOfRound();
-
-                Assert::same(0, $game->duelRoundRow['ending_challenger_threat'], 'challenger pool nullified');
-            },
-
-            'stDuelEndOfRound keeps adversary threat when only the actor died elsewhere (locker is not a location)' => function () {
-                $game = new StatesTraitGame();
-                [, , $actor, $adversary] = $this->duel($game, true, ['ending_defender_threat' => 4]);
+                [, , $actor] = $this->duel($game, true, [
+                    'starting_defender_threat' => 4,
+                    'ending_defender_threat' => 4,
+                ]);
                 $actor->Location = 'Locker-1';
 
-                $game->stDuelEndOfRound();
+                $game->stDuelResolveThreat();
 
                 Assert::same(4, $game->duelRoundRow['ending_defender_threat'], 'dead actor does not wipe the pool');
             },
 
-            'stDuelEndOfRound nullifies adversary threat when both characters are dead' => function () {
+            'stDuelResolveThreat clears adversary pool when both characters are dead' => function () {
                 $game = new StatesTraitGame();
-                [, , $actor, $adversary] = $this->duel($game, true, ['ending_defender_threat' => 4]);
+                [, , $actor, $adversary] = $this->duel($game, true, [
+                    'starting_defender_threat' => 4,
+                    'ending_defender_threat' => 4,
+                ]);
                 $actor->Location = 'Locker-1';
                 $adversary->Location = 'Locker-2';
+                $game->discardOrLockerByCardId[$adversary->Id] = true;
 
-                $game->stDuelEndOfRound();
+                $game->stDuelResolveThreat();
 
-                Assert::same(0, $game->duelRoundRow['ending_defender_threat'], 'pool nullified');
+                Assert::same(0, $game->duelRoundRow['ending_defender_threat'], 'both dead -> cleared');
             },
 
-            'stDuelEndOfRound: a Brute is dead in the Discard pile, not the Locker' => function () {
+            'stDuelResolveThreat: a Brute is dead in the Discard pile, not the Locker' => function () {
                 $game = new StatesTraitGame();
                 $c = $game->place(new GenericCharacter('Brute', ['Brute']), 'Discard-1', 1);
                 $t = $game->place(new GenericCharacter('Foe'), 'Locker-2', 2);
                 $game->globals->set(Game::DUEL_ID, 5);
                 $game->globals->set(Game::DUEL_ROUND, 1);
+                $game->globals->set(Game::CHALLENGE_STAT, Game::STAT_COMBAT);
                 $game->duelRow = ['challenger_id' => $c->Id, 'defender_id' => $t->Id];
                 $game->duelRoundRow = [
-                    'actor_id' => $c->Id, 'ending_challenger_threat' => 0, 'ending_defender_threat' => 3,
-                    'challenger_threat_is_lethal' => 0, 'defender_threat_is_lethal' => 0,
+                    'actor_id' => $c->Id,
+                    'starting_challenger_threat' => 0,
+                    'starting_defender_threat' => 3,
+                    'ending_challenger_threat' => 0,
+                    'ending_defender_threat' => 3,
+                    'challenger_threat_is_lethal' => 0,
+                    'defender_threat_is_lethal' => 0,
+                    'combat_riposte' => 0,
+                    'combat_parry' => 0,
+                    'combat_thrust' => 0,
+                    'maneuver_riposte' => 0,
+                    'maneuver_parry' => 0,
+                    'maneuver_thrust' => 0,
+                    'technique_riposte' => 0,
+                    'technique_parry' => 0,
+                    'technique_thrust' => 0,
                 ];
                 $game->theah->duelActor = $c;
                 $game->theah->duelOpponent = $t;
+                $game->theah->duelChallengerIdOverride = $c->Id;
+                $game->discardOrLockerByCardId[$t->Id] = true;
 
-                $game->stDuelEndOfRound();
+                $game->stDuelResolveThreat();
 
-                Assert::same(0, $game->duelRoundRow['ending_defender_threat'], 'both dead -> nullified');
+                Assert::same(0, $game->duelRoundRow['ending_defender_threat'], 'both dead -> cleared');
             },
 
-            'stDuelEndOfRound clears the per-round globals' => function () {
+            // ---- stDuelEndOfRound: movers + globals only ----------------------------------------
+
+            'stDuelEndOfRound queues DuelEndOfRound and clears per-round globals' => function () {
                 $game = new StatesTraitGame();
                 [$c, $t, $actor] = $this->duel($game);
                 foreach ([
@@ -269,6 +328,8 @@ class StatesTrait_DuelEnd_Test extends TestCase
 
                 $game->stDuelEndOfRound();
 
+                $end = $game->queued(EventDuelEndOfRound::class);
+                Assert::same([1, $c->Id], [$end[0]->playerId, $end[0]->actorId], 'DuelEndOfRound for the actor controller');
                 foreach ([
                     Game::CHOSEN_TECHNIQUE_IS_MAIN, Game::CHOSEN_TECHNIQUE, Game::CHOSEN_MANEUVER, Game::CHOSEN_CARD,
                     Game::CHOSEN_CARD_COST, Game::NEXT_COMBAT_CARD, Game::UNRAVEL_THE_THREAD_CONTROLLER_ID, Game::DISCOUNT,
@@ -284,6 +345,20 @@ class StatesTrait_DuelEnd_Test extends TestCase
                     "only the finished actor's Mireli's Revision entry expires"
                 );
                 Assert::true($game->globals->has(Game::DUEL_ID), 'the duel itself continues');
+                Assert::same([null], $game->gamestate->transitions, 'bare nextState');
+            },
+
+            'stDuelEndOfRound does not wipe committed adversary threat (movers run afterwards)' => function () {
+                $game = new StatesTraitGame();
+                $this->duel($game, true, [
+                    'ending_defender_threat' => 4,
+                    'starting_defender_threat' => 4,
+                ]);
+
+                $game->stDuelEndOfRound();
+
+                Assert::same(4, $game->duelRoundRow['ending_defender_threat'], 'pool untouched by EndOfRound');
+                Assert::count(0, $game->queued(EventCharacterBeingWounded::class), 'wounds belong to Resolve Threat');
             },
 
             // ---- stDuelNextPlayer -----------------------------------------------------------------

@@ -2832,7 +2832,7 @@ $machinestates = [
                 "chooseManeuver" => States::DUEL_USE_MANEUVER_FROM_COMBAT_CARD,
                 "chooseGambleCard" => States::DUEL_GAMBLE_SETUP,
                 "considerAdversarySorcerer" => States::DUEL_CHOOSE_ACTION,
-                "doneWithRound" => States::DUEL_END_OF_ROUND,
+                "doneWithRound" => States::DUEL_RESOLVE_THREAT,
             ]
         ],
             States::DUEL_COMBAT_CARD_EVENTS => [
@@ -3472,6 +3472,16 @@ $machinestates = [
             "" => States::DUEL_CHOOSE_GAMBLE_CARD_EVENTS,
         ],
     ],
+            // WHY: Mid-round ending_* is visual projection only. Commit Combat Values
+            // (Absent Adversary) + leftover→wounds here, then End of Round movers.
+            States::DUEL_RESOLVE_THREAT => [
+                "name" => "duelResolveThreat",
+                "type" => "game",
+                "action" => "stDuelResolveThreat",
+                "transitions" => [
+                    "" => States::DUEL_END_OF_ROUND
+                ]
+            ],
             States::DUEL_END_OF_ROUND => [
                 "name" => "duelEndOfRound",
                 "type" => "game",
