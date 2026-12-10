@@ -595,6 +595,7 @@ class Theah
 
                 $this->game->globals->set(Game::TRANSITION_SOURCE_ID, $event->sourceId);
                 $this->game->globals->set(Game::TRANSITION_INTERNAL_ID, $event->internalId);
+                $this->game->globals->set(Game::TRANSITION_CONTEXT_ID, $event->contextId);
 
                 // WHY: In-play actions that need a performer open their UI from this
                 // events state. Remember that transition so Back + a new performer

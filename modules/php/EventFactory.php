@@ -1014,7 +1014,10 @@ public static function createChallengeRejectedEvent(int $challengerId, int $targ
         return $event;
     }
 
-    public static function createReactionTransitionEvent(int $playerId, int $sourceId, string $internalId): EventTransition
+    /**
+     * @param int $contextId Optional per-trigger payload (e.g. the enemy character this trigger is for).
+     */
+    public static function createReactionTransitionEvent(int $playerId, int $sourceId, string $internalId, int $contextId = 0): EventTransition
     {
         $transition = self::createEvent(Events::Transition);
         if ($transition instanceof EventTransition)
@@ -1022,6 +1025,7 @@ public static function createChallengeRejectedEvent(int $challengerId, int $targ
             $transition->playerId = $playerId;
             $transition->sourceId = $sourceId;
             $transition->internalId = $internalId;
+            $transition->contextId = $contextId;
             $transition->transition = 'reaction';
             $transition->priority = Event::REACTION_PRIORITY;
         }

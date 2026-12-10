@@ -308,6 +308,10 @@ class Game extends \Bga\GameFramework\Table
     final const CHALLENGE_ACCEPTED = "challengeAccepted";
     final const TRANSITION_SOURCE_ID = "transitionSourceId";
     final const TRANSITION_INTERNAL_ID = "transitionInternalId";
+    // WHY: Per-trigger payload of the reaction transition currently being resolved (e.g. which
+    // enemy Eko's trigger is for). Several triggers of ONE reaction share TRANSITION_INTERNAL_ID,
+    // so without this the prompt/choose-order screen cannot tell them apart.
+    final const TRANSITION_CONTEXT_ID = "transitionContextId";
     // WHY: Dispatch queues EventActionTriggered and then waits for a performer.
     // The first Confirm runs that trigger (which opens the action UI). Back and a
     // second Confirm have no trigger left; these remember the UI to reopen.

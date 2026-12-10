@@ -175,6 +175,60 @@ class Reaction_01182_Test extends TestCase
                 Assert::same(['done'], $world->game->gamestate->transitions, 'done');
             },
 
+            // WHY: Dusk with 3 enemies — each trigger must carry its own enemy, the prompt must
+            // describe/target the enemy of the trigger being resolved (not the front of the
+            // list), and the order-choose button must name the enemy.
+            'each trigger carries its enemy and the prompt/wound follow the chosen trigger' => function () {
+                $world = new TestWorld();
+                [$eko, $reaction, $astrid] = $this->scene($world);
+                $cesca = $world->placeCharacter(new GenericCharacter('Cesca'), Game::LOCATION_CITY_DOCKS, 2);
+                $vittoria = $world->placeCharacter(new GenericCharacter('Vittoria'), Game::LOCATION_CITY_DOCKS, 2);
+                foreach ([$astrid, $cesca, $vittoria] as $foe) {
+                    $reaction->handleEvent($this->moving($world, $foe->Id));
+                }
+
+                $transitions = $world->theah->queuedOfType(EventTransition::class);
+                Assert::count(3, $transitions, 'three triggers');
+                Assert::same(
+                    [$astrid->Id, $cesca->Id, $vittoria->Id],
+                    array_map(fn ($t) => $t->contextId, $transitions),
+                    'contexts'
+                );
+                Assert::same('Wound Vittoria', $reaction->getChooseNextLabelDetail($world->theah, $vittoria->Id), 'label');
+
+                // First Player orders Vittoria's trigger first.
+                $world->game->globals->set(Game::TRANSITION_INTERNAL_ID, $reaction->Id);
+                $world->game->globals->set(Game::TRANSITION_CONTEXT_ID, $vittoria->Id);
+                Assert::true(
+                    str_contains($reaction->getReactionDescription($world->theah), 'Vittoria'),
+                    'description names Vittoria'
+                );
+                $buttons = $reaction->getReactionButtonProperties($world->theah);
+                Assert::same('Wound Vittoria', $buttons[0]['text'], 'button names Vittoria');
+                $world->theah->takeQueuedEvents();
+
+                $reaction->performReaction($world->game, 0, $reaction->Id, 'woundCharacter');
+
+                $wounds = $world->theah->queuedOfType(EventCharacterBeingWounded::class);
+                Assert::count(1, $wounds, 'wound');
+                Assert::same($vittoria->Id, $wounds[0]->characterId, 'Vittoria wounded, not Astrid');
+            },
+
+            'pass on a later trigger removes only that enemy' => function () {
+                $world = new TestWorld();
+                [, $reaction, $astrid] = $this->scene($world);
+                $cesca = $world->placeCharacter(new GenericCharacter('Cesca'), Game::LOCATION_CITY_DOCKS, 2);
+                $reaction->handleEvent($this->moving($world, $astrid->Id));
+                $reaction->handleEvent($this->moving($world, $cesca->Id));
+                $world->theah->takeQueuedEvents();
+
+                $world->game->globals->set(Game::TRANSITION_INTERNAL_ID, $reaction->Id);
+                $world->game->globals->set(Game::TRANSITION_CONTEXT_ID, $cesca->Id);
+                $reaction->performReaction($world->game, 0, $reaction->Id, 'pass');
+
+                Assert::same([$astrid->Id], $reaction->TargetCharacterIds, 'Astrid remains');
+            },
+
             // WHY (journal 2026-04-08-03 / 2026-04-23-01): pass does not set Used so a later
             // leaver can still be wounded; only shift the current target.
             'pass shifts the current target without marking Used' => function () {

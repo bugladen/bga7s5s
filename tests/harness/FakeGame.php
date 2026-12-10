@@ -161,6 +161,7 @@ class Game
     // WHY: Action/Maneuver_01113 pay step reads the attachment's printed cost from globals.
     final const CHOSEN_CARD_COST = 'chosenCardCost';
     final const TRANSITION_INTERNAL_ID = 'transitionInternalId';
+    final const TRANSITION_CONTEXT_ID = 'transitionContextId';
     // WHY: Back from an in-play performer UI reopens that UI. Must match Game.php.
     final const IN_PLAY_ACTION_TRIGGER_PENDING = "inPlayActionTriggerPending";
     final const IN_PLAY_ACTION_ENTRY_TRANSITION = "inPlayActionEntryTransition";

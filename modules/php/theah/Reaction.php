@@ -24,6 +24,16 @@ abstract class Reaction
         return '';
     }
 
+    /**
+     * Extra text appended to this reaction's First-Player "choose order" button, so several
+     * queued triggers of the same reaction can be told apart (e.g. which enemy each is for).
+     * $contextId is the EventTransition::$contextId the trigger was queued with.
+     */
+    public function getChooseNextLabelDetail(Theah $theah, int $contextId): string
+    {
+        return '';
+    }
+
     public function getReactionButtonProperties(Theah $theah): array
     {
         return [];

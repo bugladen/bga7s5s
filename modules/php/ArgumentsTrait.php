@@ -1263,6 +1263,7 @@ trait ArgumentsTrait
                 'ability' => $ability,
                 'owningCard' => $owningCard,
                 'isRisk' => $ability instanceof RiskReaction,
+                'contextId' => (int)($event->contextId ?? 0),
             ];
 
             if ($ability instanceof RiskReaction)
@@ -1325,6 +1326,17 @@ trait ArgumentsTrait
                 else
                 {
                     $label = sprintf('%s - %s', $playerName, $abilityName);
+                }
+
+                // WHY: several triggers of one reaction (Eko vs 3 leavers at Dusk) otherwise
+                // render identical buttons, so the First Player cannot order them.
+                if ($item['contextId'] > 0 && $ability instanceof \Bga\Games\SeventhSeaCityOfFiveSails\theah\Reaction)
+                {
+                    $detail = $ability->getChooseNextLabelDetail($this->theah, $item['contextId']);
+                    if ($detail !== '')
+                    {
+                        $label .= ' - ' . $detail;
+                    }
                 }
             }
 
