@@ -72,16 +72,10 @@
                 this.addActionButton(`actCityLocationsSelected`, _('Confirm Location'), () => this.onCityLocationsSelected());
                 this.statusBar.addActionButton(_('Pass'), () => this.onConfirmPass(), { id: 'actPass', color: 'alert' });
                 dojo.addClass('actCityLocationsSelected', 'disabled');
-    
-                let numberofLocationsWithRenown = 0;
-                const locations = this.getListofAvailableCityLocationImages();
-                locations.forEach((location) => {
-                    const imageElement = $(location);
-                    const renownElement = dojo.query('._7sfs-city-renown-chip', imageElement.parentElement)[0];
-                    const renown = parseInt(renownElement.innerHTML);
-                    if (renown > 0) numberofLocationsWithRenown++
-                });
-                if (numberofLocationsWithRenown === 0) dojo.addClass('actPass', 'disabled');
+                // WHY: Pass stays enabled even when no location has Renown. Card text is
+                // "You MAY add a Renown" — declining is always legal; step 2 (_2) then
+                // enforces "must move if able" server-side. Disabling Pass here when the
+                // board had no Renown left players unable to decline.
             },
     
             'planningPhaseResolveSchemes_01125_2': () => {
