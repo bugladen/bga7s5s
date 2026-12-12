@@ -2408,6 +2408,14 @@ trait EventHub
             case $event instanceof EventEnteringPayState:
                 $handler = function ($theah, EventEnteringPayState $event)
                 {
+                    // WHY: HD equip pay args/act read CHOSEN_ATTACHMENT. Nested reactions
+                    // during this window reuse CHOSEN_CARD; re-pin from the event's cardId
+                    // so endOfEvents → pay still has the attachment after Pass/Activate.
+                    if ($event->payStateType == Game::PAY_STATE_EQUIP_ATTACHMENT && $event->cardId > 0)
+                    {
+                        $theah->game->globals->set(Game::CHOSEN_ATTACHMENT, $event->cardId);
+                    }
+
                     $payDiscountEvent = EventFactory::createCalculatePayDiscountEvent($event->playerId, $event->cardId, $event->payStateType, $event->internalId);
                     $payDiscountEvent->priority = $event->priority;
                     

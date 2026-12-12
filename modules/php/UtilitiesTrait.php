@@ -295,6 +295,14 @@ trait UtilitiesTrait
 
     public function getCardObjectFromDb($cardId) : Card 
     {
+        // WHY: Null/empty interpolates to `WHERE card_id = ` (MySQL 1064). Equip pay
+        // args hit this when CHOSEN_CARD was cleared mid-window; callers must pass a
+        // real id — fail loud instead of a syntax error that softlocks page load.
+        if ($cardId === null || $cardId === '' || $cardId === false)
+        {
+            throw new \BgaUserException(clienttranslate("Card not found. Please try again or refresh the page."));
+        }
+
         $data = $this->getObjectFromDB("SELECT card_serialized FROM card WHERE card_id = $cardId");
         $card = $this->safeUnserialize($data['card_serialized']);
         return $card;

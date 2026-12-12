@@ -194,6 +194,22 @@ class ArgumentsTrait_HighDrama_Test extends TestCase
                 Assert::same(1, $pay['discount'], 'discount');
             },
 
+            // WHY: Live softlock — page load in pay state with CHOSEN_CARD cleared (nested
+            // EnteringPayState reactions reuse that global) → getCardObjectFromDb(null) MySQL 1064.
+            'argsHighDramaEquipActionPayForAttachmentFromHand prefers CHOSEN_ATTACHMENT when CHOSEN_CARD is gone' => function () {
+                $game = new FrameworkActionsGame();
+                $performer = $game->place(new GenericCharacter('Host'), Game::LOCATION_CITY_DOCKS, 1);
+                $att = $game->place(new GenericFactionAttachment('Blade', 2), Game::LOCATION_HAND, 1);
+                $game->globals->set(Game::CHOSEN_PERFORMER, $performer->Id);
+                $game->globals->set(Game::CHOSEN_ATTACHMENT, $att->Id);
+                $game->globals->delete(Game::CHOSEN_CARD);
+                $game->globals->set(Game::DISCOUNT, 0);
+
+                $pay = $game->argsHighDramaEquipActionPayForAttachmentFromHand()['_private']['active'];
+                Assert::same($att->Id, $pay['chosenAttachmentId'], 'attachment from CHOSEN_ATTACHMENT');
+                Assert::same(2, $pay['cost'], 'cost');
+            },
+
             'argsHighDramaEquipActionChooseAttachmentFromPlay uses site attachments unless Smuggled Item' => function () {
                 $game = new FrameworkActionsGame();
                 $performer = $game->place(new GenericCharacter('Host'), Game::LOCATION_CITY_DOCKS, 1);

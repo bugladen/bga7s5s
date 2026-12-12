@@ -175,6 +175,7 @@ class FrameworkActions_EquipClaim_Test extends TestCase
                 $game->actHighDramaEquipActionAttachmentFromHandSelected($attachment->Id);
 
                 Assert::same($attachment->Id, $game->globals->get(Game::CHOSEN_CARD), 'recorded');
+                Assert::same($attachment->Id, $game->globals->get(Game::CHOSEN_ATTACHMENT), 'durable equip id');
                 $pay = $game->queued(EventEnteringPayState::class);
                 Assert::count(1, $pay, 'pay prompt');
                 Assert::same(1, $pay[0]->playerId, 'active player pays');
@@ -219,6 +220,7 @@ class FrameworkActions_EquipClaim_Test extends TestCase
                 $game->actHighDramaEquipActionAttachmentFromPlaySelected($attachment->Id);
 
                 Assert::same($attachment->Id, $game->globals->get(Game::CHOSEN_CARD), 'recorded');
+                Assert::same($attachment->Id, $game->globals->get(Game::CHOSEN_ATTACHMENT), 'durable equip id');
                 $pay = $game->queued(EventEnteringPayState::class);
                 Assert::count(1, $pay, 'pay prompt');
                 Assert::same($performer->ControllerId, $pay[0]->playerId, "the performer's controller pays");

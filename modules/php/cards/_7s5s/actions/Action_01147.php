@@ -80,7 +80,9 @@ class Action_01147 extends SchemeCityAction implements IAbilityThatTargetsCards
             $performerId = $game->globals->get(Game::CHOSEN_PERFORMER);
             $performer = $game->theah->getCharacterById($performerId);
 
+            // WHY: Pay-from-play args prefer CHOSEN_ATTACHMENT (CHOSEN_CARD is reused).
             $game->globals->set(Game::CHOSEN_CARD, $attachment->Id);
+            $game->globals->set(Game::CHOSEN_ATTACHMENT, $attachment->Id);
             [$discount, $explanations] = $game->theah->getEquipDiscount($performer, $attachment);
             if ($discount != 0)
                 $game->notify->player($performer->ControllerId, "message", clienttranslate('Private: Explanations for discount:<br>${explanations}'), [

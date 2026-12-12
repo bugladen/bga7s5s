@@ -633,7 +633,10 @@ trait FrameworkActionsTrait
             throw new \BgaUserException(clienttranslate("Attachment is not in Player's Hand."));
         }
 
+        // WHY: CHOSEN_CARD is reused by duel/actions/reactions during the EnteringPayState
+        // reaction window. CHOSEN_ATTACHMENT is the durable equip id (Rum/Corncob/Teens).
         $this->globals->set(GAME::CHOSEN_CARD, $id);
+        $this->globals->set(Game::CHOSEN_ATTACHMENT, $id);
 
         $performerId = $this->globals->get(GAME::CHOSEN_PERFORMER);
         $performer = $this->theah->getCharacterById($performerId);
@@ -683,7 +686,9 @@ trait FrameworkActionsTrait
             throw new \BgaUserException(clienttranslate("Attachment cannot be equipped to an opponent."));
         }
 
+        // WHY: Same as from-hand — pin CHOSEN_ATTACHMENT so pay args survive CHOSEN_CARD reuse.
         $this->globals->set(GAME::CHOSEN_CARD, $attachmentId);
+        $this->globals->set(Game::CHOSEN_ATTACHMENT, $attachmentId);
 
         $event = EventFactory::createEnteringPayStateEvent($performer->ControllerId, $attachment->Id, Game::PAY_STATE_EQUIP_ATTACHMENT);
         $this->theah->queueEvent($event);
@@ -699,7 +704,9 @@ trait FrameworkActionsTrait
         $performerId = $this->globals->get(GAME::CHOSEN_PERFORMER);
         $performer = $this->theah->getCharacterById($performerId);
 
-        $attachmentId = $this->globals->get(GAME::CHOSEN_CARD);        
+        // WHY: Prefer CHOSEN_ATTACHMENT — CHOSEN_CARD can be null after nested EnteringPayState
+        // reactions (same softlock as argsHighDramaEquipActionPayForAttachmentFromHand).
+        $attachmentId = (int)$this->globals->get(Game::CHOSEN_ATTACHMENT, $this->globals->get(GAME::CHOSEN_CARD));
         $attachment = $this->getCardObjectFromDb($attachmentId);
         $equipType = $this->globals->get(Game::EQUIP_TYPE);
 

@@ -320,8 +320,12 @@ trait ArgumentsTrait
     public function argsHighDramaEquipActionPayForAttachmentFromHand(): array
     {
         $performerId = $this->globals->get(GAME::CHOSEN_PERFORMER);
-        
-        $attachmentId = $this->globals->get(GAME::CHOSEN_CARD);
+
+        // WHY: CHOSEN_CARD is reused by unrelated duel/actions/reactions during the
+        // EnteringPayState reaction window before endOfEvents lands here. Prefer
+        // CHOSEN_ATTACHMENT (pinned at select + EventEnteringPayState). Null CHOSEN_CARD
+        // alone used to SQL-syntax-error getCardObjectFromDb and softlock page load.
+        $attachmentId = (int)$this->globals->get(Game::CHOSEN_ATTACHMENT, $this->globals->get(GAME::CHOSEN_CARD));
         $attachment = $this->getCardObjectFromDb($attachmentId);
 
         return [
@@ -363,7 +367,8 @@ trait ArgumentsTrait
     public function argsHighDramaEquipActionPayForAttachmentFromPlay(): array
     {
         $performerId = $this->globals->get(GAME::CHOSEN_PERFORMER);
-        $attachmentId = $this->globals->get(GAME::CHOSEN_CARD);
+        // WHY: Same CHOSEN_CARD reuse hazard as from-hand pay args.
+        $attachmentId = (int)$this->globals->get(Game::CHOSEN_ATTACHMENT, $this->globals->get(GAME::CHOSEN_CARD));
         $attachment = $this->getCardObjectFromDb($attachmentId);
 
         return [
