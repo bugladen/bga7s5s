@@ -196,6 +196,8 @@ trait DeckTrait
                 ]);
 
             // Create player's Faction deck
+            // WHY: Copies are inserted back-to-back (count loop). Shuffle must run so
+            // pickCard does not fall through to card_id order (= creation clumps).
             $factionDeck = $deck->faction_deck;
             $cards = [];
             $location = $this->getPlayerFactionDeckName($playerId);
@@ -206,7 +208,11 @@ trait DeckTrait
                     $cards[] = $card->getPropertyArray($this);
                 }
             }
-            $this->cards->shuffle($location, $playerId);
+            // WHY: Deck::shuffle takes only the location. A second $playerId arg is not
+            // part of the BGA API (ide helper / docs). On PHP 7 extras were ignored; on
+            // PHP 8 a one-arg shuffle throws if a required-only signature is hit. Never
+            // pass player id here — discard reshuffles already use the one-arg form.
+            $this->cards->shuffle($location);
         }
     }
 
@@ -519,10 +525,28 @@ trait DeckTrait
         ]);
     }
 
+    /**
+     * True when card_location_arg means stack order (top/bottom), not a player id.
+     * Hand / Approach / Player Home use player id as location_arg (BGA convention).
+     */
+    private function isOrderedPileLocation(string $location): bool
+    {
+        return $location === Game::LOCATION_CITY_DECK
+            || $location === Game::LOCATION_CITY_DISCARD
+            || str_starts_with($location, 'Faction-')
+            || str_starts_with($location, 'Discard-')
+            || str_starts_with($location, 'Locker-');
+    }
+
     public function createCardInLocation(string $className, string $location, int $ownerId, int $controllerId): Card
     {
         $slashedLocation = addslashes($location);
-        $sql = "INSERT INTO card (card_type, card_type_arg, card_location, card_location_arg) VALUES ('{$className}', $controllerId, '{$slashedLocation}', $controllerId)";
+        // WHY: Draw/discard piles use location_arg as order. Stamping controllerId on
+        // every Faction-/City Deck row left all cards with the same arg; if shuffle
+        // ever no-ops, getCardsOnTop/pickCard tie-break on card_id (= insert order),
+        // so every 2-of stays adjacent. Hand-like locations still use controllerId.
+        $locationArg = $this->isOrderedPileLocation($location) ? 0 : $controllerId;
+        $sql = "INSERT INTO card (card_type, card_type_arg, card_location, card_location_arg) VALUES ('{$className}', $controllerId, '{$slashedLocation}', $locationArg)";
         $this->DbQuery($sql);
         $id = $this->DbGetLastId();
         

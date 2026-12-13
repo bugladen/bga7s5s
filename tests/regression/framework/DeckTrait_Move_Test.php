@@ -186,6 +186,33 @@ class DeckTrait_Move_Test extends TestCase
                     count(array_filter($host->dbQueries, fn(string $sql) => stripos($sql, 'INSERT INTO card') !== false)) >= 1,
                     'INSERT recorded'
                 );
+                $inserts = array_values(array_filter(
+                    $host->dbQueries,
+                    fn(string $sql) => str_contains($sql, 'INSERT INTO card')
+                ));
+                Assert::true(count($inserts) >= 1, 'INSERT recorded');
+                Assert::true(
+                    str_contains($inserts[0], "'hand', 1)"),
+                    'hand location_arg is controller id'
+                );
+            },
+
+            'createCardInLocation uses location_arg 0 for Faction pile order' => function () {
+                $host = $this->host();
+                $deck = $host->getPlayerFactionDeckName(9);
+                $host->createCardInLocation('01045', $deck, 9, 9);
+
+                $inserts = array_values(array_filter(
+                    $host->dbQueries,
+                    fn(string $sql) => str_contains($sql, 'INSERT INTO card')
+                ));
+                Assert::true(count($inserts) >= 1, 'INSERT recorded');
+                // WHY: pile order arg must be 0 (not player id 9) so a missed shuffle
+                // cannot leave every copy sharing one location_arg.
+                Assert::true(
+                    str_contains($inserts[0], "'{$deck}', 0)"),
+                    'faction pile location_arg is 0'
+                );
             },
         ];
     }

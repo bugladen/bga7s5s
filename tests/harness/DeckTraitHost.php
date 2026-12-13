@@ -249,12 +249,13 @@ class MemoryDeck
         ];
     }
 
-    public function shuffle($location, $playerId = null): void
+    public function shuffle($location): void
     {
-        unset($playerId);
         $location = (string) $location;
         $this->host->deckShuffles[] = $location;
         // Deterministic "shuffle": reverse. Tests that need a specific top seed after.
+        // WHY one-arg only: matches BGA Deck::shuffle($location). Production buildDecks
+        // used to pass a spurious playerId second arg.
         if (isset($this->piles[$location]) && count($this->piles[$location]) > 1) {
             $this->piles[$location] = array_reverse(array_values($this->piles[$location]));
             $this->reindexArgs($location);
