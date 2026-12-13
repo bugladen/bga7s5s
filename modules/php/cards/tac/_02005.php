@@ -235,9 +235,10 @@ class _02005 extends Scheme
                 $originalCards = array_filter($originalCards, fn($originalCard) => $originalCard->id != $id);
             }
 
+            // WHY: $playerId here is CHOSEN_OPPONENT (deck owner). The chooser is the scheme controller.
             $game->notify->all("message", clienttranslate('${card_inject_code}: ${player_name} has chosen to sink ${card_count} cards.'), [
                 "card_inject_code" => $this->getInjectCode(),
-                "player_name" => $game->getPlayerNameById($playerId),
+                "player_name" => $game->getPlayerNameById($this->ControllerId),
                 "card_count" => count($ids),
             ]);
 
