@@ -12,6 +12,7 @@ use Bga\Games\SeventhSeaCityOfFiveSails\Tests\Harness\TestWorld;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\_7s5s\_01128;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\_7s5s\techniques\Technique_01128;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventDuelCalculateTechniqueValues;
+use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventGenerateChallengeThreat;
 
 class Technique_01128_Test extends TestCase
 {
@@ -63,11 +64,27 @@ class Technique_01128_Test extends TestCase
                 Assert::false($technique->isAvailableToPlayer(1, $world->theah), 'below both');
             },
 
-            'unavailable outside a duel' => function () {
+            // WHY: Challenge Parry is irrelevant — only offer outside duel for +1 Thrust
+            // (Combat ≥ 3). Finesse-only must stay hidden on the challenge picker.
+            'available on challenge when Combat is 3 or more' => function () {
                 $world = new TestWorld();
-                [, , $technique] = $this->duel($world);
+                [, , $technique] = $this->duel($world, 0, 3);
                 $world->game->globals->set(Game::IN_DUEL, false);
-                Assert::false($technique->isAvailableToPlayer(1, $world->theah), 'not in duel');
+                Assert::true($technique->isAvailableToPlayer(1, $world->theah), 'challenge Combat');
+            },
+
+            'unavailable on challenge when only Finesse gate is met' => function () {
+                $world = new TestWorld();
+                [, , $technique] = $this->duel($world, 2, 0);
+                $world->game->globals->set(Game::IN_DUEL, false);
+                Assert::false($technique->isAvailableToPlayer(1, $world->theah), 'challenge Finesse-only');
+            },
+
+            'unavailable on challenge when Combat is below 3' => function () {
+                $world = new TestWorld();
+                [, , $technique] = $this->duel($world, 1, 2);
+                $world->game->globals->set(Game::IN_DUEL, false);
+                Assert::false($technique->isAvailableToPlayer(1, $world->theah), 'challenge below Combat');
             },
 
             // WHY: Technique::isAvailableToPlayer does not gate on controller — duel UI
@@ -132,6 +149,37 @@ class Technique_01128_Test extends TestCase
 
                 Assert::same(5, $event->parry, 'untouched');
                 Assert::same(5, $event->thrust, 'untouched');
+            },
+
+            'challenge adds +1 adversary threat when Combat is 3 or more' => function () {
+                $world = new TestWorld();
+                [, $host, $technique] = $this->duel($world, 0, 3);
+                $world->game->globals->set(Game::IN_DUEL, false);
+
+                $event = new EventGenerateChallengeThreat();
+                $event->techniqueId = $technique->Id;
+                $event->actorId = $host->Id;
+                $event->adversaryThreat = 0;
+                $event->theah = $world->theah;
+                $technique->handleEvent($event);
+
+                Assert::same(1, $event->adversaryThreat, '+1 threat');
+                Assert::count(1, $event->explanations, 'explained');
+            },
+
+            'challenge adds no threat when Combat is below 3' => function () {
+                $world = new TestWorld();
+                [, $host, $technique] = $this->duel($world, 2, 0);
+                $world->game->globals->set(Game::IN_DUEL, false);
+
+                $event = new EventGenerateChallengeThreat();
+                $event->techniqueId = $technique->Id;
+                $event->actorId = $host->Id;
+                $event->adversaryThreat = 0;
+                $event->theah = $world->theah;
+                $technique->handleEvent($event);
+
+                Assert::same(0, $event->adversaryThreat, 'no threat');
             },
         ];
     }
