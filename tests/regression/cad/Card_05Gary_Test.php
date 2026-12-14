@@ -23,9 +23,9 @@ class Card_05Gary_Test extends TestCase
     public function tests(): array
     {
         return [
-            // WHY: Forced text is "Draw two cards, then Flip her" at 4+ wounds.
-            // Draws are queued; flip is same-Id A→B swap (Timebomb contrast is Character→Attachment).
-            'four wounds queues two draws and flips to wrathful' => function () {
+            // WHY: Forced (v44) is flip-only at 4+ wounds — draw-two was removed from print.
+            // Flip is same-Id A→B swap (Timebomb contrast is Character→Attachment).
+            'four wounds flips to wrathful without drawing' => function () {
                 $world = new TestWorld();
                 $rena = $world->placeCharacter(new _05Gary(), Game::LOCATION_CITY_DOCKS, 1);
                 $rena->Wounds = 3;
@@ -37,10 +37,7 @@ class Card_05Gary_Test extends TestCase
                 $world->fireOn($rena, $wound);
 
                 Assert::same(4, $rena->Wounds, 'crossed threshold');
-                $draws = $world->theah->queuedOfType(EventCardDrawn::class);
-                Assert::count(2, $draws, 'two draws');
-                Assert::same(1, $draws[0]->playerId, 'controller draws');
-                Assert::same(1, $draws[1]->playerId, 'controller draws again');
+                Assert::count(0, $world->theah->queuedOfType(EventCardDrawn::class), 'no draws on flip');
 
                 $flipped = $world->theah->getCardById($rena->Id);
                 Assert::instanceOf(_05GaryFlipped::class, $flipped, 'flipped');
@@ -48,7 +45,7 @@ class Card_05Gary_Test extends TestCase
                 Assert::same($rena->Id, $flipped->Id, 'same id');
             },
 
-            'three wounds does not flip or draw' => function () {
+            'three wounds does not flip' => function () {
                 $world = new TestWorld();
                 $rena = $world->placeCharacter(new _05Gary(), Game::LOCATION_CITY_DOCKS, 1);
                 $rena->Wounds = 2;

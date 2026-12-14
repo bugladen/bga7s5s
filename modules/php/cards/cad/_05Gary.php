@@ -50,9 +50,9 @@ class _05Gary extends Leader implements IHasReactions
             "Eisen"
         ];
 
-        $this->Text = "<p>During setup, reveal an attachment from your deck and equip it to Rena, at -1 cost.</p>
+        $this->Text = "<p>During setup, reveal an attachment from your deck and equip it to Rena at -1 cost.</p>
 <p>Reaction: When your character at this location would suffer a wound • Wound Rena instead</p>
-<p>Forced: When Rena has four or more wounds • Draw two cards, then Flip her.</p>";
+<p>Forced: When Rena has four or more wounds • Flip her. <i>(She retains all attachments, wounds, and states).</i></p>";
 
         $this->resetCard();
 
@@ -90,24 +90,12 @@ class _05Gary extends Leader implements IHasReactions
         }
 
         // WHY: Forced after wounds land. parent::handleEvent already updated $this->Wounds.
-        // Printed: Draw two, then Flip. Queue draws first so EventHub drains them next;
-        // flip stays sync (same-Id class swap must finish before later handlers see A-side).
+        // Printed (v44): Flip only — no draw. Flip is sync so same-Id class swap finishes
+        // before later handlers still see A-side.
         if ($event instanceof EventCharacterWounded && $event->characterId == $this->Id)
         {
             if ($this->Wounds >= 4 && ! $event->theah->game->characterIsInDiscardOrLocker($this))
             {
-                $game = $event->theah->game;
-                $game->notify->all("message", '${rena_inject_code}: ${player_name} draws two cards, then Rena flips.', [
-                    'rena_inject_code' => $this->getInjectCode(),
-                    'player_name' => $game->getPlayerNameById($this->ControllerId),
-                ]);
-
-                for ($i = 0; $i < 2; $i++)
-                {
-                    $drawEvent = EventFactory::createCardDrawnEvent($this->ControllerId, $this->getInjectCode());
-                    $event->theah->queueEvent($drawEvent);
-                }
-
                 $this->flipToBSide($event->theah);
             }
         }
