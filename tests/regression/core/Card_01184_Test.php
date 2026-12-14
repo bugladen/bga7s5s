@@ -72,6 +72,19 @@ class Card_01184_Test extends TestCase
                 Assert::same($claude->ModifiedFinesse, $claude->getFinessePressureValue($world->theah, Game::LOCATION_CITY_DOCKS), 'Finesse');
                 Assert::same($claude->ModifiedResolve, $claude->getResolvePressureValue($world->theah, Game::LOCATION_CITY_DOCKS), 'Resolve');
             },
+
+            'pressure Influence gets no bonus while text box is blanked by Fate\'s Silence' => function () {
+                $world = new TestWorld();
+                $claude = $world->placeCharacter(new _01184(), Game::LOCATION_CITY_DOCKS, 1);
+
+                Assert::same(3, $claude->getInfluencePressureValue($world->theah, Game::LOCATION_CITY_DOCKS), 'before silence');
+
+                $claude->addCondition(Game::FATES_SILENCE_CONDITION);
+                Assert::same(2, $claude->getInfluencePressureValue($world->theah, Game::LOCATION_CITY_DOCKS), 'blanked');
+
+                $claude->removeCondition(Game::FATES_SILENCE_CONDITION);
+                Assert::same(3, $claude->getInfluencePressureValue($world->theah, Game::LOCATION_CITY_DOCKS), 'restored');
+            },
         ];
     }
 }

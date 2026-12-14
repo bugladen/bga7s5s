@@ -1784,7 +1784,7 @@ class Theah
             // challenge — same rule shape as DashedInfluence vs basic Claim.
             if ($character->DashedCombat) continue;
 
-            if ($character instanceof _01178)
+            if ($character instanceof _01178 && ! $character->abilitiesAreBlanked())
             {
                 if (! $character->canChallenge($this)) continue;
             }
@@ -1924,7 +1924,7 @@ class Theah
             return false;
         }
 
-        if ($character instanceof _01178)
+        if ($character instanceof _01178 && ! $character->abilitiesAreBlanked())
         {
             if (! $character->canChallenge($this))
             {
@@ -2881,7 +2881,10 @@ class Theah
         }    
 
         //Special case for Carmella Vanessa Slavaggi, Mourad, and Rena Klingenhalter (with ready Weapon)
-        if ($character instanceof _01178 || $character instanceof _02003 || $character instanceof _01188 || ($character instanceof _01040 && $character->hasEngardeWeaponEquipped($this)))
+        if (
+            ! $character->abilitiesAreBlanked()
+            && ($character instanceof _01178 || $character instanceof _02003 || $character instanceof _01188 || ($character instanceof _01040 && $character->hasEngardeWeaponEquipped($this)))
+        )
         {
             if (! $character->canIntervene())
             {

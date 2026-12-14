@@ -836,6 +836,23 @@ class StatesTrait_Challenge_Test extends TestCase
                 Assert::same([$t->Id, $c->Id], [$wounds[0]->characterId, $wounds[0]->sourceId], 'target wounded, source is the dead challenger id');
                 Assert::same(2, $wounds[0]->wounds, 'capped by the last-known Combat');
             },
+
+            'stChallengeActionCheckCancelled: blanked Maryam does not cancel Defending Honor' => function () {
+                $game = new StatesTraitGame();
+                $maryam = $game->place(new _01186(), Game::LOCATION_CITY_DOCKS, 1);
+                $maryam->addCondition(Game::FATES_SILENCE_CONDITION);
+                $t = $game->place(new GenericCharacter('Target'), Game::LOCATION_CITY_DOCKS, 2);
+                $honor = $game->place(new _01078(), Game::LOCATION_HAND, 1);
+                $game->globals->set(Game::CURRENT_PLAYER, 1);
+                $game->globals->set(Game::CHOSEN_PERFORMER, $maryam->Id);
+                $game->globals->set(Game::CHOSEN_TARGET, $t->Id);
+                $game->globals->set(Game::TRANSITION_SOURCE_ID, $honor->Id);
+
+                $game->stChallengeActionCheckCancelled();
+
+                Assert::false($maryam->hasCondition(Game::MARYAM_BENU_PLEROMA_ABILITY_USED), 'ability not spent');
+                Assert::same(['notCancelled'], $game->gamestate->transitions, 'challenge proceeds');
+            },
         ];
     }
 }

@@ -54,6 +54,13 @@ class _04011 extends Character implements IHasActions
     {
         $discount = parent::getParleyDiscount($theah, $performer, $parleying, $explanations);
 
+        // WHY: Fate's Silence blanks the text box — direct getter overrides bypass Theah's
+        // event-dispatch skip, so guard the printed recruit penalty explicitly.
+        if ($this->abilitiesAreBlanked())
+        {
+            return $discount;
+        }
+
         // WHY: Italic En Garde = Engaged=false precondition (Astrid _04cd04). Recruit cost
         // flows only through getParleyDiscount — negative discount = +1 cost (Makepeace shape).
         // Opposing = enemy controller + same location; cardInCity blocks Home-string false positives.

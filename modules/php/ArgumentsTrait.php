@@ -677,7 +677,7 @@ trait ArgumentsTrait
             if ($character->DashedCombat) continue;
 
             //Special case for Carmella Vanessa Slavaggi
-            if ($character instanceof _01178)
+            if ($character instanceof _01178 && ! $character->abilitiesAreBlanked())
             {
                 if (! $character->canChallenge($this->theah)) continue;
             }
@@ -817,16 +817,16 @@ trait ArgumentsTrait
         foreach ($charactersAtLocation as $character)
         {
             //Special case for Carmella Vanessa Slavaggi
-            if ($character instanceof _01178)
+            if ($character instanceof _01178 && ! $character->abilitiesAreBlanked())
             {
                 if (! $character->canIntervene()) continue;
             }
             //Special case for Rena Klingenhalter: can intervene while engaged if she has a ready Weapon equipped
-            else if ($character instanceof _01040 && $character->hasEngardeWeaponEquipped($this->theah))
+            else if ($character instanceof _01040 && ! $character->abilitiesAreBlanked() && $character->hasEngardeWeaponEquipped($this->theah))
             {
                 if (! $character->canIntervene()) continue;
             }
-            else if ($character instanceof _01188)
+            else if ($character instanceof _01188 && ! $character->abilitiesAreBlanked())
             {
                 // Vladislav can intervene while engaged
             }

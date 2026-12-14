@@ -47,6 +47,13 @@ class _01010 extends Character implements IHasTechniques
     {
         $count = parent::getNumberOfGambleCardsToReveal($theah, $actor, $explanations);
 
+        // WHY: Fate's Silence blanks the text box — direct getter overrides bypass Theah's
+        // event-dispatch skip, so guard the printed gamble bonus explicitly.
+        if ($this->abilitiesAreBlanked())
+        {
+            return $count;
+        }
+
         if ($actor->Id == $this->Id)
         {
             $count += 1;

@@ -190,6 +190,27 @@ class Card_04cd02_Test extends TestCase
                 $world->fireOn($jack, $self);
                 Assert::false($jack->hasTrait('Pirate'), 'he left, ally is still at the docks');
             },
+
+            'Fate\'s Silence clears copied traits on blank and re-syncs them on unblank' => function () {
+                $world = new TestWorld();
+                $jack = $world->placeCharacter(new _04cd02(), Game::LOCATION_CITY_DOCKS, 1);
+                $ally = $world->placeCharacter(new GenericCharacter('Ally', ['Diplomat']), Game::LOCATION_CITY_DOCKS, 1);
+                $recruited = new EventCharacterRecruited();
+                $recruited->characterId = $ally->Id;
+                $recruited->playerId = 1;
+                $world->fireOn($jack, $recruited);
+                Assert::true($jack->hasTrait('Diplomat'), 'copied before silence');
+
+                $jack->addCondition(Game::FATES_SILENCE_CONDITION);
+                $jack->onAbilitiesBlanked($world->theah);
+                Assert::false($jack->hasTrait('Diplomat'), 'cleared on blank');
+                Assert::same([], $jack->CopiedTraits, 'CopiedTraits emptied');
+
+                $jack->removeCondition(Game::FATES_SILENCE_CONDITION);
+                $jack->onAbilitiesUnblanked($world->theah);
+                Assert::true($jack->hasTrait('Diplomat'), 'restored on unblank');
+                Assert::same(['Diplomat'], $jack->CopiedTraits, 'CopiedTraits rebuilt');
+            },
         ];
     }
 }

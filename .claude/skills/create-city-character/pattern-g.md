@@ -23,6 +23,13 @@ public function getInfluencePressureValue(Theah $theah, string $location): int
 {
     $value = parent::getInfluencePressureValue($theah, $location);
 
+    // WHY: Fate's Silence blanks the text box — direct getter overrides bypass Theah's
+    // event-dispatch skip, so guard the printed pressure bonus explicitly.
+    if ($this->abilitiesAreBlanked())
+    {
+        return $value;
+    }
+
     $pressuringPlayerId = (int) $theah->game->globals->get(Game::PRESSURING_PLAYER, 0);
     if (
         ! $this->Engaged

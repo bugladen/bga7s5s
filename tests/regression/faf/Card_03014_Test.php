@@ -82,6 +82,15 @@ class Card_03014_Test extends TestCase
                 $kaspar->eventCheck($unowned);
                 Assert::same(1, $unowned->wounds, 'uncontrolled source');
             },
+
+            'canBeWoundedByOpponentAbilities lifts while blanked by Fate\'s Silence' => function () {
+                $kaspar = new _03014();
+                Assert::false($kaspar->canBeWoundedByOpponentAbilities(), 'blocked unblanked');
+                $kaspar->addCondition(Game::FATES_SILENCE_CONDITION);
+                Assert::true($kaspar->canBeWoundedByOpponentAbilities(), 'allowed when blanked');
+                $kaspar->removeCondition(Game::FATES_SILENCE_CONDITION);
+                Assert::false($kaspar->canBeWoundedByOpponentAbilities(), 'blocked again');
+            },
         ];
     }
 }

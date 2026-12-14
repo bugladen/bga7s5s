@@ -648,6 +648,30 @@ class FrameworkActions_Challenge_Test extends TestCase
                 $weapon->Engaged = true;
                 $game->actHighDramaChallengeActionIntervene($rena->Id);
                 Assert::count(1, $game->queued(EventCardEngaged::class), 'ordinary engage');
+
+                // blanked Rena with an en garde weapon also engages normally (and cannot intervene engaged)
+                [$game] = $this->challengeScene();
+                $rena = $game->place(new _01040(), Game::LOCATION_CITY_DOCKS, 2);
+                $weapon = $game->place(new GenericAttachment('Rapier'), Game::LOCATION_CITY_DOCKS, 2);
+                $weapon->Traits = ['Weapon'];
+                $rena->Attachments = [$weapon->Id];
+                $rena->addCondition(Game::FATES_SILENCE_CONDITION);
+                $game->actHighDramaChallengeActionIntervene($rena->Id);
+                Assert::count(1, $game->queued(EventCardEngaged::class), 'blanked Rena engages normally');
+            },
+
+            'actHighDramaChallengeActionIntervene: blanked Odette does not waive engage for an intervening Musketeer' => function () {
+                $game = new FrameworkActionsGame();
+                $challenger = $game->place(new GenericCharacter('Challenger'), Game::LOCATION_CITY_DOCKS, 1);
+                $odette = $game->place(new _01062(), Game::LOCATION_CITY_DOCKS, 2);
+                $odette->addCondition(Game::FATES_SILENCE_CONDITION);
+                $musketeer = $game->place(new GenericCharacter('Musketeer', ['Musketeer']), Game::LOCATION_CITY_DOCKS, 2);
+                $game->globals->set(Game::CHOSEN_PERFORMER, $challenger->Id);
+                $game->globals->set(Game::CHALLENGE_TYPE, Game::NORMAL_CHALLENGE_TYPE);
+                $game->globals->set(Game::CHOSEN_TARGET, $odette->Id);
+
+                $game->actHighDramaChallengeActionIntervene($musketeer->Id);
+                Assert::count(1, $game->queued(EventCardEngaged::class), 'Musketeer engages when Odette is blanked');
             },
         ];
     }

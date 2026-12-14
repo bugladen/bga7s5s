@@ -244,9 +244,31 @@ class _01089 extends Leader implements IHasReactions
         $this->IsUpdated = true;
     }
 
+    // WHY: Consistency for future Leader blanking — clear any stamped -1 Finesse aura.
+    public function onAbilitiesBlanked(Theah $theah): void
+    {
+        if ($this->AffectedCharacterId > 0)
+        {
+            $affectedCharacter = $theah->getCharacterById($this->AffectedCharacterId);
+            if ($affectedCharacter !== null && ! $theah->game->characterIsInDiscardOrLocker($affectedCharacter))
+            {
+                $this->raiseFinesse($affectedCharacter, $theah);
+            }
+
+            $this->AffectedCharacterId = 0;
+            $this->FinessePenaltyAbsorbed = false;
+            $this->IsUpdated = true;
+        }
+    }
+
     public function handleEvent(Event $event)
     {
         parent::handleEvent($event);
+
+        if ($this->abilitiesAreBlanked())
+        {
+            return;
+        }
 
         // WHY: Adversaries begin at Accept/Intervene — not at DuelStarted. Finesse-challenge
         // threat (GenerateChallengeThreat) runs after Accept in the same events drain, so

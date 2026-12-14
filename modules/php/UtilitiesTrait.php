@@ -1459,7 +1459,7 @@ trait UtilitiesTrait
         // Standing labels must recompute that condition from the board.
         $solomoniaControllerId = null;
         foreach ($this->theah->getCharactersAtLocation(Game::LOCATION_CITY_FORUM) as $character) {
-            if ($character instanceof _02044 && $character->isControlled()) {
+            if ($character instanceof _02044 && $character->isControlled() && ! $character->abilitiesAreBlanked()) {
                 $solomoniaControllerId = (int) $character->ControllerId;
                 break;
             }
@@ -1474,7 +1474,7 @@ trait UtilitiesTrait
         $constanzoControllerIds = [];
         foreach ($players as $playerId => $_) {
             $leader = $this->theah->getLeaderByPlayerId((int) $playerId);
-            if ($leader instanceof _01006 && $leader->isControlled()) {
+            if ($leader instanceof _01006 && $leader->isControlled() && ! $leader->abilitiesAreBlanked()) {
                 $constanzoControllerIds[] = (int) $playerId;
             }
         }
@@ -1527,7 +1527,7 @@ trait UtilitiesTrait
             // WHY: Valeri Covert +2 only applies mid-pressure via VALERI_PRESSURE_TYPE.
             // Standing Influence labels must recompute: Valeri at this location + uncontrolled.
             foreach ($this->theah->getCharactersAtLocation($location->Name) as $character) {
-                if (! ($character instanceof _05DabneyUS01) || ! $character->isControlled()) {
+                if (! ($character instanceof _05DabneyUS01) || ! $character->isControlled() || $character->abilitiesAreBlanked()) {
                     continue;
                 }
                 if ($location->isControlled()) {
@@ -1542,7 +1542,7 @@ trait UtilitiesTrait
             // WHY: Orel +1 mid-pressure via OREL_PRESSURE_TYPE — standing chips recompute
             // without uncontrolled gate (not Covert). Win-ties is mid-pressure only.
             foreach ($this->theah->getCharactersAtLocation($location->Name) as $character) {
-                if (! ($character instanceof _05Orel) || ! $character->isControlled()) {
+                if (! ($character instanceof _05Orel) || ! $character->isControlled() || $character->abilitiesAreBlanked()) {
                     continue;
                 }
                 $controllerId = (int) $character->ControllerId;

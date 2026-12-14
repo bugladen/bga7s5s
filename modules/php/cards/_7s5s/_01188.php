@@ -54,6 +54,10 @@ class _01188 extends CityCharacter
         if (!parent::canIntervene())
             return false;
 
+        // WHY: Fate's Silence blanks "Vladislav may intervene even while engaged."
+        if ($this->abilitiesAreBlanked())
+            return ! $this->Engaged;
+
         return true;
     }
 

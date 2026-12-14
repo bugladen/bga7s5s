@@ -81,6 +81,33 @@ class Card_04033_Test extends TestCase
                 $world->fireOn($iago, $started);
                 Assert::false($iago->DuelTraitsApplied, 'uncontrolled');
             },
+
+            'Fate\'s Silence clears duel traits on blank and restores them on unblank if still in duel' => function () {
+                $world = new TestWorld();
+                $iago = $world->placeCharacter(new _04033(), Game::LOCATION_CITY_DOCKS, 1);
+                $other = $world->placeCharacter(new GenericCharacter('Other'), Game::LOCATION_CITY_DOCKS, 2);
+
+                $started = new EventDuelStarted();
+                $started->challengerId = $iago->Id;
+                $started->defenderId = $other->Id;
+                $world->fireOn($iago, $started);
+                Assert::true($iago->hasTrait('Pirate'), 'pirate before silence');
+                Assert::true($iago->hasTrait('Scoundrel'), 'scoundrel before silence');
+
+                $iago->addCondition(Game::FATES_SILENCE_CONDITION);
+                $iago->onAbilitiesBlanked($world->theah);
+                Assert::false($iago->hasTrait('Pirate'), 'pirate cleared');
+                Assert::false($iago->hasTrait('Scoundrel'), 'scoundrel cleared');
+                Assert::false($iago->DuelTraitsApplied, 'flag cleared');
+
+                $world->game->globals->set(Game::IN_DUEL, true);
+                $iago->addCondition(Game::DUEL_CHALLENGER);
+                $iago->removeCondition(Game::FATES_SILENCE_CONDITION);
+                $iago->onAbilitiesUnblanked($world->theah);
+                Assert::true($iago->hasTrait('Pirate'), 'pirate restored');
+                Assert::true($iago->hasTrait('Scoundrel'), 'scoundrel restored');
+                Assert::true($iago->DuelTraitsApplied, 'flag restored');
+            },
         ];
     }
 }

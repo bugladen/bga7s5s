@@ -137,6 +137,20 @@ class UtilitiesTrait_LocationInfluence_Test extends TestCase
                 Assert::same($without + 1, $with, 'orel +1 even while controlled');
             },
 
+            'blanked Solomonia and blanked Orel do not add standing Influence chips' => function () {
+                $host = $this->host();
+                $solomonia = $host->place(new _02044(), Game::LOCATION_CITY_FORUM, 1);
+                Assert::same(1, $this->influenceFor($host->getLocationInfluenceTotalsData(), Game::LOCATION_CITY_DOCKS, 1), 'Solomonia +1 adjacent');
+                $solomonia->addCondition(Game::FATES_SILENCE_CONDITION);
+                Assert::same(0, $this->influenceFor($host->getLocationInfluenceTotalsData(), Game::LOCATION_CITY_DOCKS, 1), 'blanked Solomonia 0');
+
+                $host2 = $this->host();
+                $orel = $host2->place(new _05Orel(), Game::LOCATION_CITY_DOCKS, 1);
+                Assert::same(1, $this->influenceFor($host2->getLocationInfluenceTotalsData(), Game::LOCATION_CITY_DOCKS, 1), 'Orel +1');
+                $orel->addCondition(Game::FATES_SILENCE_CONDITION);
+                Assert::same(0, $this->influenceFor($host2->getLocationInfluenceTotalsData(), Game::LOCATION_CITY_DOCKS, 1), 'blanked Orel 0');
+            },
+
             'notifyLocationInfluenceTotals emits the computed map' => function () {
                 $host = $this->host();
                 $host->place(new GenericCharacter('A'), Game::LOCATION_CITY_DOCKS, 1);

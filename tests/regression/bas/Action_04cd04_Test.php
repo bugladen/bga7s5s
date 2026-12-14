@@ -70,6 +70,11 @@ class Action_04cd04_Test extends TestCase
                 $world->theah->setLocationCanBecomeUncontrolled(Game::LOCATION_CITY_FORUM, true);
                 $world->theah->setLocationController(Game::LOCATION_CITY_FORUM, 2);
                 Assert::true($action->isAvailableToPlayer(1, $world->theah), 'home origin');
+
+                $astrid->addCondition(Game::FATES_SILENCE_CONDITION);
+                Assert::false($action->isAvailableToPlayer(1, $world->theah), 'blanked by silence');
+                $astrid->removeCondition(Game::FATES_SILENCE_CONDITION);
+                Assert::true($action->isAvailableToPlayer(1, $world->theah), 'unblanked');
             },
 
             'trigger opens the choice for the triggering player' => function () {

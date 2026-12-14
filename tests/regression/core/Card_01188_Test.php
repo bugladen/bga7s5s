@@ -105,6 +105,18 @@ class Card_01188_Test extends TestCase
                 Assert::false($vlad->HasIntervened, 'cleared');
                 Assert::true($vlad->IsUpdated, 'dirty');
             },
+
+            'blanked Vladislav cannot intervene while engaged' => function () {
+                $world = new TestWorld();
+                $vlad = $world->placeCharacter(new _01188(), Game::LOCATION_CITY_DOCKS, 1);
+                $vlad->Engaged = true;
+                $vlad->addCondition(Game::FATES_SILENCE_CONDITION);
+
+                Assert::false($vlad->canIntervene(), 'engaged blocked');
+
+                $vlad->Engaged = false;
+                Assert::true($vlad->canIntervene(), 'en garde allowed');
+            },
         ];
     }
 }

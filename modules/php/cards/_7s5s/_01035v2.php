@@ -60,6 +60,11 @@ class _01035v2 extends Leader implements IHasActions, IHasReactions
     {
         $discount = parent::getParleyDiscount($theah, $performer, $parleying, $explanations);
 
+        if ($this->abilitiesAreBlanked())
+        {
+            return $discount;
+        }
+
         // WHY: The City Reaction's +2 is still a parley discount (Influence already
         // reduces the cost). stRecruitComputeDiscount overwrites Game::DISCOUNT after
         // the reaction window, so the accepted reaction arms a flag this method reads.

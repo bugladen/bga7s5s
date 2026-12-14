@@ -588,6 +588,25 @@ class StatesTrait_DuelEnd_Test extends TestCase
                 Assert::same([$weapon->Id], array_map(fn($e) => $e->cardId, $game->queued(EventCardDiscardedFromHand::class)), 'discarded');
             },
 
+            'stDuelEnd discards Terrell attachments while he is blanked by Fate\'s Silence' => function () {
+                $game = new StatesTraitGame();
+                $terrell = $game->place(new _01042(), Game::LOCATION_CITY_DOCKS, 1);
+                $terrell->addCondition(Game::FATES_SILENCE_CONDITION);
+                $foe = $game->place(new GenericCharacter('Foe'), Game::LOCATION_CITY_DOCKS, 2);
+                $game->globals->set(Game::DUEL_ID, 5);
+                $game->duelRow = [
+                    'challenging_player_id' => 1, 'challenger_id' => $terrell->Id,
+                    'defending_player_id' => 2, 'defender_id' => $foe->Id,
+                ];
+                $weapon = $game->place(new GenericAttachment('His weapon'), Game::LOCATION_DUELING_LINE, 1);
+                $game->duelingLineRows = [['id' => $weapon->Id]];
+
+                $game->stDuelEnd();
+
+                Assert::count(0, $game->queued(EventCardAddedToHand::class), 'nothing returned when blanked');
+                Assert::same([$weapon->Id], array_map(fn($e) => $e->cardId, $game->queued(EventCardDiscardedFromHand::class)), 'discarded when blanked');
+            },
+
             // WHY: Challenge Technique Used must not stick across duels (Sabre +1 Thrust report).
             // stDuelEnd safety-net clears ResetOnDuelEnd Techniques on participants + attachments
             // even before EventDuelEnd is drained.

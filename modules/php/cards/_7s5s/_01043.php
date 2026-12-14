@@ -70,7 +70,7 @@ class _01043 extends Character
     // Add new entries here when adding cards whose abilities check for Mercenary via $queryCard.
     public function hasTrait(string $trait, ?Card $queryCard = null): bool
     {
-        if ($trait == "Mercenary")
+        if ($trait == "Mercenary" && ! $this->abilitiesAreBlanked())
         {
             return
             (

@@ -51,6 +51,22 @@ class Card_04cd04_Test extends TestCase
                 $world->game->globals->set(Game::PRESSURING_PLAYER, 0);
                 Assert::same(2, $astrid->getInfluencePressureValue($world->theah, Game::LOCATION_CITY_DOCKS), 'cleared');
             },
+
+            // WHY: Fate's Silence blanks the text box; direct pressure-value override
+            // bypasses Theah's handleEvent skip and must check abilitiesAreBlanked.
+            'gains no bonus while text box is blanked by Fate\'s Silence' => function () {
+                $world = new TestWorld();
+                $astrid = $world->placeCharacter(new _04cd04(), Game::LOCATION_CITY_DOCKS, 1);
+                $world->game->globals->set(Game::PRESSURING_PLAYER, 2);
+
+                Assert::same(3, $astrid->getInfluencePressureValue($world->theah, Game::LOCATION_CITY_DOCKS), 'before silence');
+
+                $astrid->addCondition(Game::FATES_SILENCE_CONDITION);
+                Assert::same(2, $astrid->getInfluencePressureValue($world->theah, Game::LOCATION_CITY_DOCKS), 'blanked');
+
+                $astrid->removeCondition(Game::FATES_SILENCE_CONDITION);
+                Assert::same(3, $astrid->getInfluencePressureValue($world->theah, Game::LOCATION_CITY_DOCKS), 'restored');
+            },
         ];
     }
 }

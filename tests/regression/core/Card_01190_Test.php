@@ -167,6 +167,37 @@ class Card_01190_Test extends TestCase
                 }
                 Assert::false($threw, 'engaged skips gate');
             },
+
+            'Fate\'s Silence lifts canChallenge ban and Combat cap, then restores cap on unblank' => function () {
+                $world = new TestWorld();
+                $sigurd = $world->placeCharacter(new _01190(), Game::LOCATION_CITY_DOCKS, 1);
+                $att = $world->placeCard(new TestCombatAttachment_01190(2), Game::LOCATION_CITY_DOCKS, 1);
+                $sigurd->addAttachment($world->theah, $att);
+                Assert::same(2, $sigurd->ModifiedCombat, 'capped before silence');
+                Assert::false($sigurd->canChallenge($world->theah), 'cannot challenge before silence');
+
+                $sigurd->addCondition(Game::FATES_SILENCE_CONDITION);
+                Assert::true($sigurd->canChallenge($world->theah), 'can challenge when blanked');
+
+                $sigurd->onAbilitiesBlanked($world->theah);
+                $events = $world->theah->queuedOfType(EventCharacterCombatModified::class);
+                Assert::count(1, $events, 'uncapped event queued');
+                Assert::same(4, $events[0]->NewCombat, 'restored uncapped combat');
+
+                // Equipping another +1 attachment while blanked does not cap
+                $sigurd->ModifiedCombat = 4;
+                $att2 = $world->placeCard(new TestCombatAttachment_01190(1), Game::LOCATION_CITY_DOCKS, 1);
+                $sigurd->addAttachment($world->theah, $att2);
+                Assert::same(5, $sigurd->ModifiedCombat, 'uncapped while blanked');
+
+                // Unblanking re-caps back to base Combat
+                $world->theah->takeQueuedEvents();
+                $sigurd->removeCondition(Game::FATES_SILENCE_CONDITION);
+                $sigurd->onAbilitiesUnblanked($world->theah);
+                $reEvents = $world->theah->queuedOfType(EventCharacterCombatModified::class);
+                Assert::count(1, $reEvents, 'recap event queued');
+                Assert::same(2, $reEvents[0]->NewCombat, 'recapped to base');
+            },
         ];
     }
 }

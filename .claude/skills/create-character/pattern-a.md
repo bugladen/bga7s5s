@@ -47,21 +47,25 @@ WHY `characterIsInDiscardOrLocker` and not just `isControlled()`:
 
 Apply the same check on any Character ability that triggers off phase events.
 
-### Fate's Silence blanking — stamped passives MUST clear/re-assert
+### Fate's Silence blanking — ALL passive shapes MUST support blanking
 
-Fate's Silence (`_04008`) stamps `FATES_SILENCE_CONDITION` on the equipped character. While blanked, Theah skips polymorphic `handleEvent` / `eventCheck` and runs only `handleCoreCharacterEvent` / `eventCheckCore`. That stops *new* applications of text-box passives — it does **not** undo Modified* / conditions / Technique grants already stamped on self or others.
+Fate's Silence (`_04008`) stamps `FATES_SILENCE_CONDITION` on the equipped character (`$character->abilitiesAreBlanked()`). While blanked, Theah skips polymorphic `handleEvent` / `eventCheck` and runs only `handleCoreCharacterEvent` / `eventCheckCore`. That stops *new* event-driven passive triggers — it does **not** automatically blank:
 
-**Required whenever a Character/Leader passive leaves lasting state** (Modified Combat/Finesse/Influence/Resolve, `Game::*_CONDITION` on another card, `$BuffedIds` / `$AffectedCharacterId`, Technique grants, duel-line bonuses, dusk Resolve penalties, Weapon-equip buffers, etc.):
+1. **Direct method overrides** on the `Character` / `Leader` subclass (`getInfluencePressureValue`, `getEquipDiscount`, `getParleyDiscount`, `getNumberOfGambleCardsToReveal`, `hasTrait`, `countsAsEquippedWithRangedWeapon`, `canChallenge`, `canIntervene`, `canBeWoundedByOpponentAbilities`, `canReceiveAttachments`, `canPerformRiskAndSchemeAbilities`, `addAttachment`/`removeAttachment` stat caps):
+   - Always guard with `$this->abilitiesAreBlanked()` (return `parent::...` / base `$value` / lift ban / drop exception).
+   - Exception: `canEnterApproachDeck()` stays always-`false` for structural deck bans (`_02032`, `_05Orel`, `_05Volk`, `_05Steward`, `_05Retainer`, `_05Timebomb`).
+2. **Stamped passives that leave lasting state** (`Modified*` stats, traits via `addTrait`, `Game::*_CONDITION` on another card, `$BuffedIds` / `$AffectedCharacterId` / `$CopiedTraits` / `$DuelTraitsApplied`, Technique grants, duel-line bonuses, dusk Resolve penalties, Weapon-equip buffers, Combat caps):
+   - Override `onAbilitiesBlanked(Theah $theah)` — clear every stamp this card currently holds (same helpers as leave-play / scope-exit).
+   - Override `onAbilitiesUnblanked(Theah $theah)` — recompute and re-apply if the printed condition still holds (skip if `$this->IsDying` or in discard/locker).
+   - Defensive guard: early-return the passive body when `$this->abilitiesAreBlanked()` (Theah already skips `handleEvent`; Card's early-return still lets subclasses run after `parent::handleEvent`).
+3. **Framework `instanceof` checks** (`StatesTrait`, `ArgumentsTrait`, `FrameworkActionsTrait`, `UtilitiesTrait`, `Theah` — e.g. standing Influence chips, engaged-intervene/challenge exceptions, duel-end rules):
+   - Always require `! $character->abilitiesAreBlanked()`.
 
-1. Override `onAbilitiesBlanked(Theah $theah)` — clear every stamp this card currently holds (same helpers as leave-play / scope-exit).
-2. Override `onAbilitiesUnblanked(Theah $theah)` — recompute and re-apply if the printed condition still holds.
-3. Optional defense: early-return the passive body when `$this->abilitiesAreBlanked()` (Theah should already skip `handleEvent`; Card's early-return still lets subclasses run after `parent::handleEvent`).
+`_04008_Silence` calls `onAbilitiesBlanked` / `onAbilitiesUnblanked` immediately after add/remove of `FATES_SILENCE_CONDITION`. Default `Character` hooks are empty — **silence does not know about Giacinto/Danilo/etc.** Leaders are out of Silence's equip range (non-Leader only) but still guard overrides and implement the hooks for consistency / future blanking sources. Always add a `FATES_SILENCE_CONDITION` regression test for new passives.
 
-`_04008_Silence` calls these hooks immediately after add/remove of `FATES_SILENCE_CONDITION`. Default `Character` hooks are empty — **silence does not know about Giacinto/Danilo/etc.** Leaders are out of Silence's equip range (non-Leader only) but still implement the hooks if they stamp lasting state (future blanking sources / consistency).
+WHY not "skip handleEvent is enough": Giacinto's −1 Influence was already stamped before Silence equipped; Astrid's `getInfluencePressureValue` and Makepeace's `getEquipDiscount` bypass `handleEvent` entirely; Terrell's `StatesTrait` `instanceof` hook ran without consulting `abilitiesAreBlanked()`.
 
-WHY not "skip handleEvent is enough": Giacinto's −1 Influence was already on opposing Sorcerers before Silence equipped; skipping his passive left the stamp live.
-
-References: `_04032` Giacinto (stamp-on-others); Technique grant auras `_01067` Jean / `_01063` Bastien / `_03051` Yepikhodov / `_02022` Stranahan / `_05Cooper` Vissenta; Risk Pattern E.3 (`create-risk/pattern-e.md`); hooks on `Character::onAbilitiesBlanked` / `onAbilitiesUnblanked`.
+References: `_04032` Giacinto (stamp-on-others); `_04cd04` Astrid / `_01094` Aníbal / `_01092` Makepeace / `_01010` Sarafina / `_03014` Kaspar / `_01190` Sigurd (direct overrides); `_01009` Cirilo / `_04cd02` Jack / `_04033` Iago (trait stamps); Technique grant auras `_01067` Jean / `_01063` Bastien / `_03051` Yepikhodov / `_02022` Stranahan / `_05Cooper` Vissenta; Risk Pattern E.3 (`create-risk/pattern-e.md`); hooks on `Character::onAbilitiesBlanked` / `onAbilitiesUnblanked`.
 
 ### Gambled combat-card stat bonus
 

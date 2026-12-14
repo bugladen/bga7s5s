@@ -61,6 +61,13 @@ class _03cd01 extends CityCharacter implements IHasActions
 
     public function canIntervene(): bool
     {
+        // WHY: Fate's Silence blanks "Penya cannot intervene" — fall back to normal
+        // Character::canIntervene() (controlled check) while blanked.
+        if ($this->abilitiesAreBlanked())
+        {
+            return parent::canIntervene();
+        }
+
         return false;
     }
 

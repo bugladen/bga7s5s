@@ -43,6 +43,11 @@ class Card_01043_Test extends TestCase
                 Assert::true($uwe->hasTrait('Mercenary', new _01039()), 'Philip');
                 Assert::true($uwe->hasTrait('Mercenary', new _01051()), '01051');
                 Assert::false($uwe->hasTrait('Mercenary', new GenericCharacter('Other')), 'other query');
+
+                $uwe->addCondition(Game::FATES_SILENCE_CONDITION);
+                Assert::false($uwe->hasTrait('Mercenary', new _01036()), 'blanked Daniella');
+                Assert::false($uwe->hasTrait('Mercenary', new _01039()), 'blanked Philip');
+                Assert::false($uwe->hasTrait('Mercenary', new _01051()), 'blanked 01051');
             },
 
             'combat cards gain +1 Thrust vs Sorcerer adversary' => function () {

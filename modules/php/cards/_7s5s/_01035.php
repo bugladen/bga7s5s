@@ -52,6 +52,11 @@ class _01035 extends Leader implements IHasActions
     {
         $discount = parent::getParleyDiscount($theah, $performer, $parleying, $explanations);
 
+        if ($this->abilitiesAreBlanked())
+        {
+            return $discount;
+        }
+
         if ($performer->Id == $this->Id && $parleying)
         {
             $discount += 2;

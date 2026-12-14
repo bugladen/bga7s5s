@@ -57,6 +57,13 @@ class _04cd04 extends CityCharacter implements IHasActions
     {
         $value = parent::getInfluencePressureValue($theah, $location);
 
+        // WHY: Fate's Silence blanks the text box — direct getter overrides bypass Theah's
+        // event-dispatch skip, so guard the printed pressure bonus explicitly.
+        if ($this->abilitiesAreBlanked())
+        {
+            return $value;
+        }
+
         // WHY: Italic En Garde is a precondition (Engaged=false). Opponent-initiated only
         // via PRESSURING_PLAYER. This hook is only called when Influence is a pressure
         // stat — Combat/Finesse pressures never see the bonus (do not also override

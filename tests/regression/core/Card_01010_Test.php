@@ -60,6 +60,15 @@ class Card_01010_Test extends TestCase
             'state constant for technique choose' => function () {
                 Assert::same(52101010, States::DUEL_CHOOSE_TECHNIQUE_01010, 'state id');
             },
+
+            'gambling while blanked by Fate\'s Silence does not reveal an extra card' => function () {
+                $world = new TestWorld();
+                $sarafina = $world->placeCharacter(new _01010(), Game::LOCATION_CITY_DOCKS, 1);
+                $sarafina->addCondition(Game::FATES_SILENCE_CONDITION);
+                $explanations = [];
+                Assert::same(0, $sarafina->getNumberOfGambleCardsToReveal($world->theah, $sarafina, $explanations), 'blanked');
+                Assert::count(0, $explanations, 'no explanation');
+            },
         ];
     }
 }

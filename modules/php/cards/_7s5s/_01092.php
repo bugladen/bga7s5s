@@ -50,6 +50,13 @@ class _01092 extends Character implements IHasActions
     {
         $discount = parent::getEquipDiscount($theah, $performer, $attachment, $explanations);
 
+        // WHY: Fate's Silence blanks the text box — direct getter overrides bypass Theah's
+        // event-dispatch skip, so guard the printed equip penalty explicitly.
+        if ($this->abilitiesAreBlanked())
+        {
+            return $discount;
+        }
+
         if ($performer->isNotControlledByPlayer($this->ControllerId) && $performer->Location == $this->Location && $theah->cardInCity($performer))
         {
             $discount -= 1;

@@ -193,9 +193,29 @@ class _04cd02 extends CityCharacter
         $this->IsUpdated = true;
     }
 
+    // WHY: Fate's Silence skips handleEvent — copied traits would stay stamped on Jack.
+    public function onAbilitiesBlanked(Theah $theah): void
+    {
+        $this->clearCopiedTraits($theah->game);
+    }
+
+    public function onAbilitiesUnblanked(Theah $theah): void
+    {
+        if ($this->IsDying || ! $this->isControlled() || $theah->game->characterIsInDiscardOrLocker($this))
+        {
+            return;
+        }
+        $this->updateCopiedTraits($theah, $this->Location);
+    }
+
     public function handleEvent(Event $event)
     {
         parent::handleEvent($event);
+
+        if ($this->abilitiesAreBlanked())
+        {
+            return;
+        }
 
         // Passive only applies while Jack is controlled (in play), not while sitting
         // as an available Mercenary in the city deck.

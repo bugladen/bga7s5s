@@ -49,6 +49,17 @@ class Card_04011_Test extends TestCase
                 $foe->ControllerId = 1;
                 Assert::same(0, $hans->getParleyDiscount($world->theah, $foe, true, $explanations), 'his own performer');
             },
+
+            'blanked Hans does not tax opposing recruiters' => function () {
+                $world = new TestWorld();
+                $hans = $world->placeCharacter(new _04011(), Game::LOCATION_CITY_DOCKS, 1);
+                $foe = $world->placeCharacter(new GenericCharacter('Foe'), Game::LOCATION_CITY_DOCKS, 2);
+                $hans->addCondition(Game::FATES_SILENCE_CONDITION);
+                $explanations = [];
+
+                Assert::same(0, $hans->getParleyDiscount($world->theah, $foe, true, $explanations), 'blanked');
+                Assert::count(0, $explanations, 'no explanation');
+            },
         ];
     }
 }

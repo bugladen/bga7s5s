@@ -96,6 +96,20 @@ class Card_01094_Test extends TestCase
                 Assert::same($anibal->ModifiedFinesse, $anibal->getFinessePressureValue($world->theah, Game::LOCATION_CITY_DOCKS), 'Finesse');
                 Assert::same($anibal->ModifiedResolve, $anibal->getResolvePressureValue($world->theah, Game::LOCATION_CITY_DOCKS), 'Resolve');
             },
+
+            'pressure Influence gets no bonus while text box is blanked by Fate\'s Silence' => function () {
+                $world = new TestWorld();
+                $anibal = $world->placeCharacter(new _01094(), Game::LOCATION_CITY_DOCKS, 1);
+                $world->theah->setLocationRenown(Game::LOCATION_CITY_DOCKS, 0);
+
+                Assert::same(4, $anibal->getInfluencePressureValue($world->theah, Game::LOCATION_CITY_DOCKS), 'before silence');
+
+                $anibal->addCondition(Game::FATES_SILENCE_CONDITION);
+                Assert::same(2, $anibal->getInfluencePressureValue($world->theah, Game::LOCATION_CITY_DOCKS), 'blanked');
+
+                $anibal->removeCondition(Game::FATES_SILENCE_CONDITION);
+                Assert::same(4, $anibal->getInfluencePressureValue($world->theah, Game::LOCATION_CITY_DOCKS), 'restored');
+            },
         ];
     }
 }

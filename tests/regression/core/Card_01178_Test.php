@@ -156,6 +156,21 @@ class Card_01178_Test extends TestCase
                 Assert::false($carmella->AbilityUsed, 'cleared');
                 Assert::false($carmella->hasCondition(Game::CARMELLA_ABILITY_USED), 'condition gone');
             },
+
+            'blanked Carmella cannot challenge or intervene while engaged' => function () {
+                $world = new TestWorld();
+                $carmella = $this->placed($world);
+                $carmella->Engaged = true;
+                $carmella->AbilityUsed = false;
+                $carmella->addCondition(Game::FATES_SILENCE_CONDITION);
+
+                Assert::false($carmella->canChallenge($world->theah), 'engaged challenge blocked');
+                Assert::false($carmella->canIntervene(), 'engaged intervene blocked');
+
+                $carmella->Engaged = false;
+                Assert::true($carmella->canChallenge($world->theah), 'en garde challenge still works');
+                Assert::true($carmella->canIntervene(), 'en garde intervene still works');
+            },
         ];
     }
 }

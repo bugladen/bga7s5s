@@ -86,6 +86,10 @@ public function resetCard()
 //   !shouldHave && in CopiedTraits → removeTrait + filter out
 ```
 
+### Fate's Silence blanking (mandatory for stamped passives)
+
+Theah skips `handleEvent` while `$this->abilitiesAreBlanked()` is true, which does **not** remove already-stamped traits or `Modified*` stats. Override `onAbilitiesBlanked(Theah $theah)` (clear every stamp this passive currently holds) and `onAbilitiesUnblanked(Theah $theah)` (recompute if still in play and not `$this->IsDying`), plus an early `if ($this->abilitiesAreBlanked()) return;` in `handleEvent`. See `_04cd02` (Jack Trades) and `.cursor/rules/passive-ability-blanking.mdc`.
+
 ### Stat-bonus specifics (Angeline)
 
 Queue `createCharacterInfluenceModifiedEvent` (or Combat/Finesse) from **base stat + bonus**, with a no-op gate:

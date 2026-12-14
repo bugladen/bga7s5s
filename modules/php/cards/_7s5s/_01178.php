@@ -54,6 +54,10 @@ class _01178 extends CityCharacter
         if (!parent::canChallenge($theah))
             return false;
 
+        // WHY: Fate's Silence blanks "may issue a challenge ... even while engaged".
+        if ($this->abilitiesAreBlanked())
+            return ! $this->Engaged;
+
         return ! $this->Engaged || ! $this->AbilityUsed;
     }
 
@@ -61,6 +65,10 @@ class _01178 extends CityCharacter
     {
         if (!parent::canIntervene())
             return false;
+
+        // WHY: Fate's Silence blanks "or intervene in one even while engaged".
+        if ($this->abilitiesAreBlanked())
+            return ! $this->Engaged;
 
         return ! $this->Engaged || ! $this->AbilityUsed;
     }

@@ -13,6 +13,7 @@ use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventCharacterDestroyed;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventCharacterMustered;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventCharacterRecruited;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventDuskEndOfDay;
+use Bga\Games\SeventhSeaCityOfFiveSails\theah\Theah;
 
 class _01009 extends Character implements IHasActions
 {
@@ -50,9 +51,65 @@ class _01009 extends Character implements IHasActions
         ];
     }
 
+    // WHY: Fate's Silence skips handleEvent — Brute stamped on controlled Mercenaries
+    // would stay active unless removed on blank and re-applied on unblank.
+    public function onAbilitiesBlanked(Theah $theah): void
+    {
+        if ($this->ControllerId == 0)
+        {
+            return;
+        }
+
+        $characters = $theah->getCharactersInPlayByPlayerId($this->ControllerId);
+        $characters = array_filter($characters, fn($character) => $character->hasTrait("Mercenary"));
+        $game = $theah->game;
+        foreach ($characters as $character)
+        {
+            if ($character->hasTrait("Brute") && ! in_array("Brute", $character->Traits, true))
+            {
+                $game->notify->all("message", clienttranslate('${owner_inject_code}: Removed [Brute] trait from ${character_inject_code}.'), [
+                    "owner_inject_code" => $this->getInjectCode(),
+                    "character_inject_code" => $character->getInjectCode(),
+                ]);
+                $character->removeTrait($game, "Brute");
+
+                $bruteEvent = EventFactory::createCharacterLostBruteEvent($this->ControllerId, $character->Id);
+                $theah->queueEvent($bruteEvent);
+            }
+        }
+    }
+
+    public function onAbilitiesUnblanked(Theah $theah): void
+    {
+        if ($this->IsDying || $this->ControllerId == 0 || $theah->game->characterIsInDiscardOrLocker($this))
+        {
+            return;
+        }
+
+        $characters = $theah->getCharactersInPlayByPlayerId($this->ControllerId);
+        $characters = array_filter($characters, fn($character) => $character->hasTrait("Mercenary"));
+        $game = $theah->game;
+        foreach ($characters as $character)
+        {
+            if (! $character->hasTrait("Brute"))
+            {
+                $game->notify->all("message", clienttranslate('${owner_inject_code}: Added [Brute] trait to ${character_inject_code}.'), [
+                    "owner_inject_code" => $this->getInjectCode(),
+                    "character_inject_code" => $character->getInjectCode(),
+                ]);
+                $character->addTrait($game, "Brute");
+            }
+        }
+    }
+
     public function handleEvent(Event $event)
     {
         parent::handleEvent($event);
+
+        if ($this->abilitiesAreBlanked())
+        {
+            return;
+        }
 
         if (($event instanceof EventApproachCharacterPlayed || $event instanceof EventCharacterMustered) && $event->characterId == $this->Id)
         {

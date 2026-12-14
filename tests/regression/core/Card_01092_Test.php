@@ -139,6 +139,16 @@ class Card_01092_Test extends TestCase
 
                 Assert::same(-2, $discount, 'each Makepeace adds +1');
             },
+
+            'blanked Makepeace does not tax opposing equippers' => function () {
+                $world = new TestWorld();
+                [$makepeace, , $foe, $hat] = $this->scene($world);
+                $makepeace->addCondition(Game::FATES_SILENCE_CONDITION);
+                $explanations = [];
+
+                Assert::same(0, $this->discount($world, $makepeace, $foe, $hat, $explanations), 'blanked');
+                Assert::count(0, $explanations, 'no explanation');
+            },
         ];
     }
 }

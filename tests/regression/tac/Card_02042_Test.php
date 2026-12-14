@@ -75,6 +75,17 @@ class Card_02042_Test extends TestCase
                 $ally = $world->placeCharacter(new GenericCharacter('Ally'), Game::LOCATION_HAND, 1);
                 Assert::same(0, $ivy->getNumberOfGambleCardsToReveal($world->theah, $ally, $explanations), 'not in city');
             },
+
+            'no extra card while blanked by Fate\'s Silence' => function () {
+                $world = new TestWorld();
+                $ivy = $world->placeCharacter(new _02042(), Game::LOCATION_CITY_DOCKS, 1);
+                $actor = $world->placeCharacter(new GenericCharacter('Ally'), Game::LOCATION_CITY_DOCKS, 1);
+                $ivy->addCondition(Game::FATES_SILENCE_CONDITION);
+
+                $explanations = [];
+                Assert::same(0, $ivy->getNumberOfGambleCardsToReveal($world->theah, $actor, $explanations), 'blanked');
+                Assert::count(0, $explanations, 'no explanation');
+            },
         ];
     }
 }

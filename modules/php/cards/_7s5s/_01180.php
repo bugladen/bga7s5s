@@ -56,6 +56,13 @@ class _01180 extends CityCharacter implements IHasActions
     {
         $discount = parent::getEquipDiscount($theah, $performer, $attachment, $explanations);
 
+        // WHY: Fate's Silence blanks the text box — direct getter overrides bypass Theah's
+        // event-dispatch skip, so guard the printed Artifact discount explicitly.
+        if ($this->abilitiesAreBlanked())
+        {
+            return $discount;
+        }
+
         //While equipping an Artifact to any of the controllers characters, Kaj Kousei gives a discount of 1
         if ($performer->ControllerId == $this->ControllerId && $attachment->hasTrait('Artifact'))
         {

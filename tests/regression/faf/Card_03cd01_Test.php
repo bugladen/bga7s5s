@@ -240,6 +240,18 @@ class Card_03cd01_Test extends TestCase
 
                 Assert::count(0, $world->game->deckShuffles, 'no shuffle');
             },
+
+            'canIntervene lifts when controlled and blanked by Fate\'s Silence' => function () {
+                $world = new TestWorld();
+                $penya = $world->placeCharacter(new _03cd01(), Game::LOCATION_CITY_DOCKS, 1);
+                Assert::false($penya->canIntervene(), 'blocked unblanked');
+
+                $penya->addCondition(Game::FATES_SILENCE_CONDITION);
+                Assert::true($penya->canIntervene(), 'allowed when blanked');
+
+                $penya->ControllerId = 0;
+                Assert::false($penya->canIntervene(), 'still requires control');
+            },
         ];
     }
 }

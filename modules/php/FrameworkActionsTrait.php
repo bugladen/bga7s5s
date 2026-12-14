@@ -1435,7 +1435,7 @@ trait FrameworkActionsTrait
         $performer = $this->theah->getCharacterById($id);
 
         //Special case for Carmella Vanessa Slavaggi
-        if ($performer instanceof _01178)
+        if ($performer instanceof _01178 && ! $performer->abilitiesAreBlanked())
         {
             if (! $performer->canChallenge($this->theah))
             {
@@ -1758,7 +1758,7 @@ trait FrameworkActionsTrait
         $engageRequired = true;
         //If Odette was the target, and intervening character is a Musketeer, they are not required to engage
         // WHY queryCard: Patricia/Uwe trait fiction only fires when the ability identifies itself.
-        if ($target instanceof _01062 && $character->hasTrait("Musketeer", $target))
+        if ($target instanceof _01062 && ! $target->abilitiesAreBlanked() && $character->hasTrait("Musketeer", $target))
         {
             $this->notifyAllPlayers("message", clienttranslate('${character_name} does not need to engage because they are a Musketeer intervening for Odette.'), [
                 "i18n" => ["character_name"],
@@ -1768,7 +1768,7 @@ trait FrameworkActionsTrait
             $engageRequired = false;
         }
         //Rena Klingenhalter: engagement is deferred to her reaction (engage weapon or engage self)
-        else if ($character instanceof _01040 && $character->hasEngardeWeaponEquipped($this->theah))
+        else if ($character instanceof _01040 && ! $character->abilitiesAreBlanked() && $character->hasEngardeWeaponEquipped($this->theah))
         {
             $engageRequired = false;
         }

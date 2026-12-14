@@ -1,0 +1,36 @@
+---
+description: Ensure Character/Leader passive abilities support Fate's Silence text-box blanking
+globs: ["**/cards/**/*.php", "**/modules/php/*.php", "**/theah/Theah.php"]
+alwaysApply: false
+---
+# Passive Abilities Must Support Text-Box Blanking (Fate's Silence)
+
+Fate's Silence (`_04008`) stamps `Game::FATES_SILENCE_CONDITION` on the equipped character (`$character->abilitiesAreBlanked()`).
+
+The framework automatically blanks:
+- Polymorphic `handleEvent()` / `eventCheck()` on `Character` subclasses (`Theah` runs `handleCoreCharacterEvent()` / `eventCheckCore()` only)
+- Ability objects owned by the character (`CardAction`, `Maneuver`, `Technique`, `Card` ability loops)
+
+It does **NOT** automatically blank three common passive shapes — every new Character/Leader passive MUST handle these explicitly:
+
+## 1. Direct getter / predicate method overrides
+Any `Character` / `CityCharacter` / `Leader` subclass overriding a non-event method MUST guard its printed effect with `$this->abilitiesAreBlanked()`:
+- `getInfluencePressureValue` / `getCombatPressureValue` / `getFinessePressureValue` / `getResolvePressureValue` → `if ($this->abilitiesAreBlanked()) return $value;` (`_04cd04`, `_01094`, `_01184`)
+- `getEquipDiscount` / `getParleyDiscount` / `getNumberOfGambleCardsToReveal` → `if ($this->abilitiesAreBlanked()) return $discount;` / `return $count;` (`_01010`, `_02042`, `_01092`, `_01180`, `_01197`, `_04011`)
+- `hasTrait` / `countsAsEquippedWithRangedWeapon` → fall back to `parent::...` when blanked (`_01043`, `_05Serenissima`, `_05Sniper`)
+- `canChallenge` / `canIntervene` / `canBeWoundedByOpponentAbilities` / `canReceiveAttachments` / `canPerformRiskAndSchemeAbilities` → lift printed bans or drop printed exceptions when blanked (`_03014`, `_03cd01`, `_01178`, `_01188`, `_01190`, `_05Orel`, `_05Volk`)
+- **Exception:** `canEnterApproachDeck()` stays always-`false` for structural deck-construction bans (`_02032`, `_05Orel`, `_05Volk`, `_05Steward`, `_05Retainer`, `_05Timebomb`).
+
+## 2. Stamped auras / lasting state written in `handleEvent()`
+If a passive writes `Modified*` stats, traits (`addTrait`), conditions, or Technique grants onto self or other characters:
+- Override `onAbilitiesBlanked(Theah $theah)` to clear every stamp this card currently holds
+- Override `onAbilitiesUnblanked(Theah $theah)` to recompute and re-apply if the printed condition still holds (skip when `$this->IsDying` or in discard/locker)
+- Add a defensive `if ($this->abilitiesAreBlanked()) return;` inside `handleEvent()`
+
+References: `_04032` (aura on others), `_01009` (Mercenary Brute grant), `_04cd02` / `_05Steward` (copied traits), `_04033` (duel traits), `_01190` (capped Combat).
+
+## 3. Framework `instanceof` special cases
+If framework code (`StatesTrait`, `ArgumentsTrait`, `FrameworkActionsTrait`, `UtilitiesTrait`, `Theah`) checks `$character instanceof _NNNNN` for a printed passive (challenge/intervene exceptions, duel-end triggers, standing city-Influence UI labels, etc.), ALWAYS require `! $character->abilitiesAreBlanked()`.
+
+## Regression tests
+When adding a new Character passive, include a regression test asserting that adding `Game::FATES_SILENCE_CONDITION` suppresses the passive (and removing it restores it when applicable).

@@ -92,6 +92,18 @@ class Card_01180_Test extends TestCase
 
                 Assert::same(0, $kaj->getEquipDiscount($world->theah, $foe, $artifact, $explanations), 'foe');
             },
+
+            'getEquipDiscount is 0 while blanked by Fate\'s Silence' => function () {
+                $world = new TestWorld();
+                $kaj = $world->placeCharacter(new _01180(), Game::LOCATION_CITY_DOCKS, 1);
+                $ally = $world->placeCharacter(new GenericCharacter('Ally'), Game::LOCATION_CITY_FORUM, 1);
+                $artifact = $world->placeCard(new _01187(), Game::LOCATION_HAND, 1);
+                $kaj->addCondition(Game::FATES_SILENCE_CONDITION);
+                $explanations = [];
+
+                Assert::same(0, $kaj->getEquipDiscount($world->theah, $ally, $artifact, $explanations), 'blanked');
+                Assert::count(0, $explanations, 'no explanation');
+            },
         ];
     }
 }

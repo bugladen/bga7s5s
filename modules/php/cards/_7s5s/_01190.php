@@ -4,6 +4,7 @@ namespace Bga\Games\SeventhSeaCityOfFiveSails\cards\_7s5s;
 
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\Attachment;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\CityCharacter;
+use Bga\Games\SeventhSeaCityOfFiveSails\EventFactory;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\Event;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventChallengeIssued;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventCharacterCombatModified;
@@ -47,6 +48,12 @@ class _01190 extends CityCharacter
 
     public function canChallenge(Theah $theah): bool
     {
+        // WHY: Fate's Silence blanks "he cannot issue challenges".
+        if ($this->abilitiesAreBlanked())
+        {
+            return parent::canChallenge($theah);
+        }
+
         return false;
     }
 
@@ -54,7 +61,7 @@ class _01190 extends CityCharacter
     {
         parent::addAttachment($theah, $attachment);
 
-        if ($this->ModifiedCombat > $this->Combat) 
+        if (! $this->abilitiesAreBlanked() && $this->ModifiedCombat > $this->Combat) 
         {
             $this->ModifiedCombat = $this->Combat;
         }
@@ -66,8 +73,57 @@ class _01190 extends CityCharacter
 
         // WHY: parent subtracts the attachment's CombatModifier, but if that modifier
         // was capped during addAttachment, the subtraction over-corrects. Recalculate
-        // from base + remaining attachments to avoid phantom subtraction.
-        $this->recalculateCappedCombat($theah);
+        // from base + remaining attachments to avoid phantom subtraction (when unblanked).
+        if (! $this->abilitiesAreBlanked())
+        {
+            $this->recalculateCappedCombat($theah);
+        }
+    }
+
+    // WHY: Fate's Silence lifts "Sigurd's Combat cannot be increased" — restore any
+    // attachment Combat delta that was suppressed by the cap while equipped.
+    public function onAbilitiesBlanked(Theah $theah): void
+    {
+        if ($this->ControllerId == 0)
+        {
+            return;
+        }
+
+        $uncapped = $this->computeAttachmentCombat($theah);
+        $capped = max(0, min($uncapped, $this->Combat));
+        $delta = $uncapped - $capped;
+        if ($delta > 0)
+        {
+            $event = EventFactory::createCharacterCombatModifiedEvent(
+                $this->ControllerId,
+                $this->Id,
+                $this->ModifiedCombat,
+                $this->ModifiedCombat + $delta,
+                $this->getInjectCode()
+            );
+            $theah->queueEvent($event);
+        }
+    }
+
+    // WHY: When Silence ends, re-apply the Combat cap if ModifiedCombat exceeds base.
+    public function onAbilitiesUnblanked(Theah $theah): void
+    {
+        if ($this->IsDying || $this->ControllerId == 0 || $theah->game->characterIsInDiscardOrLocker($this))
+        {
+            return;
+        }
+
+        if ($this->ModifiedCombat > $this->Combat)
+        {
+            $event = EventFactory::createCharacterCombatModifiedEvent(
+                $this->ControllerId,
+                $this->Id,
+                $this->ModifiedCombat,
+                $this->Combat,
+                $this->getInjectCode()
+            );
+            $theah->queueEvent($event);
+        }
     }
 
     public function handleEvent(Event $event)
@@ -104,7 +160,7 @@ class _01190 extends CityCharacter
         }
     }
 
-    private function recalculateCappedCombat(Theah $theah)
+    private function computeAttachmentCombat(Theah $theah): int
     {
         $combat = $this->Combat;
         foreach ($this->Attachments as $attachmentId)
@@ -128,7 +184,12 @@ class _01190 extends CityCharacter
             }
         }
 
-        $this->ModifiedCombat = max(0, min($combat, $this->Combat));
+        return max(0, $combat);
+    }
+
+    private function recalculateCappedCombat(Theah $theah)
+    {
+        $this->ModifiedCombat = min($this->computeAttachmentCombat($theah), $this->Combat);
     }
 
 }

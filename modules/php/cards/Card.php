@@ -339,6 +339,12 @@ abstract class Card
 
     public function getEquipDiscount(Theah $theah, Character $performer, Attachment $attachment, Array &$explanations): int 
     { 
+        // WHY: Fate's Silence blanks the Character's own Reactions — do not apply their equip discounts.
+        if ($this instanceof Character && $this->abilitiesAreBlanked())
+        {
+            return 0;
+        }
+
         $discount = 0;
         if ($this instanceof IHasReactions)
         {
@@ -355,6 +361,12 @@ abstract class Card
 
     public function getNumberOfGambleCardsToReveal(Theah $theah, Character $actor, Array &$explanations): int 
     {
+        // WHY: Fate's Silence blanks the Character's own Reactions/Maneuvers/Techniques.
+        if ($this instanceof Character && $this->abilitiesAreBlanked())
+        {
+            return 0;
+        }
+
         $count = 0;
         if ($this instanceof IHasReactions)
         {

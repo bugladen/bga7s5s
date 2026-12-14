@@ -110,6 +110,33 @@ class Card_01009_Test extends TestCase
 
                 Assert::true($merc->hasTrait('Brute'), 'Brute re-applied after Constanzo strip');
             },
+
+            'Fate\'s Silence strips granted Brute on blank and restores it on unblank' => function () {
+                $world = new TestWorld();
+                $cirilo = $world->placeCharacter(new _01009(), Game::LOCATION_CITY_DOCKS, 1);
+                $merc = $world->placeCharacter(
+                    new GenericCharacter('Merc', ['Mercenary']),
+                    Game::LOCATION_CITY_FORUM,
+                    1
+                );
+                $printedBrute = $world->placeCharacter(
+                    new GenericCharacter('Native', ['Mercenary', 'Brute']),
+                    Game::LOCATION_CITY_FORUM,
+                    1
+                );
+                $merc->addTrait($world->game, 'Brute');
+
+                $cirilo->addCondition(Game::FATES_SILENCE_CONDITION);
+                $cirilo->onAbilitiesBlanked($world->theah);
+
+                Assert::false($merc->hasTrait('Brute'), 'granted Brute removed');
+                Assert::true($printedBrute->hasTrait('Brute'), 'printed Brute kept');
+                Assert::count(1, $world->theah->queuedOfType(EventCharacterLostBrute::class), 'lost Brute queued');
+
+                $cirilo->removeCondition(Game::FATES_SILENCE_CONDITION);
+                $cirilo->onAbilitiesUnblanked($world->theah);
+                Assert::true($merc->hasTrait('Brute'), 'Brute restored on unblank');
+            },
         ];
     }
 }

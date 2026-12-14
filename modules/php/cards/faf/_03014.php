@@ -43,9 +43,11 @@ class _03014 extends Character
         ];
     }
 
+    // WHY: Fate's Silence blanks the text box — lift the wound-target ban while silenced
+    // (matches eventCheck being skipped by Theah when blanked).
     public function canBeWoundedByOpponentAbilities(): bool
     {
-        return false;
+        return $this->abilitiesAreBlanked();
     }
 
     public function eventCheck(Event $event)

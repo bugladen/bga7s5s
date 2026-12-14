@@ -47,6 +47,13 @@ class _01094 extends Character implements IHasActions
     {
         $value = parent::getInfluencePressureValue($theah, $locationName);
 
+        // WHY: Fate's Silence blanks the text box — direct getter overrides bypass Theah's
+        // event-dispatch skip, so guard the printed pressure bonus explicitly.
+        if ($this->abilitiesAreBlanked())
+        {
+            return $value;
+        }
+
         $location = $theah->getCityLocation($locationName);
         if ($location->Renown <= 1)
         {

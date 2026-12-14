@@ -52,6 +52,13 @@ class _02042 extends Character implements IHasReactions
     {
         $count = parent::getNumberOfGambleCardsToReveal($theah, $actor, $explanations);
 
+        // WHY: Fate's Silence blanks the text box — direct getter overrides bypass Theah's
+        // event-dispatch skip, so guard the printed gamble bonus explicitly.
+        if ($this->abilitiesAreBlanked())
+        {
+            return $count;
+        }
+
         if ($actor->ControllerId == $this->ControllerId
             && $theah->cardInCity($this)
             && $actor->Location == $this->Location)

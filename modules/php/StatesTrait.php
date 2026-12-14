@@ -1098,7 +1098,7 @@ trait StatesTrait
         $target = $this->theah->getCharacterById($targetId);
 
         //Special edge case handling for Maryam Benu Pleroma and Defending Honor
-        if ($performer instanceof _01186 && ! $performer->hasCondition(Game::MARYAM_BENU_PLEROMA_ABILITY_USED))
+        if ($performer instanceof _01186 && ! $performer->abilitiesAreBlanked() && ! $performer->hasCondition(Game::MARYAM_BENU_PLEROMA_ABILITY_USED))
         {
             $sourceId = $this->globals->get(Game::TRANSITION_SOURCE_ID);
             if ($sourceId != 0)
@@ -2297,7 +2297,7 @@ trait StatesTrait
         $challenger = $this->theah->getCharacterById($challengerId);
         $defender = $this->theah->getCharacterById($defenderId);
         $terrell = $challenger instanceof _01042 ? $challenger : ($defender instanceof _01042 ? $defender : null);
-        $terrellInDuel = $terrell !== null && !$this->characterIsInDiscardOrLocker($terrell);
+        $terrellInDuel = $terrell !== null && !$this->characterIsInDiscardOrLocker($terrell) && !$terrell->abilitiesAreBlanked();
 
         if ($terrellInDuel)
         {
