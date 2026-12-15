@@ -738,7 +738,7 @@ class EventFactory
         return $event;
     }
 
-    public static function createCharacterTargetedEvent(int $playerId, int $targetId, int $sourceId, string $abilityId): EventCharacterTargeted
+    public static function createCharacterTargetedEvent(int $playerId, int $targetId, int $sourceId, string $abilityId, int $performerId = 0): EventCharacterTargeted
     {
         $event = self::createEvent(Events::CharacterTargeted);
         if ($event instanceof EventCharacterTargeted)
@@ -747,6 +747,7 @@ class EventFactory
             $event->targetId = $targetId;
             $event->sourceId = $sourceId;
             $event->abilityId = $abilityId;
+            $event->performerId = $performerId;
         }
 
         return $event;

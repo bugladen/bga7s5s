@@ -146,7 +146,7 @@ class Action_01172 extends RiskAction implements ISorcererAbility, IAbilityThatT
             // cost), the move, ActionResolved and SorcererAbilityPlayed all emit from handleEvent
             // only when EventCharacterTargeted survives — a canceled targeting must not leave the
             // performer wounded for nothing or a dangling Start (Action_01012 seat).
-            $targetedEvent = EventFactory::createCharacterTargetedEvent($owner->ControllerId, $target->Id, $owner->Id, $this->Id);
+            $targetedEvent = EventFactory::createCharacterTargetedEvent($owner->ControllerId, $target->Id, $owner->Id, $this->Id, $performer->Id);
             $targetedEvent->batchId = $game->getNextEventBatchId();
             $game->theah->eventCheck($targetedEvent);
             $game->theah->queueEvent($targetedEvent);

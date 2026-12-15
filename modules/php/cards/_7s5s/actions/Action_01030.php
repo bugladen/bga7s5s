@@ -181,7 +181,7 @@ class Action_01030 extends RiskAction implements ISorcererAbility, IAbilityThatT
 
             // WHY: Fire targeting alone here; engage / Sorcerer start / 01030_2 emit from
             // handleEvent only when EventCharacterTargeted is not canceled.
-            $targetedEvent = EventFactory::createCharacterTargetedEvent($owner->ControllerId, $character->Id, $owner->Id, $this->Id);
+            $targetedEvent = EventFactory::createCharacterTargetedEvent($owner->ControllerId, $character->Id, $owner->Id, $this->Id, $performer->Id);
             $targetedEvent->batchId = $game->getNextEventBatchId();
             $game->theah->eventCheck($targetedEvent);
             $game->theah->queueEvent($targetedEvent);

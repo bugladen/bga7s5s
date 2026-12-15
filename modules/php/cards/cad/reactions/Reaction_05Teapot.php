@@ -171,7 +171,8 @@ class Reaction_05Teapot extends RiskReaction implements ISorcererAbility, IAbili
                 $owner->ControllerId,
                 $target->Id,
                 $owner->Id,
-                $this->Id
+                $this->Id,
+                $performer->Id
             );
             $targetedEvent->batchId = $game->getNextEventBatchId();
             $event->theah->eventCheck($targetedEvent);

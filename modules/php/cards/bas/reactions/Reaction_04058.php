@@ -238,7 +238,8 @@ class Reaction_04058 extends RiskReaction implements ISorcererAbility, IAbilityT
                 $owner->ControllerId,
                 $character->Id,
                 $owner->Id,
-                $this->Id
+                $this->Id,
+                $performer->Id
             );
             $targetedEvent->batchId = $game->getNextEventBatchId();
             $event->theah->eventCheck($targetedEvent);

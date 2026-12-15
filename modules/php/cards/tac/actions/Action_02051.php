@@ -185,7 +185,8 @@ class Action_02051 extends RiskCityAction implements ISorcererAbility, IAbilityT
             // survives (Cloud Bottle / UL cancel it). Engage performer is gated with the effect so a
             // canceled hook does not leave a pure cost; Start/Played gated so a cancel never emits a
             // dangling Start (Reaction_02001 seat).
-            $targetedEvent = EventFactory::createCharacterTargetedEvent($owner->ControllerId, $target->Id, $owner->Id, $this->Id);
+            $performerId = (int) $game->globals->get(Game::CHOSEN_PERFORMER);
+            $targetedEvent = EventFactory::createCharacterTargetedEvent($owner->ControllerId, $target->Id, $owner->Id, $this->Id, $performerId);
             $targetedEvent->batchId = $game->getNextEventBatchId();
             $game->theah->eventCheck($targetedEvent);
             $game->theah->queueEvent($targetedEvent);

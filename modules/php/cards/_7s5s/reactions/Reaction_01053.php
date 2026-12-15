@@ -2,6 +2,10 @@
 
 namespace Bga\Games\SeventhSeaCityOfFiveSails\cards\_7s5s\reactions;
 
+use Bga\Games\SeventhSeaCityOfFiveSails\cards\actions\CardAction;
+use Bga\Games\SeventhSeaCityOfFiveSails\cards\Attachment;
+use Bga\Games\SeventhSeaCityOfFiveSails\cards\Card;
+use Bga\Games\SeventhSeaCityOfFiveSails\cards\Character;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\IAbilityThatTargetsCards;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\IAbilityThatTargetsCharacters;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\IHasReactions;
@@ -26,6 +30,10 @@ class Reaction_01053 extends RiskReaction implements ICancelReaction
 {
     private int $SourceId = 0;
     private int $TargetId = 0;
+    // WHY: Official ruling on Hexenjagd's "Wound your performer at that location and cancel
+    // the effects": "that location" is where the Sorcerer ability was performed (the
+    // sorcerer performer's location), NOT the target card's location.
+    private string $PerformerLocation = '';
 
     // WHY: Same effect set as Unyielding Loyalty (Reaction_01032). While the player
     // has chosen cancel and is in (or backing out of) pay, clone+cancel each effect
@@ -63,8 +71,18 @@ class Reaction_01053 extends RiskReaction implements ICancelReaction
         $array = parent::getReactionButtonProperties($theah);
 
         $owner = $this->getOwningCard($theah);
-        $target = $theah->getCardById($this->TargetId);
-        $performers = $theah->getCharactersAtLocationbyPlayerId($target->Location, $owner->ControllerId);
+        $location = $this->PerformerLocation;
+        // WHY: Backward-compatible fallback for any serialized in-flight Reaction_01053
+        // persisted before PerformerLocation existed.
+        if ($location === '' && $this->TargetId != 0)
+        {
+            $target = $theah->getCardById($this->TargetId);
+            $location = $target ? $target->Location : '';
+        }
+
+        $performers = $location !== ''
+            ? $theah->getCharactersAtLocationbyPlayerId($location, $owner->ControllerId)
+            : [];
 
         foreach ($performers as $performer)
         {
@@ -74,6 +92,38 @@ class Reaction_01053 extends RiskReaction implements ICancelReaction
         $array[] = $this->createButtonProperty($theah->game, $theah->game->translate('Decline'), 'decline');
 
         return $array;
+    }
+
+    private function resolveSorcererPerformerLocation(Theah $theah, ?Card $source, $ability, int $performerId = 0): string
+    {
+        $performer = null;
+        if ($performerId != 0)
+        {
+            $performer = $theah->getCardById($performerId);
+        }
+
+        if ($performer === null && $source instanceof Character)
+        {
+            $performer = $source;
+        }
+        elseif ($performer === null && $source instanceof Attachment && $source->AttachedToId != 0)
+        {
+            $performer = $theah->getCharacterById($source->AttachedToId);
+        }
+        elseif ($performer === null && $ability instanceof CardAction && $ability->RequiresPerformerSelected)
+        {
+            $chosenId = (int) $theah->game->globals->get(Game::CHOSEN_PERFORMER);
+            if ($chosenId != 0)
+            {
+                $performer = $theah->getCharacterById($chosenId);
+            }
+        }
+        elseif ($performer === null && is_object($ability) && isset($ability->performerId) && (int) $ability->performerId > 0)
+        {
+            $performer = $theah->getCharacterById((int) $ability->performerId);
+        }
+
+        return $performer ? $performer->Location : '';
     }
 
     private function holdEvent(Event $event, string $property): void
@@ -175,20 +225,21 @@ class Reaction_01053 extends RiskReaction implements ICancelReaction
             if ($owner->Location == Game::LOCATION_HAND)
             {
                 $source = $event->theah->getCardById($event->sourceId);
-                $ability = $source->getAbilityById($event->abilityId);
-                if ($event->targetId != 0)
+                $ability = $source ? $source->getAbilityById($event->abilityId) : null;
+                if ($event->targetId != 0
+                    && ($ability instanceof IAbilityThatTargetsCards || $ability instanceof IAbilityThatTargetsCharacters))
                 {
-                    $target = $event->theah->getCardById($event->targetId);
-                
-                    if (($ability instanceof IAbilityThatTargetsCards || $ability instanceof IAbilityThatTargetsCharacters) && $target->Location != Game::LOCATION_PLAYER_HOME)
+                    $performerLocation = $this->resolveSorcererPerformerLocation($event->theah, $source, $ability, $event->performerId);
+                    if ($event->theah->locationInCity($performerLocation))
                     {
-                        $performers = $event->theah->getCharactersAtLocationbyPlayerId($target->Location, $owner->ControllerId);
+                        $performers = $event->theah->getCharactersAtLocationbyPlayerId($performerLocation, $owner->ControllerId);
                         if (count($performers) > 0)
                         {
                             $this->TargetId = $event->targetId;
                             $this->SourceId = $event->sourceId;
+                            $this->PerformerLocation = $performerLocation;
                             $owner->IsUpdated = true;
-        
+
                             $transition = EventFactory::createReactionTransitionEvent($owner->ControllerId, $owner->Id, $this->Id);
                             $event->theah->stackEvent($transition);
                         }
@@ -207,14 +258,15 @@ class Reaction_01053 extends RiskReaction implements ICancelReaction
                 if ($event->targetId != 0 && $ability instanceof ISorcererAbility)
                 {
                     //Hexenjagd text says "Sorcerer ability targets a card"; characters are cards, so character-targeting Sorceries trigger here. The existing EventSorcererAbilityStart branch only catches IAbilityThatTargetsCards (mutually exclusive with IAbilityThatTargetsCharacters per CLAUDE.md).
-                    $target = $event->theah->getCardById($event->targetId);
-                    if ($target && $target->Location != Game::LOCATION_PLAYER_HOME)
+                    $performerLocation = $this->resolveSorcererPerformerLocation($event->theah, $source, $ability, $event->performerId);
+                    if ($event->theah->locationInCity($performerLocation))
                     {
-                        $performers = $event->theah->getCharactersAtLocationbyPlayerId($target->Location, $owner->ControllerId);
+                        $performers = $event->theah->getCharactersAtLocationbyPlayerId($performerLocation, $owner->ControllerId);
                         if (count($performers) > 0)
                         {
                             $this->TargetId = $event->targetId;
                             $this->SourceId = $event->sourceId;
+                            $this->PerformerLocation = $performerLocation;
                             $owner->IsUpdated = true;
 
                             $transition = EventFactory::createReactionTransitionEvent($owner->ControllerId, $owner->Id, $this->Id);
@@ -296,6 +348,7 @@ class Reaction_01053 extends RiskReaction implements ICancelReaction
                 $this->clearEvents($game);
                 $this->holdingEffects = false;
                 $this->chosenCancelReactionId = '';
+                $this->PerformerLocation = '';
                 // Belt-and-suspenders: performReaction already cleared siblings when cancel
                 // was chosen; clear again in case a late offer stacked during pay.
                 $this->clearSiblingHexenjagdReactionTransitions($game, $owner->Id, $owner->ControllerId);
@@ -355,6 +408,7 @@ class Reaction_01053 extends RiskReaction implements ICancelReaction
                 $this->skipNextEvent = true;
                 $this->chosenCancelReactionId = '';
             }
+            $this->PerformerLocation = '';
             $owner->IsUpdated = true;
         }
 

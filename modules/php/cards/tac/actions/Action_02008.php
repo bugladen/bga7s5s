@@ -180,11 +180,13 @@ class Action_02008 extends RiskAction implements ISorcererAbility, IAbilityThatT
             // it) — otherwise a canceled hook would still strand the Risk in the hidden pile.
             // Sorcerer start was already queued at the Risk pick (stage 1) and is not gated.
             $owner = $this->getOwningCard($game->theah);
+            $performerId = (int) $game->globals->get(Game::CHOSEN_PERFORMER);
             $targetedEvent = EventFactory::createCharacterTargetedEvent(
                 $owner->ControllerId,
                 $character->Id,
                 $owner->Id,
-                $this->Id
+                $this->Id,
+                $performerId
             );
             $targetedEvent->batchId = $game->getNextEventBatchId();
             $game->theah->eventCheck($targetedEvent);

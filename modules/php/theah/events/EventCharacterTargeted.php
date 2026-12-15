@@ -11,6 +11,7 @@ class EventCharacterTargeted extends Event
     public int $targetId;
     public int $sourceId;
     public string $abilityId;
+    public int $performerId;
 
     public function __construct()
     {
@@ -20,5 +21,6 @@ class EventCharacterTargeted extends Event
         $this->targetId = 0;
         $this->sourceId = 0;
         $this->abilityId = '';
+        $this->performerId = 0;
     }
 }

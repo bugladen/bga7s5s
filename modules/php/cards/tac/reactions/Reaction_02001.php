@@ -141,7 +141,8 @@ class Reaction_02001 extends CardReaction implements ISorcererAbility, IAbilityT
                 $andriana->ControllerId,
                 $character->Id,
                 $andriana->Id,
-                $this->Id
+                $this->Id,
+                $andriana->Id
             );
             $targetedEvent->batchId = $game->getNextEventBatchId();
             $game->theah->eventCheck($targetedEvent);

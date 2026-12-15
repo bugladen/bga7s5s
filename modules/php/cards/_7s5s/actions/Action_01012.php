@@ -147,7 +147,8 @@ class Action_01012 extends CharacterAction implements ISorcererAbility, IAbility
                 $owner->ControllerId,
                 $target->Id,
                 $owner->Id,
-                $this->Id
+                $this->Id,
+                $owner->Id
             );
             $targetedEvent->batchId = $game->getNextEventBatchId();
             $game->theah->eventCheck($targetedEvent);

@@ -192,7 +192,8 @@ class Action_04008 extends RiskAction implements ISorcererAbility, IAbilityThatT
                 $owner->ControllerId,
                 $character->Id,
                 $owner->Id,
-                $this->Id
+                $this->Id,
+                $performer->Id
             );
             $targetedEvent->batchId = $batchId;
             $game->theah->eventCheck($targetedEvent);
