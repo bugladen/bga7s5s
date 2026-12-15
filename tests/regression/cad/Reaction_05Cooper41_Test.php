@@ -12,6 +12,8 @@ use Bga\Games\SeventhSeaCityOfFiveSails\Tests\Harness\TestWorld;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\cad\_05Cooper41;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\cad\_05Montoya;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\cad\reactions\Reaction_05Cooper41;
+use Bga\Games\SeventhSeaCityOfFiveSails\cards\tac\_02059;
+use Bga\Games\SeventhSeaCityOfFiveSails\cards\tac\maneuvers\Maneuver_02059;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventCharacterBeingWounded;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventDuelEndOfRound;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventDuskEndOfDay;
@@ -196,6 +198,63 @@ class Reaction_05Cooper41_Test extends TestCase
                 $reaction->handleEvent($dusk);
 
                 Assert::false($reaction->Used, 'reset');
+            },
+
+            // WHY: Quick Reflexes WealthCost=0 but unmet 3+ Finesse — "Ignore all costs" must
+            // still offer and waive activation costs after wound.
+            'offers for zero-Wealth Maneuver with unmet activation costs' => function () {
+                $world = new TestWorld();
+                $world->game->globals->set(Game::IN_DUEL, true);
+                $vissenta = $world->placeCharacter(new _05Cooper41(), Game::LOCATION_CITY_DOCKS, 1);
+                $actor = $world->placeCharacter(new GenericCharacter('Carlo'), Game::LOCATION_CITY_DOCKS, 1);
+                $actor->ModifiedFinesse = 2;
+                $world->theah->duelActor = $actor;
+                $world->theah->duelOpponent = $world->placeCharacter(new GenericCharacter('Foe'), Game::LOCATION_CITY_DOCKS, 2);
+                $risk = $world->placeCard(new _02059(), Game::LOCATION_DUELING_LINE, 1);
+                /** @var Maneuver_02059 $maneuver */
+                $maneuver = $risk->getManeuvers()[0];
+                /** @var Reaction_05Cooper41 $reaction */
+                $reaction = $vissenta->getReactions()[0];
+                $world->game->globals->set(Game::CHOSEN_MANEUVER, $maneuver->Id);
+
+                Assert::true($maneuver->isAvailableToPlayer(1, $world->theah), 'optimistic available');
+
+                $reaction->handleEvent($this->enteringManeuverPay($world, 1, $risk->Id));
+
+                Assert::instanceOf(EventTransition::class, $world->theah->queuedEvents[0], 'offered');
+                Assert::same($reaction->Id, $world->theah->queuedEvents[0]->internalId, 'this reaction');
+
+                $world->theah->takeQueuedEvents();
+                $reaction->performReaction($world->game, 0, $reaction->Id, 'wound');
+
+                Assert::true(
+                    $reaction->areManeuverActivationCostsWaived($world->theah, $maneuver, 1),
+                    'activation costs waived'
+                );
+                Assert::true(
+                    $world->theah->areManeuverActivationCostsWaived($maneuver, 1),
+                    'Theah sees waiver'
+                );
+            },
+
+            'does not offer zero-Wealth when activation costs are already met' => function () {
+                $world = new TestWorld();
+                $world->game->globals->set(Game::IN_DUEL, true);
+                $vissenta = $world->placeCharacter(new _05Cooper41(), Game::LOCATION_CITY_DOCKS, 1);
+                $actor = $world->placeCharacter(new GenericCharacter('Carlo'), Game::LOCATION_CITY_DOCKS, 1);
+                $actor->ModifiedFinesse = 3;
+                $world->theah->duelActor = $actor;
+                $world->theah->duelOpponent = $world->placeCharacter(new GenericCharacter('Foe'), Game::LOCATION_CITY_DOCKS, 2);
+                $risk = $world->placeCard(new _02059(), Game::LOCATION_DUELING_LINE, 1);
+                /** @var Maneuver_02059 $maneuver */
+                $maneuver = $risk->getManeuvers()[0];
+                /** @var Reaction_05Cooper41 $reaction */
+                $reaction = $vissenta->getReactions()[0];
+                $world->game->globals->set(Game::CHOSEN_MANEUVER, $maneuver->Id);
+
+                $reaction->handleEvent($this->enteringManeuverPay($world, 1, $risk->Id));
+
+                Assert::count(0, $world->theah->queuedEvents, 'nothing to ignore');
             },
         ];
     }

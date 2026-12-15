@@ -1028,17 +1028,24 @@ For CAD Vissenta v4.1 `_05Cooper41`: **`<i>Reaction</i> — When your participan
 - `$this->isAvailable()` + `playerId == owner.ControllerId`
 - Not discard/locker
 - Duel actor exists, `actor.ControllerId == owner.ControllerId`, `actor.Location == owner.Location` ("your participant at this location")
-- Combat card `IWealthCost` with `getWealthCost() > 0` (zero-cost Maneuver pay is a no-op offer)
+- Offer when combat card `WealthCost > 0` **or** chosen Maneuver `!meetsActivationCosts` (left-of-• gates such as Quick Reflexes 3+ Finesse). Zero-Wealth with met activation costs = no offer.
 - Not City Reaction — Home co-location is legal if it ever arises
+
+**Activation-cost waiver (Bullet-If Maneuvers):**
+- Put left-of-• gates in `Maneuver::meetsActivationCosts`, not raw `isAvailableToPlayer`. Trait ability gates stay in `isAvailableToPlayer` and are **not** waiver-eligible.
+- `isAvailableToPlayer` treats activation costs as met if `meetsActivationCosts` **or** `theah->canWaiveManeuverActivationCosts` (optimistic — Maneuver appears so the Reaction can fire).
+- Reaction implements `IManeuverActivationCostWaiver`: `canWaive` = positional offer gates; `areWaived` = `$IsActive` + `DiscountedCardId` matches Maneuver owner (do not require `isAvailable` after wound).
+- `actDuelPayForManeuverFromCombatCard` rejects if unmet and not waived (player declined / no waiver).
 
 **Flow (Yevgeni `Reaction_01116b` + 01133 ignore-all-costs):**
 1. Stash `PayStateType` / `DiscountedCardId` / `InternalId`; `stackEvent` Reaction transition
 2. Buttons: Wound Vissenta / Pass
 3. On Wound: `eventCheck` + queue `createCharacterBeingWoundedEvent(owner)`; set `$IsActive`; `ABNORMAL_FLOW`; `setUsed`; `calculateInHandPayDiscount` (early EnteringPay calc saw IsActive=false)
 4. `getManeuverFromCombatCardDiscount`: when active + same card + actor controller matches → **+= full WealthCost**
-5. Clear `$IsActive` / card stash on `EventDuelEndOfRound`
-6. Pass: early return, **no** `setUsed`
+5. `areManeuverActivationCostsWaived`: when active + same combat card → true (left-of-• gates)
+6. Clear `$IsActive` / card stash on `EventDuelEndOfRound`
+7. Pass: early return, **no** `setUsed`
 
 No states / no JS. Do **not** hook `EventManeuverActivated` (too late — costs already paid).
 
-Reference: `Reaction_05Cooper41`; pay-offer sibling `Reaction_01116b`; full-cost discount sibling `Action_01133`.
+Reference: `Reaction_05Cooper41`; `IManeuverActivationCostWaiver`; `Maneuver_02059`; pay-offer sibling `Reaction_01116b`; full-cost discount sibling `Action_01133`.

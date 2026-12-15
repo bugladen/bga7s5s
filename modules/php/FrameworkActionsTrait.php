@@ -1977,6 +1977,16 @@ trait FrameworkActionsTrait
         $cardId = $this->globals->get(Game::DUEL_PENDING_MANEUVER_CARD);
         $card = $this->theah->getCardById($cardId);
 
+        // WHY: Optimistic availability lets Maneuvers with unmet left-of-• costs appear when
+        // a waiver (Vissenta) could fire. If the player declines / no waiver is active, reject
+        // here rather than resolving an illegal Maneuver.
+        if ($maneuver !== null
+            && ! $maneuver->meetsActivationCosts($this, $playerId)
+            && ! $this->theah->areManeuverActivationCostsWaived($maneuver, $playerId))
+        {
+            throw new UserException(clienttranslate("You do not meet the activation costs for this Maneuver."));
+        }
+
         $discount = $this->globals->get(Game::DISCOUNT);        
 
         $cost = $card->WealthCost - $discount;

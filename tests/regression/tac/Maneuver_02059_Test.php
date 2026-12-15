@@ -9,6 +9,7 @@ use Bga\Games\SeventhSeaCityOfFiveSails\Tests\Harness\Assert;
 use Bga\Games\SeventhSeaCityOfFiveSails\Tests\Harness\GenericCharacter;
 use Bga\Games\SeventhSeaCityOfFiveSails\Tests\Harness\TestCase;
 use Bga\Games\SeventhSeaCityOfFiveSails\Tests\Harness\TestWorld;
+use Bga\Games\SeventhSeaCityOfFiveSails\cards\cad\_05Cooper41;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\tac\_02059;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\tac\maneuvers\Maneuver_02059;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventDuelCalculateManeuverValues;
@@ -42,11 +43,26 @@ class Maneuver_02059_Test extends TestCase
                 $world = new TestWorld();
                 [, $maneuver, $actor] = $this->scene($world);
                 Assert::true($maneuver->isAvailableToPlayer(1, $world->theah), '3');
+                Assert::true($maneuver->meetsActivationCosts($world->game, 1), 'meets at 3');
                 $actor->ModifiedFinesse = 2;
-                Assert::false($maneuver->isAvailableToPlayer(1, $world->theah), '2');
+                Assert::false($maneuver->meetsActivationCosts($world->game, 1), 'unmet at 2');
+                Assert::false($maneuver->isAvailableToPlayer(1, $world->theah), '2 without waiver');
                 $actor->ModifiedFinesse = 5;
                 $world->game->globals->set(Game::IN_DUEL, false);
                 Assert::false($maneuver->isAvailableToPlayer(1, $world->theah), 'not a duel');
+            },
+
+            // WHY: Optimistic availability — Vissenta can waive left-of-• Finesse so the Maneuver
+            // appears before her Reaction fires; pay-time guard rejects if she never wounds.
+            'available at low Finesse when Vissenta can waive activation costs' => function () {
+                $world = new TestWorld();
+                [, $maneuver, $actor] = $this->scene($world);
+                $actor->ModifiedFinesse = 2;
+                $world->placeCharacter(new _05Cooper41(), Game::LOCATION_CITY_DOCKS, 1);
+
+                Assert::false($maneuver->meetsActivationCosts($world->game, 1), 'still unmet');
+                Assert::true($world->theah->canWaiveManeuverActivationCosts($maneuver, 1), 'can waive');
+                Assert::true($maneuver->isAvailableToPlayer(1, $world->theah), 'optimistic');
             },
 
             // WHY: The Finesse gate is availability only. The value event adds Riposte whenever the id matches.

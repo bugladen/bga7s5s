@@ -3,7 +3,9 @@
 namespace Bga\Games\SeventhSeaCityOfFiveSails\cards\cad\reactions;
 
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\Card;
+use Bga\Games\SeventhSeaCityOfFiveSails\cards\IManeuverActivationCostWaiver;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\IWealthCost;
+use Bga\Games\SeventhSeaCityOfFiveSails\cards\maneuvers\Maneuver;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\reactions\CardReaction;
 use Bga\Games\SeventhSeaCityOfFiveSails\EventFactory;
 use Bga\Games\SeventhSeaCityOfFiveSails\Game;
@@ -12,11 +14,13 @@ use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventDuelEndOfRound;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventEnteringPayState;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\Theah;
 
-class Reaction_05Cooper41 extends CardReaction
+class Reaction_05Cooper41 extends CardReaction implements IManeuverActivationCostWaiver
 {
     // WHY: Yevgeni/Daniella EnteringPayState Activate shape — wound Vissenta (cost)
     // then IsActive discounts the pending combat-card Maneuver by its full WealthCost
     // ("Ignore all costs"). Scoped to DiscountedCardId so Back→other card cannot bleed.
+    // Also implements IManeuverActivationCostWaiver so left-of-• gates (Quick Reflexes
+    // 3+ Finesse) can appear optimistically and be waived after wound.
     private bool $IsActive = false;
     private int $PayStateType = 0;
     private int $DiscountedCardId = 0;
@@ -46,6 +50,70 @@ class Reaction_05Cooper41 extends CardReaction
         return $array;
     }
 
+    /**
+     * Shared positional / availability gates for offer + optimistic canWaive.
+     * Does not check WealthCost or activation costs — callers add those.
+     */
+    private function canSupportParticipantManeuver(Theah $theah, int $playerId): bool
+    {
+        if (! $this->isAvailable())
+        {
+            return false;
+        }
+
+        $owner = $this->getOwningCharacter($theah);
+        if ($owner === null || $playerId != $owner->ControllerId)
+        {
+            return false;
+        }
+
+        if ($theah->game->characterIsInDiscardOrLocker($owner))
+        {
+            return false;
+        }
+
+        // WHY: "your participant at this location" — duel actor must be yours and
+        // co-located with Vissenta (Home legal; not City Reaction).
+        $actor = $theah->getDuelRoundActor();
+        if ($actor === null
+            || $actor->ControllerId != $owner->ControllerId
+            || $actor->Location != $owner->Location)
+        {
+            return false;
+        }
+
+        return true;
+    }
+
+    public function canWaiveManeuverActivationCosts(Theah $theah, Maneuver $maneuver, int $playerId): bool
+    {
+        return $this->canSupportParticipantManeuver($theah, $playerId);
+    }
+
+    public function areManeuverActivationCostsWaived(Theah $theah, Maneuver $maneuver, int $playerId): bool
+    {
+        // WHY: After wound, Used=true so isAvailable is false — do not re-check offer gates.
+        if (! $this->IsActive)
+        {
+            return false;
+        }
+
+        $owningCard = $maneuver->getOwningCard($theah);
+        if ($owningCard === null || $owningCard->Id != $this->DiscountedCardId)
+        {
+            return false;
+        }
+
+        $owner = $this->getOwningCard($theah);
+        $actor = $theah->getDuelRoundActor();
+        if ($owner === null || $actor === null || $owner->ControllerId != $actor->ControllerId)
+        {
+            return false;
+        }
+
+        return true;
+    }
+
     public function handleEvent(Event $event)
     {
         parent::handleEvent($event);
@@ -57,29 +125,23 @@ class Reaction_05Cooper41 extends CardReaction
                 return;
             }
 
-            $owner = $this->getOwningCharacter($event->theah);
-            if ($owner === null || $event->playerId != $owner->ControllerId)
-            {
-                return;
-            }
-
-            if ($event->theah->game->characterIsInDiscardOrLocker($owner))
-            {
-                return;
-            }
-
-            // WHY: "your participant at this location" — duel actor must be yours and
-            // co-located with Vissenta (Home legal; not City Reaction).
-            $actor = $event->theah->getDuelRoundActor();
-            if ($actor === null
-                || $actor->ControllerId != $owner->ControllerId
-                || $actor->Location != $owner->Location)
+            if (! $this->canSupportParticipantManeuver($event->theah, $event->playerId))
             {
                 return;
             }
 
             $card = $event->theah->game->getCardObjectFromDb($event->cardId);
-            if (! ($card instanceof IWealthCost) || $card->getWealthCost() <= 0)
+
+            $hasWealthCost = ($card instanceof IWealthCost) && $card->getWealthCost() > 0;
+
+            // WHY: Also offer when left-of-• activation costs are unmet (WealthCost may be 0
+            // — Quick Reflexes). CHOSEN_MANEUVER is set before EnteringPayState.
+            $maneuverId = $event->theah->game->globals->get(Game::CHOSEN_MANEUVER);
+            $maneuver = $maneuverId ? $event->theah->getManeuverById($maneuverId) : null;
+            $unmetActivation = $maneuver !== null
+                && ! $maneuver->meetsActivationCosts($event->theah->game, $event->playerId);
+
+            if (! $hasWealthCost && ! $unmetActivation)
             {
                 return;
             }
@@ -87,6 +149,7 @@ class Reaction_05Cooper41 extends CardReaction
             $this->PayStateType = $event->payStateType;
             $this->DiscountedCardId = $event->cardId;
             $this->InternalId = $event->internalId;
+            $owner = $this->getOwningCharacter($event->theah);
             $owner->IsUpdated = true;
 
             // WHY: stackEvent like Yevgeni — interrupt before pay UI / discount calc settles.

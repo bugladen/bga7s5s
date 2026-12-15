@@ -59,6 +59,17 @@ abstract class Maneuver implements ICardAbility
         return true;
     }
 
+    /**
+     * Left-of-• activation costs (Finesse gates, etc.). Default true = no such costs.
+     * Trait ability gates stay in isAvailableToPlayer and are not waiver-eligible.
+     * WHY: Vissenta "Ignore all costs" must waive these without greying the Maneuver
+     * before her Reaction can fire — see IManeuverActivationCostWaiver.
+     */
+    public function meetsActivationCosts(Game $game, int $playerId): bool
+    {
+        return true;
+    }
+
     public function getArgsFromManeuver(Game $game, int $state, string $stateName): array
     {
         return [];

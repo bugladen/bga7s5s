@@ -8,7 +8,11 @@ use Bga\Games\SeventhSeaCityOfFiveSails\cards\Card;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\Character;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\faf\_03013;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\IHasTechniques;
+use Bga\Games\SeventhSeaCityOfFiveSails\cards\cad\_05Cooper41;
+use Bga\Games\SeventhSeaCityOfFiveSails\cards\cad\reactions\Reaction_05Cooper41;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\maneuvers\Maneuver_PlusOneParry;
+use Bga\Games\SeventhSeaCityOfFiveSails\cards\tac\_02059;
+use Bga\Games\SeventhSeaCityOfFiveSails\cards\tac\maneuvers\Maneuver_02059;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\TechniqueTrait;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\techniques\Technique_PlusOneParry;
 use Bga\Games\SeventhSeaCityOfFiveSails\Game;
@@ -401,6 +405,55 @@ class FrameworkActions_Duel_Test extends TestCase
 
                 $game->actDuelPayForManeuverFromCombatCard(json_encode($this->handCards($game, 2)));
                 Assert::same(['maneuverPaidFor'], $game->gamestate->transitions, 'exact payment accepted');
+            },
+
+            'actDuelPayForManeuverFromCombatCard rejects unmet activation costs without a waiver' => function () {
+                [$game, $actor] = $this->duelScene();
+                $actor->ModifiedFinesse = 2;
+                $card = $game->place(new _02059(), Game::LOCATION_DUELING_LINE, 1);
+                /** @var Maneuver_02059 $maneuver */
+                $maneuver = $card->getManeuvers()[0];
+                $game->globals->set(Game::DUEL_PENDING_MANEUVER_CARD, $card->Id);
+                $game->globals->set(Game::CHOSEN_MANEUVER, $maneuver->Id);
+                $game->globals->set(Game::DISCOUNT, 0);
+
+                Assert::throws(
+                    fn() => $game->actDuelPayForManeuverFromCombatCard(json_encode([])),
+                    'activation costs',
+                    'unmet Finesse gate'
+                );
+                Assert::false($game->globals->has(Game::DUEL_MANUEVER_ID), 'nothing recorded');
+            },
+
+            'actDuelPayForManeuverFromCombatCard accepts unmet activation costs after Vissenta waives' => function () {
+                [$game, $actor] = $this->duelScene();
+                $actor->ModifiedFinesse = 2;
+                $vissenta = $game->place(new _05Cooper41(), Game::LOCATION_CITY_DOCKS, 1);
+                $card = $game->place(new _02059(), Game::LOCATION_DUELING_LINE, 1);
+                /** @var Maneuver_02059 $maneuver */
+                $maneuver = $card->getManeuvers()[0];
+                /** @var Reaction_05Cooper41 $reaction */
+                $reaction = $vissenta->getReactions()[0];
+                $game->globals->set(Game::DUEL_PENDING_MANEUVER_CARD, $card->Id);
+                $game->globals->set(Game::CHOSEN_MANEUVER, $maneuver->Id);
+                $game->globals->set(Game::DISCOUNT, 0);
+
+                // Stash DiscountedCardId the way EnteringPayState + wound would.
+                $ref = new \ReflectionClass($reaction);
+                $payType = $ref->getProperty('PayStateType');
+                $payType->setAccessible(true);
+                $payType->setValue($reaction, Game::PAY_STATE_USE_MANEUVER_FROM_COMBAT_CARD);
+                $discounted = $ref->getProperty('DiscountedCardId');
+                $discounted->setAccessible(true);
+                $discounted->setValue($reaction, $card->Id);
+                $active = $ref->getProperty('IsActive');
+                $active->setAccessible(true);
+                $active->setValue($reaction, true);
+
+                $game->actDuelPayForManeuverFromCombatCard(json_encode([]));
+
+                Assert::same($maneuver->Id, $game->globals->get(Game::DUEL_MANUEVER_ID), 'maneuver recorded');
+                Assert::same(['maneuverPaidFor'], $game->gamestate->transitions, 'paid');
             },
 
             // ---- Gamble card chosen --------------------------------------------------------------------

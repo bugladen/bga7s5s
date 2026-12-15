@@ -17,6 +17,19 @@ class Maneuver_02059 extends Maneuver
         $this->Name = clienttranslate("3+ Finesse: +1 Riposte");
     }
 
+    public function meetsActivationCosts(Game $game, int $playerId): bool
+    {
+        // WHY: Left-of-• "3+ Finesse" is an activation cost (rulebook), not a trait gate.
+        // Lives here so Vissenta / IManeuverActivationCostWaiver can waive it.
+        $actor = $game->theah->getDuelRoundActor();
+        if ($actor === null)
+        {
+            return false;
+        }
+
+        return $actor->ModifiedFinesse >= 3;
+    }
+
     public function isAvailableToPlayer(int $playerId, Theah $theah): bool
     {
         if (! parent::isAvailableToPlayer($playerId, $theah))
@@ -30,8 +43,14 @@ class Maneuver_02059 extends Maneuver
             return false;
         }
 
-        $actor = $theah->getDuelRoundActor();
-        return $actor->ModifiedFinesse >= 3;
+        // WHY: Optimistic availability — if a waiver source (Vissenta) can fire, show
+        // the Maneuver even when Finesse < 3; pay-time guard rejects if still unmet.
+        if ($this->meetsActivationCosts($theah->game, $playerId))
+        {
+            return true;
+        }
+
+        return $theah->canWaiveManeuverActivationCosts($this, $playerId);
     }
 
     public function handleEvent(Event $event)

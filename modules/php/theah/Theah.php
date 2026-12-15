@@ -24,6 +24,7 @@ use Bga\Games\SeventhSeaCityOfFiveSails\cards\IHasActions;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\IHasManeuvers;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\IHasReactions;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\IHasTechniques;
+use Bga\Games\SeventhSeaCityOfFiveSails\cards\IManeuverActivationCostWaiver;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\Leader;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\maneuvers\Maneuver;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\reactions\CardReaction;
@@ -905,6 +906,55 @@ class Theah
 
         $explanations = implode("<br>", $explanations);
         return [$discount, $explanations];
+    }
+
+    /**
+     * Optimistic: any in-play IManeuverActivationCostWaiver could waive this Maneuver's
+     * left-of-• activation costs (so the Maneuver can appear before the Reaction fires).
+     */
+    public function canWaiveManeuverActivationCosts(Maneuver $maneuver, int $playerId): bool
+    {
+        foreach ($this->cards as $card)
+        {
+            if (! ($card instanceof IHasReactions))
+            {
+                continue;
+            }
+            foreach ($card->getReactions() as $reaction)
+            {
+                if ($reaction instanceof IManeuverActivationCostWaiver
+                    && $reaction->canWaiveManeuverActivationCosts($this, $maneuver, $playerId))
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Pay-time: activation costs are currently waived for this Maneuver.
+     */
+    public function areManeuverActivationCostsWaived(Maneuver $maneuver, int $playerId): bool
+    {
+        foreach ($this->cards as $card)
+        {
+            if (! ($card instanceof IHasReactions))
+            {
+                continue;
+            }
+            foreach ($card->getReactions() as $reaction)
+            {
+                if ($reaction instanceof IManeuverActivationCostWaiver
+                    && $reaction->areManeuverActivationCostsWaived($this, $maneuver, $playerId))
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     function getAvailableAttachmentsAtLocation($location)

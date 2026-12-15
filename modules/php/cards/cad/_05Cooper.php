@@ -51,7 +51,7 @@ class _05Cooper extends Leader implements IHasReactions
             "Vodacce"
         ];
 
-        $this->Text = "<p><i>Reaction</i> - When an opponent's ability wounds Vissenta • Ignore that wound</p>
+        $this->Text = "<p><b>Reaction</b> - When an opponent's ability wounds Vissenta • Ignore that wound</p>
 <p>Your Thugs at this location gain:
 <br><b>Technique: +1[Thrust].</b></p>
 <p><b>Technique</b>: Wound your Red Hand at this location • +2[Riposte].</p>";
