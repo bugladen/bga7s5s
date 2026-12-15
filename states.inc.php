@@ -1655,9 +1655,6 @@ $machinestates = [
             "chooseNext" => States::HIGH_DRAMA_CHALLENGE_ACTION_RESOLVE_TECHNIQUE_CHOOSE_NEXT_ABILITY,
                     "01063" => States::HIGH_DRAMA_CHALLENGE_ACTION_RESOLVE_TECHNIQUE_01063,
                     "01067" => States::HIGH_DRAMA_CHALLENGE_ACTION_RESOLVE_TECHNIQUE_01067,
-                    // WHY: Dame of Swords copy picker before Accept — CHOSEN_TECHNIQUE
-                    // becomes the copy so Accept UI / GENERATE_THREAT read the right Id.
-                    "02055" => States::HIGH_DRAMA_CHALLENGE_ACTION_RESOLVE_TECHNIQUE_02055,
                     "03013" => States::HIGH_DRAMA_CHALLENGE_ACTION_RESOLVE_TECHNIQUE_03013,
                     // WHY: Iago Thrust/Parry choice before Accept — UseThrust must be set
                     // before GENERATE_THREAT reads it (01067 shape).
@@ -1764,6 +1761,10 @@ $machinestates = [
                     "01090" => States::HIGH_DRAMA_CHALLENGE_ACTION_RESOLVE_TECHNIQUE_01090,
                     "02026a" => States::HIGH_DRAMA_CHALLENGE_ACTION_RESOLVE_TECHNIQUE_02026a,
                     "02026b" => States::HIGH_DRAMA_CHALLENGE_ACTION_RESOLVE_TECHNIQUE_02026b,
+                    // WHY: Dame of Swords copy/sink — only after Accept/Intervene
+                    // (queued from EventGenerateChallengeThreat when CHALLENGE_ACCEPTED).
+                    // Pre-Accept RESOLVE_TECHNIQUE_EVENTS would prompt/sink even on Refuse.
+                    "02055" => States::HIGH_DRAMA_CHALLENGE_ACTION_RESOLVE_TECHNIQUE_02055,
                     // WHY: Benci look/sink/reorder — only after Accept/Intervene
                     // (queued from EventGenerateChallengeThreat when CHALLENGE_ACCEPTED).
                     // Pre-Accept RESOLVE_TECHNIQUE_EVENTS would peek even on Refuse.

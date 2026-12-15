@@ -22,10 +22,10 @@ class State_highDramaChallengeActionResolveTechnique02055 extends GameState
             description: clienttranslate('${actplayer} is choosing a Technique to copy.'),
             descriptionMyTurn: clienttranslate('Dame of Swords') . clienttranslate(': ${you} must choose a Technique to copy:'),
             transitions: [
-                // WHY: Back to resolve hub before Accept — copy replaces CHOSEN_TECHNIQUE
-                // so Accept preview / GENERATE_THREAT see the copied technique Id
-                // (04033 / 05GaryFlipped shape). Sink is paid here as cost.
-                "" => States::HIGH_DRAMA_CHALLENGE_ACTION_RESOLVE_TECHNIQUE_EVENTS,
+                // WHY: Chooser fires after Accept/Intervene from GENERATE_THREAT_EVENTS —
+                // return there so threat resolution / duel start can finish (02026 shape).
+                // Pre-Accept RESOLVE_TECHNIQUE_EVENTS would copy/sink even on Refuse.
+                "" => States::HIGH_DRAMA_CHALLENGE_ACTION_GENERATE_THREAT_EVENTS,
             ],
             updateGameProgression: false,
             initialPrivate: null,

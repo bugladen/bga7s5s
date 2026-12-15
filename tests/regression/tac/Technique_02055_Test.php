@@ -19,6 +19,7 @@ use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventAttachmentUnequipped;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventCardAddedToFactionDeck;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventCardRemovedFromPlay;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventDuelCalculateTechniqueValues;
+use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventGenerateChallengeThreat;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventResolveTechnique;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventTechniqueActivated;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventTransition;
@@ -228,11 +229,12 @@ class Technique_02055_Test extends TestCase
                 Assert::false($dame->IsUpdated, 'untouched');
             },
 
-            'resolve opens the copy chooser for the controller' => function () {
+            'duel resolve opens the copy chooser for the controller' => function () {
                 $world = new TestWorld();
                 [$dame, $technique] = $this->scene($world);
                 $event = new EventResolveTechnique();
                 $event->techniqueId = $technique->Id;
+                $event->inDuel = true;
                 $event->theah = $world->theah;
                 $technique->handleEvent($event);
                 $transitions = $world->theah->queuedOfType(EventTransition::class);
@@ -242,14 +244,65 @@ class Technique_02055_Test extends TestCase
                 Assert::same($technique->Id, $transitions[0]->internalId, 'technique');
             },
 
-            // WHY: Challenge Resolve is before Accept. Copy replaces CHOSEN_TECHNIQUE so
-            // Accept preview / GENERATE_THREAT see the copy Id. No DuelCalculate — threat
-            // comes later. Resolve for the copy must be inDuel=false (02026 deferral).
-            'challenge copy replaces chosen technique without duel calculate' => function () {
+            // WHY: Challenge Resolve is before Accept. Copy/sink must wait for Accept
+            // (rulebook + 02026 / 04001 shape). Refuse must not prompt.
+            'challenge resolve before Accept does not open the copy chooser' => function () {
+                $world = new TestWorld();
+                [, $technique] = $this->scene($world);
+                $event = new EventResolveTechnique();
+                $event->techniqueId = $technique->Id;
+                $event->inDuel = false;
+                $event->theah = $world->theah;
+                $technique->handleEvent($event);
+                Assert::count(0, $world->theah->queuedOfType(EventTransition::class), 'deferred');
+            },
+
+            'challenge GenerateThreat after Accept opens the copy chooser' => function () {
+                $world = new TestWorld();
+                [$dame, $technique] = $this->scene($world);
+                $world->game->globals->set(Game::CHALLENGE_ACCEPTED, true);
+                $event = new EventGenerateChallengeThreat();
+                $event->techniqueId = $technique->Id;
+                $event->preview = false;
+                $event->theah = $world->theah;
+                $technique->handleEvent($event);
+                $transitions = $world->theah->queuedOfType(EventTransition::class);
+                Assert::same('02055', $transitions[0]->transition, 'name');
+                Assert::same($dame->Id, $transitions[0]->sourceId, 'source');
+            },
+
+            'challenge GenerateThreat on Refuse or preview does not open the chooser' => function () {
+                $world = new TestWorld();
+                [, $technique] = $this->scene($world);
+
+                $world->game->globals->set(Game::CHALLENGE_ACCEPTED, false);
+                $refuse = new EventGenerateChallengeThreat();
+                $refuse->techniqueId = $technique->Id;
+                $refuse->preview = false;
+                $refuse->theah = $world->theah;
+                $technique->handleEvent($refuse);
+                Assert::count(0, $world->theah->queuedOfType(EventTransition::class), 'refuse');
+
+                $world->game->globals->set(Game::CHALLENGE_ACCEPTED, true);
+                $preview = new EventGenerateChallengeThreat();
+                $preview->techniqueId = $technique->Id;
+                $preview->preview = true;
+                $preview->theah = $world->theah;
+                $technique->handleEvent($preview);
+                Assert::count(0, $world->theah->queuedOfType(EventTransition::class), 'preview');
+            },
+
+            // WHY: Post-Accept pick replaces CHOSEN_TECHNIQUE and re-queues effects-only
+            // GenerateChallengeThreat for the copy (Katain shape) so +Thrust lands without
+            // double-counting Combat. No DuelCalculate on the challenge path.
+            'challenge copy replaces chosen technique and reseeds threat without duel calculate' => function () {
                 $world = new TestWorld();
                 [$dame, $technique, $actor] = $this->scene($world);
                 $world->game->globals->set(Game::IN_DUEL, false);
                 $world->game->globals->set(Game::CHOSEN_TARGET, $world->theah->duelOpponent->Id);
+                $world->game->globals->set(Game::CHALLENGER_THREAT, 3);
+                $world->game->globals->set(Game::DEFENDER_THREAT, 3);
+                $world->game->globals->set(Game::CHALLENGE_STAT, Game::STAT_COMBAT);
                 $dame->OwnerId = 1;
                 $dame->ControllerId = 1;
                 $source = $actor->getTechniques()[0];
@@ -270,6 +323,14 @@ class Technique_02055_Test extends TestCase
                 Assert::false($resolve[0]->inDuel, 'challenge resolve');
                 Assert::same($world->theah->duelOpponent->Id, $resolve[0]->adversaryId, 'CHOSEN_TARGET');
                 Assert::count(0, $world->theah->queuedOfType(EventDuelCalculateTechniqueValues::class), 'no duel calc');
+
+                $threat = $world->theah->queuedOfType(EventGenerateChallengeThreat::class);
+                Assert::count(1, $threat, 'reseed');
+                Assert::same($copyId, $threat[0]->techniqueId, 'copy id');
+                Assert::true($threat[0]->skipBaseStatThreat, 'effects only');
+                Assert::same(3, $threat[0]->actorThreat, 'seeded challenger');
+                Assert::same(3, $threat[0]->adversaryThreat, 'seeded defender');
+
                 Assert::same($dame->Id, $world->theah->queuedOfType(EventCardAddedToFactionDeck::class)[0]->cardId, 'sinks');
                 Assert::same([null], $world->game->gamestate->transitions, 'bare next state');
             },

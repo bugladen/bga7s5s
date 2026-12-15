@@ -648,8 +648,9 @@ class States
             const HIGH_DRAMA_CHALLENGE_ACTION_RESOLVE_TECHNIQUE_01090 = 45501090;
             const HIGH_DRAMA_CHALLENGE_ACTION_RESOLVE_TECHNIQUE_02026a = 455020261;
             const HIGH_DRAMA_CHALLENGE_ACTION_RESOLVE_TECHNIQUE_02026b = 455020262;
-            // WHY: Dame of Swords copy picker before Accept — CHOSEN_TECHNIQUE must
-            // become the copy so Accept UI / GENERATE_THREAT read the right Id.
+            // WHY: Dame of Swords copy picker after Accept — queued from
+            // EventGenerateChallengeThreat + CHALLENGE_ACCEPTED (02026 / 04001 shape).
+            // State id stays under RESOLVE_TECHNIQUE_* naming; hub is GENERATE_THREAT.
             const HIGH_DRAMA_CHALLENGE_ACTION_RESOLVE_TECHNIQUE_02055 = 45502055;
             const HIGH_DRAMA_CHALLENGE_ACTION_RESOLVE_TECHNIQUE_03013 = 45503013;
             const HIGH_DRAMA_CHALLENGE_ACTION_RESOLVE_TECHNIQUE_04001 = 45504001;

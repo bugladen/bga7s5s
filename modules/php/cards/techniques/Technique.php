@@ -64,9 +64,10 @@ abstract class Technique implements ICardAbility
             $this->setUsed($event->theah, false);
         }
 
-        // WHY: Dame (and other challenge-time temporary copies) resolve before Accept.
-        // Refuse never fires DuelEnd / DuelNewRound, so copies would stick on the
-        // performer for the rest of the Day without ChallengeRejected cleanup.
+        // WHY: Temporary copies (Dame / Yepikhodov / I Know That Trick) normally clear
+        // on DuelNewRound / DuelEnd. Refuse never fires those — ChallengeRejected
+        // cleanup covers any copy that somehow landed before a duel (or leftover
+        // from a cancelled challenge path).
         if (($event instanceof EventDuelEnd || $event instanceof EventChallengeRejected)
             && $this->IsTemporaryCopy)
         {

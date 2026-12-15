@@ -296,8 +296,8 @@
                 });
             },
 
-            // WHY: Same copy-picker buttons as duel — challenge Resolve hub uses a
-            // separate state name that must return to RESOLVE_TECHNIQUE_EVENTS.
+            // WHY: Same copy-picker buttons as duel — challenge state fires after
+            // Accept from GENERATE_THREAT_EVENTS (02026 shape), not pre-Accept Resolve.
             'highDramaChallengeActionResolveTechnique_02055': () => {
                 args.args.techniques.forEach((technique) => {
                     this.addActionButton(`actChooseTechnique-${technique.id}`, technique.name, () => this.bgaPerformAction('actFromCardWithIds', {ids: JSON.stringify([technique.id])}));

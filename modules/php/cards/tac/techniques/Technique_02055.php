@@ -10,7 +10,9 @@ use Bga\Games\SeventhSeaCityOfFiveSails\Game;
 use Bga\Games\SeventhSeaCityOfFiveSails\States;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\Event;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventAttachmentEquipped;
+use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventGenerateChallengeThreat;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventResolveTechnique;
+use Bga\Games\SeventhSeaCityOfFiveSails\theah\Events;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\Theah;
 
 class Technique_02055 extends Technique
@@ -149,12 +151,46 @@ class Technique_02055 extends Technique
 
         if ($event instanceof EventResolveTechnique && $event->techniqueId == $this->Id)
         {
-            $owner = $this->getOwningCard($event->theah);
-            $transition = EventFactory::createTechniqueTransitionEvent($owner->ControllerId, $owner->Id, "02055", $this->Id);
-            $event->theah->queueEvent($transition);
+            // WHY: Challenge Resolve runs before Accept/Refuse. Copy/sink are effects —
+            // rulebook: do not resolve until accepted. Defer the picker to
+            // EventGenerateChallengeThreat + CHALLENGE_ACCEPTED (02026 / 04001 shape).
+            // In-duel Resolve is the real effect timing.
+            if ($event->inDuel)
+            {
+                $this->queueCopyChooser($event->theah);
+            }
         }
 
-        // EventTechniqueCanceled handler not needed        
+        if ($event instanceof EventGenerateChallengeThreat && $event->techniqueId == $this->Id)
+        {
+            // WHY: GENERATE_THREAT also runs on Refuse (wound threat). Intervene sets
+            // CHALLENGE_ACCEPTED without EventChallengeAccepted. Gate so Refuse never
+            // prompts copy/sink; Accept/Intervene get the picker from GENERATE_THREAT_EVENTS.
+            // WHY !preview: Accept args dry-run must not queue the copy UI.
+            if (! $event->preview && $event->theah->game->globals->get(Game::CHALLENGE_ACCEPTED, false))
+            {
+                $this->queueCopyChooser($event->theah);
+            }
+        }
+
+        // EventTechniqueCanceled handler not needed
+    }
+
+    private function queueCopyChooser(Theah $theah): void
+    {
+        $owner = $this->getOwningCard($theah);
+        if ($owner === null)
+        {
+            return;
+        }
+
+        $transition = EventFactory::createTechniqueTransitionEvent(
+            $owner->ControllerId,
+            $owner->Id,
+            "02055",
+            $this->Id
+        );
+        $theah->queueEvent($transition);
     }
 
     public function getArgsFromTechnique(Game $game, int $state, string $stateName): array
@@ -205,7 +241,7 @@ class Technique_02055 extends Technique
         $game->globals->set(Game::TRANSITION_INTERNAL_ID, $copy->Id);
 
         // WHY: Challenge has no duel participants yet — adversary is CHOSEN_TARGET
-        // (stHighDramaChallengeActionResolveTechnique). getDuelOpponentId fatals there.
+        // (stHighDramaChallengeActionGenerateThreat). getDuelOpponentId fatals there.
         $adversaryId = $inDuel
             ? $game->theah->getDuelOpponentId($actor->Id)
             : (int) $game->globals->get(Game::CHOSEN_TARGET, 0);
@@ -215,9 +251,9 @@ class Technique_02055 extends Technique
         $game->theah->queueEvent($activateEvent);
 
         $resolveEvent = EventFactory::createResolveTechniqueEvent($actor->ControllerId, $actor->Id, $adversaryId, $copy->Id);
-        // WHY: Default inDuel=true. Challenge Resolve must stay false so copied
-        // techniques that defer interactive effects (02026 / 04001) wait for
-        // GENERATE_THREAT + CHALLENGE_ACCEPTED instead of firing before Accept.
+        // WHY: Default inDuel=true. Challenge copy resolve stays false so copied
+        // techniques that defer interactive effects (02026 / 04001) wait for their
+        // own GenerateChallengeThreat pass (re-queued below with the copy Id).
         if (! $inDuel)
         {
             $resolveEvent->inDuel = false;
@@ -225,12 +261,30 @@ class Technique_02055 extends Technique
         $game->theah->eventCheck($resolveEvent);
         $game->theah->queueEvent($resolveEvent);
 
-        // WHY: Duel applies thrust via CalculateTechniqueValues. Challenge leaves
-        // CHOSEN_TECHNIQUE as the copy; GENERATE_THREAT later reads that Id so the
-        // copy's EventGenerateChallengeThreat handler adds Threat (01011 shape).
+        // WHY: Duel applies thrust via CalculateTechniqueValues. Challenge already
+        // ran GENERATE_THREAT with Dame's Id (base stat only). Re-queue effects-only
+        // GenerateChallengeThreat for the copy so +Thrust / deferred choosers apply
+        // without double-counting Combat (Katain Reaction_02011 shape).
         if ($inDuel)
         {
             $threatEvent = EventFactory::createDuelCalculateTechniqueValuesEvent($actor->Id, $adversaryId, $copy->Id);
+            $game->theah->eventCheck($threatEvent);
+            $game->theah->queueEvent($threatEvent);
+        }
+        else
+        {
+            $threatEvent = $game->theah->createEvent(Events::GenerateChallengeThreat);
+            if ($threatEvent instanceof EventGenerateChallengeThreat)
+            {
+                $threatEvent->actorId = $actor->Id;
+                $threatEvent->adversaryId = $adversaryId;
+                $threatEvent->techniqueId = $copy->Id;
+                $threatEvent->statUsed = $game->globals->get(Game::CHALLENGE_STAT, Game::STAT_COMBAT);
+                $threatEvent->actorThreat = (int) $game->globals->get(Game::CHALLENGER_THREAT, 0);
+                $threatEvent->adversaryThreat = (int) $game->globals->get(Game::DEFENDER_THREAT, 0);
+                $threatEvent->adversaryThreatIsLethal = (bool) $game->globals->get(Game::DEFENDER_THREAT_IS_LETHAL, false);
+                $threatEvent->skipBaseStatThreat = true;
+            }
             $game->theah->eventCheck($threatEvent);
             $game->theah->queueEvent($threatEvent);
         }
@@ -263,8 +317,8 @@ class Technique_02055 extends Technique
         }
         else
         {
-            // WHY: Challenge state has a sole empty transition back to
-            // RESOLVE_TECHNIQUE_EVENTS (05GaryFlipped shape).
+            // WHY: Challenge picker fires after Accept from GENERATE_THREAT_EVENTS —
+            // return there so threat resolution / duel start can finish (02026 shape).
             $game->gamestate->nextState();
         }
     }

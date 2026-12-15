@@ -1,5 +1,8 @@
 # Dame of Swords technique missing on challenge
 
+## SUPERSEDED (timing only)
+Challenge copy picker **before Accept** (plan step 3 / "Why not defer") was wrong vs rulebook. Fixed 2026-12-15-02 — defer to GENERATE_THREAT + CHALLENGE_ACCEPTED like 02026/04001; re-seed copy threat Katain-style. Challenge **availability** + dual-state wiring from this entry still stand.
+
 ## Context
 User: Dame of Swords (`_02055` / `Technique_02055`) Technique not available when issuing a challenge.
 
