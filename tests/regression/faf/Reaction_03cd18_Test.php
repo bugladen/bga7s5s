@@ -47,8 +47,9 @@ class Reaction_03cd18_Test extends TestCase
     public function tests(): array
     {
         return [
-            // WHY: Only their own recruit, and only while a search or a destroy target exists.
-            'recruiting them with an attachment in deck offers the choice' => function () {
+            // WHY: Effects after • are L→R and not gated by later halves. Move is always
+            // legal in the city, so Option B is offered even with nothing to destroy.
+            'recruiting them with an attachment in deck offers both choices' => function () {
                 $world = new TestWorld();
                 [$kalla, $reaction] = $this->recruited($world);
                 $world->placeCard(new _03cd05(), 'Deck-1', 1);
@@ -64,11 +65,11 @@ class Reaction_03cd18_Test extends TestCase
                 Assert::same($kalla->Id, $transition[0]->sourceId, 'kalla');
                 $ids = $this->reactionIds($reaction->getReactionButtonProperties($world->theah));
                 Assert::true(in_array('optionA', $ids, true), 'search');
-                Assert::false(in_array('optionB', $ids, true), 'nothing to destroy');
+                Assert::true(in_array('optionB', $ids, true), 'move without destroy target');
                 Assert::true(in_array('decline', $ids, true), 'decline');
             },
 
-            'no deck attachment and no opposing attachment does not offer' => function () {
+            'no deck attachment still offers move' => function () {
                 $world = new TestWorld();
                 [$kalla, $reaction] = $this->recruited($world);
                 $world->placeCard(new _03cd05(), 'Deck-2', 2);
@@ -78,7 +79,11 @@ class Reaction_03cd18_Test extends TestCase
                 $event->theah = $world->theah;
                 $reaction->handleEvent($event);
 
-                Assert::count(0, $world->theah->queuedEvents, 'silent');
+                $transition = $world->theah->queuedOfType(EventTransition::class);
+                Assert::count(1, $transition, 'offered for move');
+                $ids = $this->reactionIds($reaction->getReactionButtonProperties($world->theah));
+                Assert::false(in_array('optionA', $ids, true), 'no deck attachment');
+                Assert::true(in_array('optionB', $ids, true), 'move always');
             },
 
             'recruiting a different character, or them outside the city, does not offer' => function () {
@@ -140,6 +145,38 @@ class Reaction_03cd18_Test extends TestCase
                 Assert::true($reaction->Used, 'spent anyway');
             },
 
+            // WHY buttons stay in playerReaction: a board location GameState needs its
+            // transition key on every events hub; reactions can fire from any hub.
+            // Destinations = all city sites (incl. current) + Home.
+            'move destinations are any location including current and home' => function () {
+                $world = new TestWorld();
+                [, $reaction] = $this->recruited($world);
+
+                $reaction->performReaction($world->game, 0, $reaction->Id, 'optionB');
+                $ids = $this->reactionIds($reaction->getReactionButtonProperties($world->theah));
+                Assert::true(in_array('moveB-' . Game::LOCATION_CITY_FORUM, $ids, true), 'forum');
+                Assert::true(in_array('moveB-' . Game::LOCATION_PLAYER_HOME, $ids, true), 'home');
+                Assert::true(in_array('moveB-' . Game::LOCATION_CITY_DOCKS, $ids, true), 'current');
+            },
+
+            // WHY: Move first; destroy only if an opposing attachment exists at the destination.
+            'move with no destroy target spends after the move' => function () {
+                $world = new TestWorld();
+                [$kalla, $reaction] = $this->recruited($world);
+
+                $reaction->performReaction($world->game, 0, $reaction->Id, 'optionB');
+                $world->theah->queuedEvents = [];
+                $reaction->performReaction($world->game, 0, $reaction->Id, 'moveB-' . Game::LOCATION_CITY_FORUM);
+
+                $moves = $world->theah->queuedOfType(EventCardMoving::class);
+                Assert::count(1, $moves, 'move queued');
+                Assert::same($kalla->Id, $moves[0]->cardId, 'kalla');
+                Assert::same(Game::LOCATION_CITY_FORUM, $moves[0]->toLocation, 'to forum');
+                Assert::false($moves[0]->engage, 'does not engage');
+                Assert::count(0, $world->theah->queuedOfType(EventTransition::class), 'no destroy prompt');
+                Assert::true($reaction->Used, 'spent after move-only');
+            },
+
             // WHY: The move is queued before the destroy choice. Decline is still on the
             // destroy step, and there is no Back — the move already committed.
             'move then destroy unequips an opposing city attachment' => function () {
@@ -157,7 +194,7 @@ class Reaction_03cd18_Test extends TestCase
                 $reaction->performReaction($world->game, 0, $reaction->Id, 'optionB');
                 $ids = $this->reactionIds($reaction->getReactionButtonProperties($world->theah));
                 Assert::true(in_array('moveB-' . Game::LOCATION_CITY_FORUM, $ids, true), 'forum');
-                Assert::false(in_array('moveB-' . Game::LOCATION_CITY_DOCKS, $ids, true), 'own attachment is not opposing');
+                Assert::true(in_array('moveB-' . Game::LOCATION_CITY_DOCKS, $ids, true), 'current docks');
 
                 $reaction->performReaction($world->game, 0, $reaction->Id, 'moveB-' . Game::LOCATION_CITY_FORUM);
                 $moves = $world->theah->queuedOfType(EventCardMoving::class);
@@ -220,6 +257,19 @@ class Reaction_03cd18_Test extends TestCase
 
                 $ids = $this->reactionIds($reaction->getReactionButtonProperties($world->theah));
                 Assert::true(in_array('optionA', $ids, true), 'choice again');
+                Assert::false($reaction->Used, 'not spent');
+            },
+
+            'back from the move picker returns to the choice' => function () {
+                $world = new TestWorld();
+                [, $reaction] = $this->recruited($world);
+                $world->placeCard(new _03cd05(), 'Deck-1', 1);
+                $reaction->performReaction($world->game, 0, $reaction->Id, 'optionB');
+                $reaction->performReaction($world->game, 0, $reaction->Id, 'back');
+
+                $ids = $this->reactionIds($reaction->getReactionButtonProperties($world->theah));
+                Assert::true(in_array('optionA', $ids, true), 'choice again');
+                Assert::true(in_array('optionB', $ids, true), 'move again');
                 Assert::false($reaction->Used, 'not spent');
             },
         ];

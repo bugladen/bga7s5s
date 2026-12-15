@@ -33,7 +33,7 @@ class Reaction_03cd18 extends CardReaction
             case 'searchA':
                 return $base . $theah->game->translate('${you} must choose an attachment from your deck to reveal and add to your hand:');
             case 'moveB':
-                return $base . $theah->game->translate('${you} must choose a location to move to (must have an opposing character with an attachment):');
+                return $base . $theah->game->translate('${you} must choose a location to move to:');
             case 'destroyB':
                 return $base . $theah->game->translate('${you} must choose an attachment to destroy:');
         }
@@ -53,7 +53,9 @@ class Reaction_03cd18 extends CardReaction
                 {
                     $array[] = $this->createButtonProperty($game, $game->translate('Search deck for an attachment'), 'optionA');
                 }
-                if ($this->hasMoveAndDestroyTarget($theah, $owner))
+                // WHY not gate on destroy targets: effects after • resolve L→R; move
+                // always works, destroy only if applicable (rulebook p.23).
+                if (count($this->getValidDestinations($theah, $owner)) > 0)
                 {
                     $array[] = $this->createButtonProperty($game, $game->translate('Move and destroy an opposing attachment'), 'optionB');
                 }
@@ -76,6 +78,10 @@ class Reaction_03cd18 extends CardReaction
                 break;
 
             case 'moveB':
+                // WHY buttons (not a board location GameState): this is a Reaction
+                // opened via createReactionTransitionEvent. A dedicated HD state needs
+                // its transition key on every events hub that might be current when
+                // recruitment (or a future ability) fires — playerReaction works from any hub.
                 $array[] = $this->createButtonProperty($game, $game->translate('< Back'), 'back');
                 foreach ($this->getValidDestinations($theah, $owner) as $location)
                 {
@@ -143,7 +149,7 @@ class Reaction_03cd18 extends CardReaction
 
         if ($reactionId === 'back')
         {
-            // Only valid in searchA / moveB — both rewind to choose.
+            // Valid in searchA / moveB — both rewind to choose.
             if ($this->stage === 'searchA' || $this->stage === 'moveB')
             {
                 $this->stage = 'choose';
@@ -187,26 +193,7 @@ class Reaction_03cd18 extends CardReaction
         if (str_starts_with($reactionId, 'moveB-'))
         {
             $location = substr($reactionId, strlen('moveB-'));
-            $this->chosenLocation = $location;
-            $this->stage = 'destroyB';
-            $owner->IsUpdated = true;
-
-            // Queue the move first, then the reaction transition. The move commits
-            // before the transition re-enters playerReaction, so by the time
-            // getReactionButtonProperties('destroyB') runs, $owner->Location reflects
-            // the new location and "opposing" can be queried against it.
-            $moveEvent = EventFactory::createCardMovingEvent(
-                $owner->ControllerId,
-                $owner->Id,
-                $owner->Location,
-                $location,
-                false,
-                $owner->Id,
-                $this->Id
-            );
-            $game->theah->queueEvent($moveEvent);
-
-            $this->requeue($game, $owner->ControllerId, $owner->Id);
+            $this->resolveMove($game, $owner, $location);
             $game->gamestate->nextState("done");
             return;
         }
@@ -225,6 +212,37 @@ class Reaction_03cd18 extends CardReaction
         $game->gamestate->nextState("done");
     }
 
+    private function resolveMove(Game $game, $owner, string $location): void
+    {
+        $this->chosenLocation = $location;
+        $owner->IsUpdated = true;
+
+        $moveEvent = EventFactory::createCardMovingEvent(
+            $owner->ControllerId,
+            $owner->Id,
+            $owner->Location,
+            $location,
+            false,
+            $owner->Id,
+            $this->Id
+        );
+        $game->theah->queueEvent($moveEvent);
+
+        // WHY check $location (not $owner->Location): the move is queued, not
+        // applied yet in this handler. Skip destroy when none — complete as much
+        // as possible (Action_03051 / Yepikhodov shape).
+        if (count($this->getOpposingAttachmentsAt($game->theah, $owner, $location)) > 0)
+        {
+            $this->stage = 'destroyB';
+            $this->requeue($game, $owner->ControllerId, $owner->Id);
+        }
+        else
+        {
+            $this->resetStage();
+            $this->setUsed($game->theah, true);
+        }
+    }
+
     private function requeue(Game $game, int $playerId, int $sourceId): void
     {
         $transition = EventFactory::createReactionTransitionEvent($playerId, $sourceId, $this->Id);
@@ -240,7 +258,7 @@ class Reaction_03cd18 extends CardReaction
     private function hasAnyValidOption(Theah $theah, $owner): bool
     {
         return $this->hasAttachmentInDeck($theah->game, $owner->ControllerId)
-            || $this->hasMoveAndDestroyTarget($theah, $owner);
+            || count($this->getValidDestinations($theah, $owner)) > 0;
     }
 
     private function hasAttachmentInDeck(Game $game, int $playerId): bool
@@ -268,24 +286,21 @@ class Reaction_03cd18 extends CardReaction
     }
 
     /**
-     * @return string[] city-location names where an opposing-controller character has at least one equipped attachment
+     * "Any location" includes the current city site (stay put) + other city sites + Home.
+     * WHY keep current: printed "any location"; move-then-destroy can target attachments
+     * already co-located without relocating.
+     *
+     * @return string[]
      */
     private function getValidDestinations(Theah $theah, $owner): array
     {
-        $locations = [];
-        foreach (array_keys($theah->getCityLocations()) as $location)
+        $locations = array_keys($theah->getCityLocations());
+        if ($owner->Location !== Game::LOCATION_PLAYER_HOME)
         {
-            if (count($this->getOpposingAttachmentsAt($theah, $owner, $location)) > 0)
-            {
-                $locations[] = $location;
-            }
+            $locations[] = Game::LOCATION_PLAYER_HOME;
         }
-        return $locations;
-    }
 
-    private function hasMoveAndDestroyTarget(Theah $theah, $owner): bool
-    {
-        return count($this->getValidDestinations($theah, $owner)) > 0;
+        return array_values($locations);
     }
 
     /**
@@ -293,6 +308,13 @@ class Reaction_03cd18 extends CardReaction
      */
     private function getOpposingAttachmentsAt(Theah $theah, $owner, string $location): array
     {
+        // WHY city-only: LOCATION_PLAYER_HOME is a shared string; "opposing" is a
+        // city co-location concept (Action_03013). Home moves skip destroy.
+        if (!$theah->locationInCity($location))
+        {
+            return [];
+        }
+
         $attachments = [];
         // "Opposing" = different controller AND same location as the owner.
         foreach ($theah->getOpposingCharactersAtLocation($location, $owner->ControllerId) as $character)
@@ -354,9 +376,11 @@ class Reaction_03cd18 extends CardReaction
         $character = $attachment->attachedTo($game->theah);
         // Re-verify "opposing" at resolution time — the move may have been intercepted
         // or the attachment may have moved between button render and click.
+        // locationInCity: Home is a shared string, not a contested co-location.
         if ($character === null
             || $character->ControllerId == $owner->ControllerId
-            || $character->Location !== $owner->Location)
+            || $character->Location !== $owner->Location
+            || !$game->theah->locationInCity($owner->Location))
         {
             return;
         }
