@@ -2626,6 +2626,21 @@
                 this.chooseList.setSelectionMode(0);
             },
 
+            // WHY: Challenge sink picker reuses duelChooseTechnique_01010 UI.
+            'highDramaChallengeActionResolveTechnique_01010': () => {
+                if (this.isCurrentPlayerActive()) {
+                    dojo.removeClass('choose_container', 'hidden');
+                    dojo.removeClass('chooseList', 'hidden');
+                    
+                    args.args.args.cards.forEach((card) => {
+                        this.addCardToDeck(this.chooseList, card);
+                    });
+        
+                    $('choose_container_name').innerHTML = `Card(s) Available to Sink`;
+                    this.chooseList.setSelectionMode(2);
+                }
+            },
+
             'highDramaChallengeActionResolveTechnique_01090': () => {
                 dojo.removeClass('choose_container', 'hidden');
                 dojo.removeClass('chooseList', 'hidden');

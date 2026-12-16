@@ -304,7 +304,19 @@
                 dojo.addClass('actChooseDiscardCard', 'disabled');
             },
 
+            // WHY: Challenge discard picker reuses duelChooseTechnique_05Serenissima buttons.
+            'highDramaChallengeActionResolveTechnique_05Serenissima': () => {
+                this.addActionButton(`actChooseDiscardCard`, 'Confirm Selection', () => this.onCardDiscarded());
+                dojo.addClass('actChooseDiscardCard', 'disabled');
+            },
+
             'duelChooseTechnique_05Pocketknife': () => {
+                this.addActionButton(`actChooseDiscardCard`, 'Confirm Selection', () => this.onCardDiscarded());
+                dojo.addClass('actChooseDiscardCard', 'disabled');
+            },
+
+            // WHY: Challenge discard picker reuses duelChooseTechnique_05Pocketknife buttons.
+            'highDramaChallengeActionResolveTechnique_05Pocketknife': () => {
                 this.addActionButton(`actChooseDiscardCard`, 'Confirm Selection', () => this.onCardDiscarded());
                 dojo.addClass('actChooseDiscardCard', 'disabled');
             },

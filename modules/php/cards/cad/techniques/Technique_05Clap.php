@@ -6,6 +6,7 @@ use Bga\Games\SeventhSeaCityOfFiveSails\cards\techniques\Technique;
 use Bga\Games\SeventhSeaCityOfFiveSails\EventFactory;
 use Bga\Games\SeventhSeaCityOfFiveSails\Game;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\Event;
+use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventGenerateChallengeThreat;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventResolveTechnique;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\Theah;
 
@@ -26,13 +27,6 @@ class Technique_05Clap extends Technique
             return false;
         }
 
-        // WHY: Covert Technique that wounds the adversary needs a duel-round opponent
-        // (Pocketknife / Pattern E). Challenge Accept path is out of scope.
-        if (! $theah->game->globals->get(Game::IN_DUEL, false))
-        {
-            return false;
-        }
-
         $attachment = $this->getOwningAttachment($theah);
         if ($attachment === null || ! $attachment->isAttached())
         {
@@ -40,10 +34,21 @@ class Technique_05Clap extends Technique
         }
 
         $owner = $this->getOwningCharacter($theah);
-        $actor = $theah->getDuelRoundActor();
-        if ($owner === null || $actor === null || $actor->Id !== $owner->Id)
+        if ($owner === null)
         {
             return false;
+        }
+
+        // WHY: Group 2 — "adversary" in effect only (right of •). Soft-gate actor==owner
+        // when IN_DUEL (04017 shape); outside duel (challenge TechniqueAvailable), performer
+        // is already the host via getAvailableCharacterTechniques.
+        if ($theah->game->globals->get(Game::IN_DUEL, false))
+        {
+            $actor = $theah->getDuelRoundActor();
+            if ($actor === null || $actor->Id !== $owner->Id)
+            {
+                return false;
+            }
         }
 
         // WHY: Covert — only at uncontrolled City locations (Corncob / Pocketknife).
@@ -76,8 +81,8 @@ class Technique_05Clap extends Technique
                 return;
             }
 
-            // WHY: Cost left of • — wound equipped character first (Daniella 03013).
-            // sourceId = attachment (attachment-hosted technique).
+            // WHY: Cost left of • — wound equipped character always, even on challenge
+            // Resolve before Accept (cost must be paid; GaryFlipped destroy-cost shape).
             $selfWound = EventFactory::createCharacterBeingWoundedEvent(
                 $owner->Id,
                 $attachment->Id,
@@ -87,21 +92,55 @@ class Technique_05Clap extends Technique
             );
             $event->theah->queueEvent($selfWound);
 
-            // WHY: Effect right of • — skip if adversary is gone (L→R if possible).
-            $adversary = $event->theah->getDuelRoundOpponent();
-            if ($adversary === null)
+            // WHY: Effect right of • — adversary wound in duel fires immediately.
+            // Challenge path defers to EventGenerateChallengeThreat (Accept-gated below).
+            if ($event->inDuel)
             {
-                return;
+                $adversary = $event->theah->getDuelRoundOpponent();
+                if ($adversary !== null)
+                {
+                    $adversaryWound = EventFactory::createCharacterBeingWoundedEvent(
+                        $adversary->Id,
+                        $attachment->Id,
+                        1,
+                        $attachment->getInjectCode(),
+                        $this->Id
+                    );
+                    $event->theah->queueEvent($adversaryWound);
+                }
             }
+        }
 
-            $adversaryWound = EventFactory::createCharacterBeingWoundedEvent(
-                $adversary->Id,
-                $attachment->Id,
-                1,
-                $attachment->getInjectCode(),
-                $this->Id
-            );
-            $event->theah->queueEvent($adversaryWound);
+        // WHY: Challenge adversary wound — Accept-gated so Refuse does not wound the
+        // adversary (cost self-wound already paid on Resolve above). Gate on
+        // CHALLENGE_ACCEPTED (Intervene sets this without EventChallengeAccepted).
+        if ($event instanceof EventGenerateChallengeThreat && $event->techniqueId == $this->Id)
+        {
+            if (! $event->preview
+                && $event->theah->game->globals->get(Game::CHALLENGE_ACCEPTED, false))
+            {
+                $attachment = $this->getOwningAttachment($event->theah);
+                if ($attachment !== null)
+                {
+                    $adversaryId = $event->adversaryId;
+                    if (! $adversaryId)
+                    {
+                        $adversaryId = (int) $event->theah->game->globals->get(Game::CHOSEN_TARGET, 0);
+                    }
+
+                    if ($adversaryId)
+                    {
+                        $adversaryWound = EventFactory::createCharacterBeingWoundedEvent(
+                            $adversaryId,
+                            $attachment->Id,
+                            1,
+                            $attachment->getInjectCode(),
+                            $this->Id
+                        );
+                        $event->theah->queueEvent($adversaryWound);
+                    }
+                }
+            }
         }
     }
 }

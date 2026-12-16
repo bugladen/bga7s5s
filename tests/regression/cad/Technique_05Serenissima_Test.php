@@ -28,8 +28,9 @@ class Technique_05Serenissima_Test extends TestCase
     public function tests(): array
     {
         return [
-            // WHY: Not Covert — only duel + actor + nonempty hand for the discard cost.
-            'is only offered in a duel when Patricia is the actor with a hand card' => function () {
+            // WHY: Not Covert — actor + nonempty hand for the discard cost.
+            // Group 2 — available on challenge (outside duel) if hand non-empty.
+            'is offered in duel when Patricia is the actor with a hand card, and on challenge' => function () {
                 $world = new TestWorld();
                 $patricia = $world->placeCharacter(new _05Serenissima(), Game::LOCATION_CITY_DOCKS, 1);
                 $foe = $world->placeCharacter(new GenericCharacter('Foe'), Game::LOCATION_CITY_DOCKS, 2);
@@ -54,8 +55,12 @@ class Technique_05Serenissima_Test extends TestCase
                 Assert::false($technique->isAvailableToPlayer(1, $world->theah), 'empty hand');
                 $hand->Location = Game::LOCATION_HAND;
 
+                // WHY: Group 2 — available on challenge (outside duel).
                 $world->game->globals->set(Game::IN_DUEL, false);
-                Assert::false($technique->isAvailableToPlayer(1, $world->theah), 'not in duel');
+                Assert::true($technique->isAvailableToPlayer(1, $world->theah), 'challenge with hand');
+
+                $hand->Location = $world->game->getPlayerDiscardDeckName(1);
+                Assert::false($technique->isAvailableToPlayer(1, $world->theah), 'challenge empty hand');
             },
 
             'queues the hand discard picker on Resolve and adds +1 Parry on Calculate' => function () {

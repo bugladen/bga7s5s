@@ -88,8 +88,14 @@ class Card_05Pocketknife_Test extends TestCase
                 Assert::false($technique->isAvailableToPlayer(1, $world->theah), 'not actor');
                 $world->theah->duelActor = $host;
 
+                // WHY: Group 2 — available on challenge (outside duel). Covert gates still apply.
                 $world->game->globals->set(Game::IN_DUEL, false);
-                Assert::false($technique->isAvailableToPlayer(1, $world->theah), 'not in duel');
+                Assert::true($technique->isAvailableToPlayer(1, $world->theah), 'challenge OK (Covert city)');
+
+                // Controlled location still blocked on challenge.
+                $world->theah->setLocationController(Game::LOCATION_CITY_DOCKS, 2);
+                Assert::false($technique->isAvailableToPlayer(1, $world->theah), 'challenge controlled');
+                $world->theah->setLocationController(Game::LOCATION_CITY_DOCKS, 0);
             },
 
             'Covert Technique queues unequip-to-top-of-deck and adversary discard transition' => function () {

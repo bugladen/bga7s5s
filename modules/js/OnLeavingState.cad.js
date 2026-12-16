@@ -422,7 +422,21 @@
                 }
             },
 
+            // WHY: Challenge discard picker reuses duelChooseTechnique_05Serenissima leaving.
+            'highDramaChallengeActionResolveTechnique_05Serenissima': () => {
+                if (this.isCurrentPlayerActive()) {
+                    this.factionHand.setSelectionMode('none');
+                }
+            },
+
             'duelChooseTechnique_05Pocketknife': () => {
+                if (this.isCurrentPlayerActive()) {
+                    this.factionHand.setSelectionMode('none');
+                }
+            },
+
+            // WHY: Challenge discard picker reuses duelChooseTechnique_05Pocketknife leaving.
+            'highDramaChallengeActionResolveTechnique_05Pocketknife': () => {
                 if (this.isCurrentPlayerActive()) {
                     this.factionHand.setSelectionMode('none');
                 }

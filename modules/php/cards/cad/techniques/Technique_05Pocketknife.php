@@ -4,11 +4,13 @@ namespace Bga\Games\SeventhSeaCityOfFiveSails\cards\cad\techniques;
 
 use Bga\GameFramework\UserException;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\Attachment;
+use Bga\Games\SeventhSeaCityOfFiveSails\cards\Character;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\techniques\Technique;
 use Bga\Games\SeventhSeaCityOfFiveSails\EventFactory;
 use Bga\Games\SeventhSeaCityOfFiveSails\Game;
 use Bga\Games\SeventhSeaCityOfFiveSails\States;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\Event;
+use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventGenerateChallengeThreat;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventResolveTechnique;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\Theah;
 
@@ -22,16 +24,34 @@ class Technique_05Pocketknife extends Technique
         $this->Name = "Unequip to top of deck; adversary discards";
     }
 
+    /**
+     * WHY: Challenge has no duel round — getDuelRoundOpponent() fatals on a null actor.
+     * Adversary is CHOSEN_TARGET via GenerateThreat (Intervene can retarget).
+     */
+    private function getAdversary(Theah $theah, int $adversaryId = 0): ?Character
+    {
+        if ($adversaryId)
+        {
+            return $theah->getCharacterById($adversaryId);
+        }
+
+        if ($theah->game->globals->get(Game::IN_DUEL, false))
+        {
+            return $theah->getDuelRoundOpponent();
+        }
+
+        $chosenId = (int) $theah->game->globals->get(Game::CHOSEN_TARGET, 0);
+        if (! $chosenId)
+        {
+            return null;
+        }
+
+        return $theah->getCharacterById($chosenId);
+    }
+
     public function isAvailableToPlayer(int $playerId, Theah $theah): bool
     {
         if (! parent::isAvailableToPlayer($playerId, $theah))
-        {
-            return false;
-        }
-
-        // WHY: Covert Technique with "adversary discards" — duel-only. Challenge path
-        // would need Accept-gated discard (04017); unequip-at-challenge is out of scope.
-        if (! $theah->game->globals->get(Game::IN_DUEL, false))
         {
             return false;
         }
@@ -43,10 +63,21 @@ class Technique_05Pocketknife extends Technique
         }
 
         $owner = $this->getOwningCharacter($theah);
-        $actor = $theah->getDuelRoundActor();
-        if ($owner === null || $actor === null || $actor->Id !== $owner->Id)
+        if ($owner === null)
         {
             return false;
+        }
+
+        // WHY: Group 2 — "adversary" in effect only. Soft-gate actor==owner when
+        // IN_DUEL (04017 shape); outside duel (challenge TechniqueAvailable), performer
+        // is already the host via getAvailableCharacterTechniques.
+        if ($theah->game->globals->get(Game::IN_DUEL, false))
+        {
+            $actor = $theah->getDuelRoundActor();
+            if ($actor === null || $actor->Id !== $owner->Id)
+            {
+                return false;
+            }
         }
 
         // WHY: Covert — only at uncontrolled City locations (Corncob / Valeri / Overcoat).
@@ -72,45 +103,71 @@ class Technique_05Pocketknife extends Technique
 
         if ($event instanceof EventResolveTechnique && $event->techniqueId == $this->Id)
         {
-            $attachment = $this->getOwningAttachment($event->theah);
-            $owner = $this->getOwningCharacter($event->theah);
-            if ($attachment === null || $owner === null || ! $attachment->isAttached())
+            // WHY: Challenge Resolve runs before Accept/Refuse. The unequip + adversary
+            // discard must not fire on Refuse — defer the entire effect to
+            // EventGenerateChallengeThreat + CHALLENGE_ACCEPTED (01090 shape).
+            // In-duel Resolve is the real effect timing.
+            if ($event->inDuel)
             {
-                return;
+                $this->duelResolveEffect($event->theah);
             }
+        }
 
-            // WHY: Dame/Lodestone sink chain, but onTop=true (printed "on top of your deck").
-            // createTechniqueTransitionEvent is HIGHEST_PRIORITY, so the adversary discard
-            // picker runs while still equipped (sourceId hydration), then unequip drains.
-            $this->queueUnequipToTopOfDeck($event->theah, $attachment, $owner->Id);
+        // WHY: Challenge effect — Accept-gated so Refuse does not unequip or discard.
+        // Gate on CHALLENGE_ACCEPTED (Intervene sets this without EventChallengeAccepted).
+        if ($event instanceof EventGenerateChallengeThreat && $event->techniqueId == $this->Id)
+        {
+            if (! $event->preview && $event->theah->game->globals->get(Game::CHALLENGE_ACCEPTED, false))
+            {
+                $this->duelResolveEffect($event->theah, $event->adversaryId);
+            }
+        }
+    }
 
-            $adversary = $event->theah->getDuelRoundOpponent();
-            if ($adversary === null)
-            {
-                return;
-            }
+    /**
+     * Shared duel/challenge effect: unequip to top of deck + adversary discard picker.
+     */
+    private function duelResolveEffect(Theah $theah, int $adversaryId = 0): void
+    {
+        $attachment = $this->getOwningAttachment($theah);
+        $owner = $this->getOwningCharacter($theah);
+        if ($attachment === null || $owner === null || ! $attachment->isAttached())
+        {
+            return;
+        }
 
-            $hand = $event->theah->getCardObjectsAtLocation(Game::LOCATION_HAND, $adversary->ControllerId);
-            if (count($hand) > 0)
-            {
-                // WHY: sourceId = attachment — FrameworkActionsTrait hydrates source and
-                // getTechniqueById; character sourceId would hide an attachment-hosted technique.
-                $transition = EventFactory::createTechniqueTransitionEvent(
-                    $adversary->ControllerId,
-                    $attachment->Id,
-                    "05Pocketknife",
-                    $this->Id
-                );
-                $event->theah->queueEvent($transition);
-            }
-            else
-            {
-                // WHY: Checklist 9 — empty hand must not dead-end the duel.
-                $event->theah->game->notify->all("message", '${technique_inject_code}: ${player_name} has no cards to discard.', [
-                    "technique_inject_code" => $attachment->getInjectCode(),
-                    "player_name" => $event->theah->game->getPlayerNameById($adversary->ControllerId),
-                ]);
-            }
+        // WHY: Dame/Lodestone sink chain, but onTop=true (printed "on top of your deck").
+        // createTechniqueTransitionEvent is HIGHEST_PRIORITY, so the adversary discard
+        // picker runs while still equipped (sourceId hydration), then unequip drains.
+        $this->queueUnequipToTopOfDeck($theah, $attachment, $owner->Id);
+
+        $adversary = $this->getAdversary($theah, $adversaryId);
+        if ($adversary === null)
+        {
+            return;
+        }
+
+        $hand = $theah->getCardObjectsAtLocation(Game::LOCATION_HAND, $adversary->ControllerId);
+        if (count($hand) > 0)
+        {
+            // WHY: sourceId = attachment — FrameworkActionsTrait hydrates source and
+            // getTechniqueById; character sourceId would hide an attachment-hosted technique.
+            // Challenge path transitions from GENERATE_THREAT_EVENTS (Accept/Intervene hub).
+            $transition = EventFactory::createTechniqueTransitionEvent(
+                $adversary->ControllerId,
+                $attachment->Id,
+                "05Pocketknife",
+                $this->Id
+            );
+            $theah->queueEvent($transition);
+        }
+        else
+        {
+            // WHY: Checklist 9 — empty hand must not dead-end the duel.
+            $theah->game->notify->all("message", '${technique_inject_code}: ${player_name} has no cards to discard.', [
+                "technique_inject_code" => $attachment->getInjectCode(),
+                "player_name" => $theah->game->getPlayerNameById($adversary->ControllerId),
+            ]);
         }
     }
 
@@ -118,7 +175,8 @@ class Technique_05Pocketknife extends Technique
     {
         parent::actFromTechniqueWithId($game, $state, $stateName, $id);
 
-        if ($state != States::DUEL_CHOOSE_TECHNIQUE_05POCKETKNIFE)
+        if ($state != States::DUEL_CHOOSE_TECHNIQUE_05POCKETKNIFE
+            && $state != States::HIGH_DRAMA_CHALLENGE_ACTION_RESOLVE_TECHNIQUE_05POCKETKNIFE)
         {
             return;
         }

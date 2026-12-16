@@ -57,18 +57,27 @@ class Technique_02054_Test extends TestCase
                 Assert::same(52102054, States::DUEL_CHOOSE_TECHNIQUE_02054, 'state');
             },
 
-            'available only during a duel with a co-located adversary' => function () {
+            'available in duel with co-located adversary and on challenge' => function () {
                 $world = new TestWorld();
                 [, $technique] = $this->scene($world);
-                Assert::true($technique->isAvailableToPlayer(1, $world->theah), 'co-located');
+                Assert::true($technique->isAvailableToPlayer(1, $world->theah), 'co-located duel');
 
+                // WHY: Group 2 — available outside duel (challenge). Performer host
+                // is set by getAvailableCharacterTechniques.
                 $world->game->globals->set(Game::IN_DUEL, false);
-                Assert::false($technique->isAvailableToPlayer(1, $world->theah), 'outside');
+                Assert::true($technique->isAvailableToPlayer(1, $world->theah), 'challenge OK');
 
-                // WHY: Absent Adversary — wound choice needs shared location.
+                // WHY: Absent Adversary — wound choice needs shared location in duel.
                 $world = new TestWorld();
                 [, $technique] = $this->scene($world, Game::LOCATION_CITY_FORUM);
-                Assert::false($technique->isAvailableToPlayer(1, $world->theah), 'absent');
+                Assert::false($technique->isAvailableToPlayer(1, $world->theah), 'absent in duel');
+
+                // Challenge with CHOSEN_TARGET at different location is blocked too.
+                $world2 = new TestWorld();
+                [, $technique2, , $adversary2] = $this->scene($world2, Game::LOCATION_CITY_FORUM);
+                $world2->game->globals->set(Game::IN_DUEL, false);
+                $world2->game->globals->set(Game::CHOSEN_TARGET, $adversary2->Id);
+                Assert::false($technique2->isAvailableToPlayer(1, $world2->theah), 'absent on challenge');
             },
 
             // WHY: The chooser is the adversary's controller. The wound flag starts false so

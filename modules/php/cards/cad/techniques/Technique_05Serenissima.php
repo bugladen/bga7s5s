@@ -3,11 +3,13 @@
 namespace Bga\Games\SeventhSeaCityOfFiveSails\cards\cad\techniques;
 
 use Bga\GameFramework\UserException;
+use Bga\Games\SeventhSeaCityOfFiveSails\cards\Character;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\techniques\Technique_PlusOneParry;
 use Bga\Games\SeventhSeaCityOfFiveSails\EventFactory;
 use Bga\Games\SeventhSeaCityOfFiveSails\Game;
 use Bga\Games\SeventhSeaCityOfFiveSails\States;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\Event;
+use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventGenerateChallengeThreat;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventResolveTechnique;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\Theah;
 
@@ -22,9 +24,42 @@ class Technique_05Serenissima extends Technique_PlusOneParry
         $this->Name = "Discard a Card; +1 Parry; Adversary Discards at Random";
     }
 
+    /**
+     * WHY: Challenge has no duel round — getDuelRoundOpponent() fatals on a null actor.
+     * Adversary is CHOSEN_TARGET via GenerateThreat (Intervene can retarget).
+     */
+    private function getAdversary(Theah $theah, int $adversaryId = 0): ?Character
+    {
+        if ($adversaryId)
+        {
+            return $theah->getCharacterById($adversaryId);
+        }
+
+        if ($theah->game->globals->get(Game::IN_DUEL, false))
+        {
+            return $theah->getDuelRoundOpponent();
+        }
+
+        $chosenId = (int) $theah->game->globals->get(Game::CHOSEN_TARGET, 0);
+        if (! $chosenId)
+        {
+            return null;
+        }
+
+        return $theah->getCharacterById($chosenId);
+    }
+
+    /**
+     * WHY: Parent PlusOneParry hard-gates IN_DUEL. Override completely to allow
+     * challenge availability. +1 Parry is calc-only (EventDuelCalculateTechniqueValues)
+     * — it has no effect on challenge threat and needs no extra wiring.
+     */
     public function isAvailableToPlayer(int $playerId, Theah $theah): bool
     {
-        if (! parent::isAvailableToPlayer($playerId, $theah))
+        // WHY: Skip parent::isAvailableToPlayer (PlusOneParry hard IN_DUEL).
+        // Duplicate the base Technique gate for blanked Characters.
+        $ownerCard = $this->getOwningCard($theah);
+        if ($ownerCard instanceof Character && $ownerCard->abilitiesAreBlanked())
         {
             return false;
         }
@@ -35,11 +70,16 @@ class Technique_05Serenissima extends Technique_PlusOneParry
             return false;
         }
 
-        // WHY: Parent PlusOneParry is duel-only. Actor-is-owner is still required (Corncob).
-        $actor = $theah->getDuelRoundActor();
-        if ($actor === null || $actor->Id !== $owner->Id)
+        // WHY: Group 2 — "adversary" in effect only. Soft-gate actor==owner when
+        // IN_DUEL (04017 shape); outside duel (challenge TechniqueAvailable), performer
+        // is already the host via getAvailableCharacterTechniques.
+        if ($theah->game->globals->get(Game::IN_DUEL, false))
         {
-            return false;
+            $actor = $theah->getDuelRoundActor();
+            if ($actor === null || $actor->Id !== $owner->Id)
+            {
+                return false;
+            }
         }
 
         // WHY: "Discard a card" is left of • — cost gate. Empty hand cannot pay.
@@ -55,16 +95,44 @@ class Technique_05Serenissima extends Technique_PlusOneParry
 
         if ($event instanceof EventResolveTechnique && $event->techniqueId == $this->Id)
         {
-            $owner = $this->getOwningCharacter($event->theah);
-            // WHY createTechniqueTransitionEvent: HIGHEST_PRIORITY so the discard cost
-            // picker finishes before Calculate applies +1 Parry (02006 / Dabney shape).
-            $transition = EventFactory::createTechniqueTransitionEvent(
-                $owner->ControllerId,
-                $owner->Id,
-                "05Serenissima",
-                $this->Id
-            );
-            $event->theah->queueEvent($transition);
+            // WHY: Challenge Resolve runs before Accept/Refuse. The discard cost +
+            // random adversary discard must not fire on Refuse — defer to
+            // EventGenerateChallengeThreat + CHALLENGE_ACCEPTED (04017 shape).
+            // In-duel Resolve is the real effect timing.
+            if ($event->inDuel)
+            {
+                $owner = $this->getOwningCharacter($event->theah);
+                // WHY createTechniqueTransitionEvent: HIGHEST_PRIORITY so the discard cost
+                // picker finishes before Calculate applies +1 Parry (02006 / Dabney shape).
+                $transition = EventFactory::createTechniqueTransitionEvent(
+                    $owner->ControllerId,
+                    $owner->Id,
+                    "05Serenissima",
+                    $this->Id
+                );
+                $event->theah->queueEvent($transition);
+            }
+        }
+
+        // WHY: Challenge discard cost + adversary random discard — Accept-gated so
+        // Refuse does not force any discards. Gate on CHALLENGE_ACCEPTED (Intervene
+        // sets this without EventChallengeAccepted).
+        if ($event instanceof EventGenerateChallengeThreat && $event->techniqueId == $this->Id)
+        {
+            if (! $event->preview && $event->theah->game->globals->get(Game::CHALLENGE_ACCEPTED, false))
+            {
+                $owner = $this->getOwningCharacter($event->theah);
+                if ($owner !== null)
+                {
+                    $transition = EventFactory::createTechniqueTransitionEvent(
+                        $owner->ControllerId,
+                        $owner->Id,
+                        "05Serenissima",
+                        $this->Id
+                    );
+                    $event->theah->queueEvent($transition);
+                }
+            }
         }
     }
 
@@ -72,7 +140,8 @@ class Technique_05Serenissima extends Technique_PlusOneParry
     {
         parent::actFromTechniqueWithId($game, $state, $stateName, $id);
 
-        if ($state != States::DUEL_CHOOSE_TECHNIQUE_05SERENISSIMA)
+        if ($state != States::DUEL_CHOOSE_TECHNIQUE_05SERENISSIMA
+            && $state != States::HIGH_DRAMA_CHALLENGE_ACTION_RESOLVE_TECHNIQUE_05SERENISSIMA)
         {
             return;
         }
@@ -106,7 +175,7 @@ class Technique_05Serenissima extends Technique_PlusOneParry
 
         // WHY: Effect-side random discard — no adversary picker. Empty hand → skip (01093).
         // array_rand on empty warns/fatals — guard first (_01098).
-        $adversary = $game->theah->getDuelRoundOpponent();
+        $adversary = $this->getAdversary($game->theah);
         if ($adversary !== null)
         {
             $hand = $game->theah->getCardObjectsAtLocation(Game::LOCATION_HAND, $adversary->ControllerId);

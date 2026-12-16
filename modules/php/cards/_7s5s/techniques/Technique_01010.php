@@ -2,12 +2,15 @@
 
 namespace Bga\Games\SeventhSeaCityOfFiveSails\cards\_7s5s\techniques;
 
+use Bga\Games\SeventhSeaCityOfFiveSails\cards\Character;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\techniques\Technique;
 use Bga\Games\SeventhSeaCityOfFiveSails\EventFactory;
 use Bga\Games\SeventhSeaCityOfFiveSails\Game;
 use Bga\Games\SeventhSeaCityOfFiveSails\States;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\Event;
+use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventGenerateChallengeThreat;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventResolveTechnique;
+use Bga\Games\SeventhSeaCityOfFiveSails\theah\Theah;
 
 class Technique_01010 extends Technique
 {
@@ -15,6 +18,32 @@ class Technique_01010 extends Technique
     {
         parent::__construct();
         $this->Name = clienttranslate("Sink Cards from the Adversary's Faction Deck");
+    }
+
+    /**
+     * WHY: Challenge has no duel round — getDuelRoundOpponent() fatals on a null actor.
+     * Adversary is CHOSEN_TARGET via GenerateThreat (Intervene can retarget).
+     * Same rule as Technique_01090 / 01193 / 02026.
+     */
+    private function getAdversary(Theah $theah, int $adversaryId = 0): ?Character
+    {
+        if ($adversaryId)
+        {
+            return $theah->getCharacterById($adversaryId);
+        }
+
+        if ($theah->game->globals->get(Game::IN_DUEL, false))
+        {
+            return $theah->getDuelRoundOpponent();
+        }
+
+        $chosenId = (int) $theah->game->globals->get(Game::CHOSEN_TARGET, 0);
+        if (! $chosenId)
+        {
+            return null;
+        }
+
+        return $theah->getCharacterById($chosenId);
     }
 
     public function handleEvent(Event $event)
@@ -25,9 +54,36 @@ class Technique_01010 extends Technique
 
         if ($event instanceof EventResolveTechnique && $event->techniqueId == $this->Id)
         {
-            $owner = $this->getOwningCharacter($event->theah);
-            $transition = EventFactory::createTechniqueTransitionEvent($owner->ControllerId, $owner->Id, "01010", $this->Id);
-            $event->theah->queueEvent($transition);
+            // WHY: Challenge Resolve runs before Accept/Refuse. The sink picker must
+            // not fire on Refuse — defer to EventGenerateChallengeThreat + CHALLENGE_ACCEPTED
+            // (01090 / 04017 shape). In-duel Resolve is the real effect timing.
+            if ($event->inDuel)
+            {
+                $owner = $this->getOwningCharacter($event->theah);
+                $transition = EventFactory::createTechniqueTransitionEvent($owner->ControllerId, $owner->Id, "01010", $this->Id);
+                $event->theah->queueEvent($transition);
+            }
+        }
+
+        if ($event instanceof EventGenerateChallengeThreat && $event->techniqueId == $this->Id)
+        {
+            // WHY: Accept-gate the sink picker so Refuse never peeks at the adversary's
+            // deck. Gate on CHALLENGE_ACCEPTED (Intervene sets this without
+            // EventChallengeAccepted). !preview: Accept args dry-run must not queue.
+            if (! $event->preview && $event->theah->game->globals->get(Game::CHALLENGE_ACCEPTED, false))
+            {
+                $owner = $this->getOwningCharacter($event->theah);
+                if ($owner !== null)
+                {
+                    $transition = EventFactory::createTechniqueTransitionEvent(
+                        $owner->ControllerId,
+                        $owner->Id,
+                        "01010",
+                        $this->Id
+                    );
+                    $event->theah->queueEvent($transition);
+                }
+            }
         }
     }
 
@@ -35,11 +91,12 @@ class Technique_01010 extends Technique
     {
         $args = parent::getArgsFromTechnique($game, $state, $stateName);
 
-        if ($state == States::DUEL_CHOOSE_TECHNIQUE_01010)
+        if ($state == States::DUEL_CHOOSE_TECHNIQUE_01010
+            || $state == States::HIGH_DRAMA_CHALLENGE_ACTION_RESOLVE_TECHNIQUE_01010)
         {
             $owner = $this->getOwningCharacter($game->theah);
 
-            $adversary = $game->theah->getDuelRoundOpponent();
+            $adversary = $this->getAdversary($game->theah);
 
             $characters = $game->theah->getCharactersAtLocationByPlayerId($owner->Location, $owner->ControllerId);
             // WHY queryCard: Patricia/Uwe trait fiction only fires when the ability identifies itself.
@@ -64,14 +121,15 @@ class Technique_01010 extends Technique
     {
         parent::actFromTechniqueWithIds($game, $state, $stateName, $ids);
 
-        if ($state == States::DUEL_CHOOSE_TECHNIQUE_01010)
+        if ($state == States::DUEL_CHOOSE_TECHNIQUE_01010
+            || $state == States::HIGH_DRAMA_CHALLENGE_ACTION_RESOLVE_TECHNIQUE_01010)
         {
             $owner = $this->getOwningCharacter($game->theah);
             $characters = $game->theah->getCharactersAtLocationByPlayerId($owner->Location, $owner->ControllerId);
             $characters = array_filter($characters, fn($character) => $character->hasTrait("Strega", $owner));
             $count = count($characters) > 0 ? 2 : 1;
 
-            $adversary = $game->theah->getDuelRoundOpponent();
+            $adversary = $this->getAdversary($game->theah);
             $cardInfos = $game->getCardsOnTopOfPlayerFactionDeck($adversary->ControllerId, $count);
             $availableCards = [];
             foreach ($cardInfos as $cardInfo)

@@ -1017,6 +1017,13 @@
                 this.addActionButton(`actOk`, _('Ok'), () => this.onMultipleOk());
             },
 
+            // WHY: Challenge sink picker reuses duelChooseTechnique_01010 buttons.
+            'highDramaChallengeActionResolveTechnique_01010': () => {
+                this.addActionButton(`actChooseCardSelected`, _('Confirm Selection'), () => this.onMultipleChooseListCardsConfirmed());
+                this.statusBar.addActionButton(_('Pass'), () => this.onPass(), { id: 'actPass', color: 'alert' });
+                dojo.addClass('actChooseCardSelected', 'disabled');
+            },
+
             'highDramaChallengeActionResolveTechnique_01090': () => {
                 this.addActionButton(`actOk`, _('Ok'), () => this.onMultipleOk());
             },

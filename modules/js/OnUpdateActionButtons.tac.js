@@ -290,6 +290,12 @@
                 this.addActionButton('actDecline', _('Decline'), () => this.bgaPerformAction('actFromCardWithId', {id: 2}));
             },
 
+            // WHY: Challenge wound choice reuses duelChooseTechnique_02054 buttons.
+            'highDramaChallengeActionResolveTechnique_02054': () => {
+                this.addActionButton('actSufferWound', _('Suffer a Wound'), () => this.bgaPerformAction('actFromCardWithId', {id: 1}));
+                this.addActionButton('actDecline', _('Decline'), () => this.bgaPerformAction('actFromCardWithId', {id: 2}));
+            },
+
             'duelChooseTechnique_02055': () => {
                 args.args.techniques.forEach((technique) => {
                     this.addActionButton(`actChooseTechnique-${technique.id}`, technique.name, () => this.bgaPerformAction('actFromCardWithIds', {ids: JSON.stringify([technique.id])}));

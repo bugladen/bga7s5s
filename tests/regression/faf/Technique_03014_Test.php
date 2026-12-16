@@ -15,6 +15,7 @@ use Bga\Games\SeventhSeaCityOfFiveSails\cards\faf\techniques\Technique_03014;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\techniques\Technique;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventCharacterBeingWounded;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventDuelCalculateTechniqueValues;
+use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventGenerateChallengeThreat;
 
 class Technique_03014_Test extends TestCase
 {
@@ -71,6 +72,67 @@ class Technique_03014_Test extends TestCase
                 Assert::same($adversary->Id, $wound->characterId, 'adversary');
                 Assert::same($kaspar->Id, $wound->sourceId, 'kaspar');
                 Assert::same(1, $wound->wounds, 'one');
+            },
+
+            // WHY: Group 2 — available on challenge when Eisenfaust is equipped
+            // (no dueling line yet). Dueling line alone is not enough.
+            'available on challenge with Eisenfaust equipped only' => function () {
+                $world = new TestWorld();
+                $kaspar = $world->placeCharacter(new _03014(), Game::LOCATION_CITY_DOCKS, 1);
+                $world->placeCharacter(new GenericCharacter('Target'), Game::LOCATION_CITY_DOCKS, 2);
+                $world->game->globals->set(Game::IN_DUEL, false);
+                /** @var Technique_03014 $technique */
+                $technique = $kaspar->getTechniques()[0];
+                $technique->setOwnerId($kaspar->Id);
+                Assert::false($technique->isAvailableToPlayer(1, $world->theah), 'no eisenfaust');
+
+                $equipped = $world->placeCard(new _03019(), Game::LOCATION_CITY_DOCKS, 1);
+                $equipped->addTrait($world->game, 'Eisenfaust', true);
+                $kaspar->Attachments[] = $equipped->Id;
+                Assert::true($technique->isAvailableToPlayer(1, $world->theah), 'equipped on challenge');
+
+                // Dueling line alone is not enough on challenge
+                $kaspar->Attachments = [];
+                $ownLine = $world->placeCard(new _03019(), Game::LOCATION_DUELING_LINE, 1);
+                $ownLine->addTrait($world->game, 'Eisenfaust', true);
+                Assert::false($technique->isAvailableToPlayer(1, $world->theah), 'dueling line only');
+            },
+
+            // WHY: Challenge wound fires from EventGenerateChallengeThreat. Gate on !preview.
+            'GenerateChallengeThreat wounds the adversary' => function () {
+                $world = new TestWorld();
+                $kaspar = $world->placeCharacter(new _03014(), Game::LOCATION_CITY_DOCKS, 1);
+                $adversary = $world->placeCharacter(new GenericCharacter('Target'), Game::LOCATION_CITY_DOCKS, 2);
+                /** @var Technique_03014 $technique */
+                $technique = $kaspar->getTechniques()[0];
+                $technique->setOwnerId($kaspar->Id);
+
+                $event = new EventGenerateChallengeThreat();
+                $event->theah = $world->theah;
+                $event->techniqueId = $technique->Id;
+                $event->actorId = $kaspar->Id;
+                $event->adversaryId = $adversary->Id;
+                $event->preview = false;
+                $technique->handleEvent($event);
+
+                $wounds = $world->theah->queuedOfType(EventCharacterBeingWounded::class);
+                Assert::count(1, $wounds, 'wound queued');
+                Assert::same($adversary->Id, $wounds[0]->characterId, 'adversary');
+
+                // Preview must NOT wound
+                $world2 = new TestWorld();
+                $kaspar2 = $world2->placeCharacter(new _03014(), Game::LOCATION_CITY_DOCKS, 1);
+                $adv2 = $world2->placeCharacter(new GenericCharacter('Target'), Game::LOCATION_CITY_DOCKS, 2);
+                $technique2 = $kaspar2->getTechniques()[0];
+                $technique2->setOwnerId($kaspar2->Id);
+                $preview = new EventGenerateChallengeThreat();
+                $preview->theah = $world2->theah;
+                $preview->techniqueId = $technique2->Id;
+                $preview->actorId = $kaspar2->Id;
+                $preview->adversaryId = $adv2->Id;
+                $preview->preview = true;
+                $technique2->handleEvent($preview);
+                Assert::count(0, $world2->theah->queuedOfType(EventCharacterBeingWounded::class), 'preview no wound');
             },
         ];
     }

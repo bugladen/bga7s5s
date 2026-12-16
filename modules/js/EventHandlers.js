@@ -890,7 +890,25 @@ return declare('seventhseacityoffivesails.eventhandlers', null, {
                 }
             },
 
+            // WHY: Challenge discard picker reuses duelChooseTechnique_05Serenissima handler.
+            'highDramaChallengeActionResolveTechnique_05Serenissima': () => {
+                if (this.factionHand.getSelection().length > 0) {
+                    dojo.removeClass('actChooseDiscardCard', 'disabled');
+                } else {
+                    dojo.addClass('actChooseDiscardCard', 'disabled');
+                }
+            },
+
             'duelChooseTechnique_05Pocketknife': () => {
+                if (this.factionHand.getSelection().length > 0) {
+                    dojo.removeClass('actChooseDiscardCard', 'disabled');
+                } else {
+                    dojo.addClass('actChooseDiscardCard', 'disabled');
+                }
+            },
+
+            // WHY: Challenge discard picker reuses duelChooseTechnique_05Pocketknife handler.
+            'highDramaChallengeActionResolveTechnique_05Pocketknife': () => {
                 if (this.factionHand.getSelection().length > 0) {
                     dojo.removeClass('actChooseDiscardCard', 'disabled');
                 } else {

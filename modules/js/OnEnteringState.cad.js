@@ -649,8 +649,22 @@
                 }
             },
 
+            // WHY: Challenge discard picker reuses duelChooseTechnique_05Serenissima UI.
+            'highDramaChallengeActionResolveTechnique_05Serenissima': () => {
+                if (this.isCurrentPlayerActive()) {
+                    this.factionHand.setSelectionMode('single');
+                }
+            },
+
             // WHY: Adversary hand discard (Maya / 04017 / Serenissima shape).
             'duelChooseTechnique_05Pocketknife': () => {
+                if (this.isCurrentPlayerActive()) {
+                    this.factionHand.setSelectionMode('single');
+                }
+            },
+
+            // WHY: Challenge discard picker reuses duelChooseTechnique_05Pocketknife UI.
+            'highDramaChallengeActionResolveTechnique_05Pocketknife': () => {
                 if (this.isCurrentPlayerActive()) {
                     this.factionHand.setSelectionMode('single');
                 }

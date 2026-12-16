@@ -1,0 +1,57 @@
+---
+description: When Techniques that mention "adversary" may be offered during challenge issuance vs duel-only
+globs: ["**/cards/**/techniques/Technique_*.php", "**/cards/**/_*.php"]
+alwaysApply: false
+---
+# Technique challenge availability ("adversary" rule)
+
+When implementing or changing a **Technique**, decide challenge-time availability from the **printed Technique text** (card `$this->Text` Technique paragraph and/or `$this->Name`), not from the mere presence of the word "adversary" in PHP.
+
+Challenge Technique pick runs with `Game::IN_DUEL = false`. Hard-requiring `IN_DUEL` hides the Technique from `getAvailableCharacterTechniques` at challenge.
+
+## Split
+
+### Group 1 — NOT available during a challenge
+
+**"adversary" appears on the left side of a cost · effect** (`•` / `·`, or an `If … adversary … :` cost preface).
+
+Examples: "If the adversary is wounded • +1 Thrust", "If the adversary is a Sorcerer • +1 Thrust".
+
+- Hard-gate in `isAvailableToPlayer`: return false when `! IN_DUEL`.
+- WHY: At challenge pick there is no duel participant / adversary state to pay that cost against. Same idea as Pattern E / Bogeyman / Aja.
+
+### Group 2 — ARE available during a challenge
+
+**Everything else** — adversary only in the effect (right of `•`), whole-line deferred effects ("During the adversary's next round…"), engage/destroy/wound/discard targeting the adversary with no adversary-cost on the left, etc.
+
+- Do **not** hard-gate solely because the text says "adversary".
+- Soft-gate actor==owner **only when** `IN_DUEL` (04017 / 02055 shape). Outside duel, the challenger performer is already the host via `getAvailableCharacterTechniques`.
+- Resolve adversary via `event->adversaryId` / `Game::CHOSEN_TARGET` — never `getDuelRoundOpponent()` / `getDuelOpponentId()` alone on the challenge path (null actor → fatal or always-unavailable).
+- Effects that must not run on Refuse: defer interactive / destructive work to `EventGenerateChallengeThreat` + `CHALLENGE_ACCEPTED` (01090 / 02026 / 04017). Costs left of `•` may still pay on `EventResolveTechnique` before Accept when that matches existing cards (e.g. Engage, self-wound).
+- Deferred "next round" arms: capture `AdversaryId` at Resolve; clear on `EventChallengeRejected`; retarget on `EventCharacterIntervened`; use `AwaitingAdversaryRound` so challenger round-1 does not clear early (01186 / 01193 / 01204).
+
+## Independent duel-only reasons (still hide on challenge)
+
+These override Group 2 when present:
+
+| Reason | Examples |
+|---|---|
+| **Gambling Technique** | Needs `DUEL_GAMBLED` / in-duel gamble |
+| Combat-card value cost left of `•` | −1 Thrust / −1 Riposte / −2 Thrust mins, "combat card is a Sorcery" |
+| Card text forbids challenge timing | e.g. Bastien: "Issuing a challenge is not a round of a duel" |
+| Pure Parry/Riposte with no challenge payoff **and** no deferred/Accept-gated effect | Challenge offer is useless; prefer duel-only unless there is a real challenge effect |
+
+Parry/Riposte-only **with** a deferred or Accept-gated adversary effect (discard, arm next round, etc.) still follows Group 1/2 for the adversary word; Parry itself stays `EventDuelCalculateTechniqueValues`-only.
+
+## Wiring checklist (Group 2 challenge)
+
+1. `isAvailableToPlayer` — soft `IN_DUEL` actor gate; other printed gates (Duelist, Covert location, hand non-empty, attachment present) still apply.
+2. `getAdversary(Theah)` helper — duel opponent **or** `CHOSEN_TARGET` (and LKI when needed).
+3. Interactive choosers — challenge `GameState` under `HIGH_DRAMA_CHALLENGE_ACTION_GENERATE_THREAT_EVENTS` (or Resolve hub only when pre-Accept cost is intentional); `States.php` + `states.inc.php` + JS `OnUpdateActionButtons` / `OnEnteringState`.
+4. Regression — assert available with `IN_DUEL=false` + `CHOSEN_TARGET` set; assert Refuse does not queue Accept-gated effects.
+
+## References
+
+- Journal: `.cursor/journal/2026-12-15-06-adversary-technique-inventory.md`
+- Canon challenge shapes: `Technique_04017`, `Technique_02026a/b`, `Technique_01090`, `Technique_01186`, `Technique_01204`
+- Group 1 examples: `Technique_02023`, `Technique_05Bogeyman`, `Technique_03018`

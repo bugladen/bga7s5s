@@ -1756,9 +1756,15 @@ $machinestates = [
             "chooseNext" => States::HIGH_DRAMA_CHALLENGE_ACTION_GENERATE_THREAT_CHOOSE_NEXT_ABILITY,
                     "reaction" => States::HIGH_DRAMA_CHALLENGE_ACTION_GENERATE_THREAT_REACTIONS,
                     "pay" => States::HIGH_DRAMA_CHALLENGE_ACTION_GENERATE_THREAT_PAY_FOR_REACTION,
+                    // WHY: Sarafina sink picker — only after Accept/Intervene
+                    // (queued from EventGenerateChallengeThreat when CHALLENGE_ACCEPTED).
+                    "01010" => States::HIGH_DRAMA_CHALLENGE_ACTION_RESOLVE_TECHNIQUE_01010,
                     // WHY: Lorenzo / Croc de Lion interactive effects deferred until
                     // Accept/Intervene (queued from EventGenerateChallengeThreat + CHALLENGE_ACCEPTED).
                     "01090" => States::HIGH_DRAMA_CHALLENGE_ACTION_RESOLVE_TECHNIQUE_01090,
+                    // WHY: Concealed Flintlock wound choice — only after Accept/Intervene
+                    // (queued from EventGenerateChallengeThreat when CHALLENGE_ACCEPTED).
+                    "02054" => States::HIGH_DRAMA_CHALLENGE_ACTION_RESOLVE_TECHNIQUE_02054,
                     "02026a" => States::HIGH_DRAMA_CHALLENGE_ACTION_RESOLVE_TECHNIQUE_02026a,
                     "02026b" => States::HIGH_DRAMA_CHALLENGE_ACTION_RESOLVE_TECHNIQUE_02026b,
                     // WHY: Dame of Swords copy/sink — only after Accept/Intervene
@@ -1774,6 +1780,12 @@ $machinestates = [
                     // WHY: Jägerarmbrust adversary discard — only after Accept/Intervene
                     // (queued from EventGenerateChallengeThreat when CHALLENGE_ACCEPTED).
                     "04017" => States::HIGH_DRAMA_CHALLENGE_ACTION_RESOLVE_TECHNIQUE_04017,
+                    // WHY: Patricia Moustakas discard cost + random adversary discard —
+                    // only after Accept/Intervene (04017 shape).
+                    "05Serenissima" => States::HIGH_DRAMA_CHALLENGE_ACTION_RESOLVE_TECHNIQUE_05SERENISSIMA,
+                    // WHY: El Estoque Oculto unequip + adversary discard — only after
+                    // Accept/Intervene (01090 shape).
+                    "05Pocketknife" => States::HIGH_DRAMA_CHALLENGE_ACTION_RESOLVE_TECHNIQUE_05POCKETKNIFE,
                     "endOfEvents" => States::HIGH_DRAMA_CHALLENGE_ACTION_RESOLUTION,
                     "endOfGame" => States::END_GAME
                     ]
