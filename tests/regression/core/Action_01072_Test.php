@@ -100,6 +100,16 @@ class Action_01072_Test extends TestCase
                 Assert::false($action->isAvailableToPlayer(1, $world->theah), 'cannot pressure');
             },
 
+            // WHY: Engage your performer — already-engaged Leader cannot pay the cost (Odette bug report).
+            'unavailable when Leader is already Engaged' => function () {
+                $world = new TestWorld();
+                [$scheme, $leader] = $this->arm($world);
+                $leader->Engaged = true;
+                /** @var Action_01072 $action */
+                $action = $scheme->getActions()[0];
+                Assert::false($action->isAvailableToPlayer(1, $world->theah), 'engaged');
+            },
+
             'getPerformersForAction returns only Leaders' => function () {
                 $world = new TestWorld();
                 [$scheme, $leader] = $this->arm($world);
@@ -110,6 +120,17 @@ class Action_01072_Test extends TestCase
                 $ids = array_map(fn($c) => $c->Id, $action->getPerformersForAction(1, $world->theah));
                 Assert::true(in_array($leader->Id, $ids, true), 'leader');
                 Assert::false(in_array($crew->Id, $ids, true), 'crew');
+            },
+
+            'getPerformersForAction excludes Engaged Leaders' => function () {
+                $world = new TestWorld();
+                [$scheme, $leader] = $this->arm($world);
+                $leader->Engaged = true;
+                /** @var Action_01072 $action */
+                $action = $scheme->getActions()[0];
+
+                $ids = array_map(fn($c) => $c->Id, $action->getPerformersForAction(1, $world->theah));
+                Assert::false(in_array($leader->Id, $ids, true), 'engaged leader excluded');
             },
 
             'trigger engages Leader + scheme and starts REPUTATION_MERITEE Influence pressure' => function () {
