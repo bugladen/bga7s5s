@@ -1113,6 +1113,18 @@ trait StatesTrait
         }
 
         $accepted = $this->globals->get(GAME::CHALLENGE_ACCEPTED, false);
+        // WHY: Move Along "If they do, cancel" — location after the move batch is truth
+        // (same class as Andriana 02001). Choosing Home must not cancel if Stubborn etc.
+        // blocked the move; consume the attempt flag so CHECK_CANCELLED does not re-offer.
+        $moveAlongHomeChosen = (bool) $this->globals->get(Game::MOVE_ALONG_HOME_CHOSEN, false);
+        if ($moveAlongHomeChosen)
+        {
+            $this->globals->delete(Game::MOVE_ALONG_HOME_CHOSEN);
+            if ($target !== null && $target->Location == Game::LOCATION_PLAYER_HOME)
+            {
+                $this->globals->set(Game::CHALLENGE_CANCELLED, true);
+            }
+        }
         // WHY: ControllerId==0 covers unclaimed/city-deck edge; null target (destroyed
         // before this gate) is not auto-cancel — Stiletto ruling keeps Accept UI.
         $cancelled = ($target !== null && $target->ControllerId == 0)
@@ -1168,6 +1180,7 @@ trait StatesTrait
             // immediate ActionResolved + "Challenge was cancelled" with no issue line.
             // skipChallengeBeforeTechnique already deletes; this path did not.
             $this->globals->delete(Game::CHALLENGE_CANCELLED);
+            $this->globals->delete(Game::MOVE_ALONG_HOME_CHOSEN);
 
             $resolvedPlayerId = $challenger !== null
                 ? $challenger->ControllerId
@@ -1192,26 +1205,37 @@ trait StatesTrait
         }
         else if ($challengeType == Game::MOVE_ALONG_CHALLENGE_TYPE)
         {
-            // WHY: Move Along — challenge is already issued (technique path ran). Offer
-            // move-Home-engaged before Accept. Continue branch goes to ACCEPT directly
-            // (01056_5) so this gate does not loop.
-            //
-            // WHY restore TRANSITION_*: 01056_2 buttons use actFromCardWithId, which reads
-            // TRANSITION_SOURCE_ID / TRANSITION_INTERNAL_ID. Technique activate overwrites
-            // INTERNAL_ID with the technique Id; ChallengeIssued reaction windows can too.
-            // Without restore, getActionById misses Action_01056 and the click no-ops —
-            // stuck on highDramaPhase01056_2. CHOSEN_ACTION still holds Move Along from pay.
-            $actionId = $this->globals->get(Game::CHOSEN_ACTION, '');
-            $action = $this->theah->getInPlayActionById($actionId);
-            if ($action !== null)
+            // WHY: After a Move Home attempt that did not land (Stubborn, Lodestone, …),
+            // the challenge is still live — go to Accept, do not re-offer the choice.
+            // Continue (01056_5) also skips this gate; this is the blocked-move sibling.
+            if ($moveAlongHomeChosen)
             {
-                $owner = $action->getOwningCard($this->theah);
-                $this->globals->set(Game::TRANSITION_SOURCE_ID, $owner->Id);
-                $this->globals->set(Game::TRANSITION_INTERNAL_ID, $action->Id);
+                $this->gamestate->changeActivePlayer($targetControllerId);
+                $this->gamestate->nextState("notCancelled");
             }
+            else
+            {
+                // WHY: Move Along — challenge is already issued (technique path ran). Offer
+                // move-Home-engaged before Accept. Continue branch goes to ACCEPT directly
+                // (01056_5) so this gate does not loop.
+                //
+                // WHY restore TRANSITION_*: 01056_2 buttons use actFromCardWithId, which reads
+                // TRANSITION_SOURCE_ID / TRANSITION_INTERNAL_ID. Technique activate overwrites
+                // INTERNAL_ID with the technique Id; ChallengeIssued reaction windows can too.
+                // Without restore, getActionById misses Action_01056 and the click no-ops —
+                // stuck on highDramaPhase01056_2. CHOSEN_ACTION still holds Move Along from pay.
+                $actionId = $this->globals->get(Game::CHOSEN_ACTION, '');
+                $action = $this->theah->getInPlayActionById($actionId);
+                if ($action !== null)
+                {
+                    $owner = $action->getOwningCard($this->theah);
+                    $this->globals->set(Game::TRANSITION_SOURCE_ID, $owner->Id);
+                    $this->globals->set(Game::TRANSITION_INTERNAL_ID, $action->Id);
+                }
 
-            $this->gamestate->changeActivePlayer($targetControllerId);
-            $this->gamestate->nextState("moveAlongChoice");
+                $this->gamestate->changeActivePlayer($targetControllerId);
+                $this->gamestate->nextState("moveAlongChoice");
+            }
         }
         else
         {

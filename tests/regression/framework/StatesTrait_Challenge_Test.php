@@ -560,6 +560,42 @@ class StatesTrait_Challenge_Test extends TestCase
                 Assert::same(['accepted'], $game->gamestate->transitions, 'accepted wins so the gate does not loop');
             },
 
+            // WHY (live): Move Along + Stubborn — chose Home but stayed in city; "If they do,
+            // cancel" was not met. Old code stamped CHALLENGE_CANCELLED on choice.
+            'stChallengeActionCheckCancelled (Move Along) after blocked Home attempt continues to Accept' => function () {
+                $game = new StatesTraitGame();
+                [$c, $t] = $this->duelists($game);
+                $game->globals->set(Game::CHOSEN_PERFORMER, $c->Id);
+                $game->globals->set(Game::CHOSEN_TARGET, $t->Id);
+                $game->globals->set(Game::CHALLENGE_TYPE, Game::MOVE_ALONG_CHALLENGE_TYPE);
+                $game->globals->set(Game::MOVE_ALONG_HOME_CHOSEN, true);
+                // Still at city seat (Stubborn cancelled the move).
+                Assert::same(Game::LOCATION_CITY_DOCKS, $t->Location, 'precondition: stayed');
+
+                $game->stChallengeActionCheckCancelled();
+
+                Assert::false($game->globals->has(Game::MOVE_ALONG_HOME_CHOSEN), 'attempt consumed');
+                Assert::false($game->globals->get(Game::CHALLENGE_CANCELLED, false), 'challenge live');
+                Assert::same([2], $game->gamestate->activePlayerChanges, 'defender Accepts');
+                Assert::same(['notCancelled'], $game->gamestate->transitions, 'Accept, not re-offer');
+            },
+
+            'stChallengeActionCheckCancelled (Move Along) cancels only when Home attempt landed at Home' => function () {
+                $game = new StatesTraitGame();
+                [$c, $t] = $this->duelists($game);
+                $t->Location = Game::LOCATION_PLAYER_HOME;
+                $game->globals->set(Game::CHOSEN_PERFORMER, $c->Id);
+                $game->globals->set(Game::CHOSEN_TARGET, $t->Id);
+                $game->globals->set(Game::CHALLENGE_TYPE, Game::MOVE_ALONG_CHALLENGE_TYPE);
+                $game->globals->set(Game::MOVE_ALONG_HOME_CHOSEN, true);
+                $game->globals->set(Game::CURRENT_PLAYER, 1);
+
+                $game->stChallengeActionCheckCancelled();
+
+                Assert::false($game->globals->has(Game::MOVE_ALONG_HOME_CHOSEN), 'attempt consumed');
+                Assert::same(['cancelled'], $game->gamestate->transitions, 'cancelled');
+            },
+
             'stChallengeActionCheckCancelled: Maryam Benu Pleroma cancels a Defending Honor challenge once' => function () {
                 $game = new StatesTraitGame();
                 $maryam = $game->place(new _01186(), Game::LOCATION_CITY_DOCKS, 1);

@@ -160,9 +160,12 @@ class Action_01056_Test extends TestCase
                 Assert::same([null], $world->game->gamestate->transitions, 'next state');
             },
 
-            'defender id=1 moves Home engaged and cancels via CHECK_CANCELLED' => function () {
+            // WHY: Do not stamp CHALLENGE_CANCELLED on choice — Stubborn can cancel the
+            // move; cancel only after CHECK_CANCELLED sees them at Home (MOVE_ALONG_HOME_CHOSEN).
+            'defender id=1 queues Home engaged and marks home-chosen (not cancelled yet)' => function () {
                 $world = new TestWorld();
                 [$risk, $action, , $foe] = $this->scene($world);
+                $world->game->globals->set(Game::CHALLENGE_CANCELLED, false);
 
                 $this->defenderChoice($world, $action, $foe, 1);
 
@@ -173,7 +176,8 @@ class Action_01056_Test extends TestCase
                 Assert::same(Game::LOCATION_PLAYER_HOME, $moves[0]->toLocation, 'Home');
                 Assert::true($moves[0]->engage, 'engaged');
                 Assert::same($risk->Id, $moves[0]->sourceId, 'source');
-                Assert::same(true, $world->game->globals->get(Game::CHALLENGE_CANCELLED), 'cancelled');
+                Assert::same(true, $world->game->globals->get(Game::MOVE_ALONG_HOME_CHOSEN), 'home chosen');
+                Assert::same(false, $world->game->globals->get(Game::CHALLENGE_CANCELLED), 'not cancelled until at Home');
 
                 $transitions = $world->theah->queuedOfType(EventTransition::class);
                 Assert::count(1, $transitions, 'transition');

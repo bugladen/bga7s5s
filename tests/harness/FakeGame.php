@@ -280,6 +280,8 @@ class Game
     final const DON_CONSTANZO_CHALLENGE_TYPE = 19;
     final const CHALLENGE_STAT = 'ChallengeStat';
     final const CHALLENGE_CANCELLED = 'challengeCancelled';
+    // WHY: Match Game.php — Move Along cancel only after a successful Home move.
+    final const MOVE_ALONG_HOME_CHOSEN = 'moveAlongHomeChosen';
     // Must match Game.php — Technique_01063Swap only rewrites DUEL_CHALLENGER once the challenge is accepted.
     final const CHALLENGE_ACCEPTED = 'challengeAccepted';
     // WHY: Action_01071 first-wound steal gates on DUEL_CHALLENGER/DUEL_DEFENDER conditions.

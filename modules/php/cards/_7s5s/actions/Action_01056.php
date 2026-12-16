@@ -174,7 +174,9 @@ class Action_01056 extends RiskCityAction implements IAbilityThatTargetsCharacte
             $target = $game->theah->getCharacterById($targetId);
             $owner = $this->getOwningCard($game->theah);
 
-            // Move Home — cancel via CHECK_CANCELLED (cleanup + ActionResolvedEvent).
+            // Move Home — CHECK_CANCELLED cancels only if they actually arrive Home
+            // (card text: "If they do, cancel"). Stubborn / Lodestone leave them in city;
+            // do not stamp CHALLENGE_CANCELLED here or a blocked move still kills the duel.
             if ($id == 1)
             {
                 $game->notify->all("message", clienttranslate('${player_name} chose to move ${target_inject_code} home.'), [
@@ -185,7 +187,7 @@ class Action_01056 extends RiskCityAction implements IAbilityThatTargetsCharacte
                 $moveEvent = EventFactory::createCardMovingEvent($target->ControllerId, $target->Id, $target->Location, Game::LOCATION_PLAYER_HOME, $engage = true, $owner->Id, $this->Id);
                 $game->theah->queueEvent($moveEvent);
 
-                $game->globals->set(Game::CHALLENGE_CANCELLED, true);
+                $game->globals->set(Game::MOVE_ALONG_HOME_CHOSEN, true);
 
                 $transition = EventFactory::createTransitionEvent($target->ControllerId, $owner->Id, '01056_4', $this->Id);
                 $game->theah->queueEvent($transition);

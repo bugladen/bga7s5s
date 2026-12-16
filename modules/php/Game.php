@@ -324,6 +324,9 @@ class Game extends \Bga\GameFramework\Table
 
     //Challenge global variables
     final const CHALLENGE_CANCELLED = "challengeCancelled";
+    // WHY: Move Along — set when defender chooses Move Home; CHECK_CANCELLED cancels only
+    // if they actually arrived Home (Stubborn / Lodestone etc. leave the challenge live).
+    final const MOVE_ALONG_HOME_CHOSEN = "moveAlongHomeChosen";
     // WHY: Full Character serialize at ChallengeIssued — destroy recreates printed stats
     // before Accept/GenerateThreat. Same pattern as duel_round.actor_serialized.
     final const CHALLENGE_LAST_KNOWN_CHALLENGER = "challengeLastKnownChallenger";
