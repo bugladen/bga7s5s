@@ -163,6 +163,8 @@ class Card_05Rum_Test extends TestCase
                 Assert::count(1, $pressures, 'pressure');
                 Assert::same($performer->Location, $pressures[0]->location, 'location');
                 Assert::true(in_array(Game::STAT_FINESSE, $pressures[0]->pressureTypes, true), 'finesse');
+                // WHY: Resolution uses PRESSURE_STAT (defaults Influence). Must match Finesse.
+                Assert::same(Game::STAT_FINESSE, $world->game->globals->get(Game::PRESSURE_STAT), 'pressure stat');
 
                 $transitions = $world->theah->queuedOfType(EventTransition::class);
                 Assert::count(1, $transitions, 'transition');

@@ -162,6 +162,10 @@ class Action_05Rum extends SchemeCityAction
 
             $game->globals->set(Game::PRESSURING_PLAYER, $owner->ControllerId);
             $game->globals->set(Game::PRESSURE_TYPE, Game::NORMAL_PRESSURE_TYPE);
+            // WHY: stHighDramaPressureLocation reads PRESSURE_STAT and defaults to Influence.
+            // getPressureStats below only feeds the "pressure occurring" notify — without this
+            // the chat/log and the actual totals both resolve as Influence.
+            $game->globals->set(Game::PRESSURE_STAT, Game::STAT_FINESSE);
 
             $pressureStats = $game->theah->getPressureStats($performer, $performer->Location, Game::STAT_FINESSE);
             $pressureOccuringEvent = EventFactory::createPressureOccuringEvent(
