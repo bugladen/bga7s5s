@@ -90,7 +90,15 @@ class Technique_02026b extends Technique
             return false;
         }
 
-        return $this->adversaryHasEngagedAttachment($theah);
+        // WHY: Challenge activates before Accept/Intervene; final adversary (and their
+        // attachments) are not fixed yet. Gate only in-duel — challenge resolve
+        // re-checks via queueAttachmentChooser after CHOSEN_TARGET may retarget.
+        if ($theah->game->globals->get(Game::IN_DUEL, false))
+        {
+            return $this->adversaryHasEngagedAttachment($theah);
+        }
+
+        return true;
     }
 
     public function handleEvent(Event $event)

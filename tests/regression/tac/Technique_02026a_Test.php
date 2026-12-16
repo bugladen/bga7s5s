@@ -85,6 +85,18 @@ class Technique_02026a_Test extends TestCase
                 Assert::true($technique->isAvailableToPlayer(1, $world->theah), 'challenge');
             },
 
+            // WHY: Challenge activates before Accept/Intervene — do not require the current
+            // target to already have an unengaged attachment (intervenor may bring one).
+            'available on challenge when current target has no unengaged attachment' => function () {
+                $world = new TestWorld();
+                [, $technique, , $foe, $foeGear] = $this->scene($world);
+                $foeGear->Engaged = true;
+                $world->game->globals->set(Game::IN_DUEL, false);
+                $world->game->globals->set(Game::CHOSEN_TARGET, $foe->Id);
+                $world->theah->duelOpponent = null;
+                Assert::true($technique->isAvailableToPlayer(1, $world->theah), 'speculate intervene');
+            },
+
             // WHY: Challenge Resolve runs before Accept/Refuse — in-duel Resolve queues chooser;
             // challenge defers to EventGenerateChallengeThreat when CHALLENGE_ACCEPTED.
             'in-duel Resolve queues attachment chooser' => function () {
@@ -137,6 +149,25 @@ class Technique_02026a_Test extends TestCase
                 Assert::count(1, $transitions, 'chooser');
                 Assert::same('02026a', $transitions[0]->transition, 'name');
                 Assert::same($croc->Id, $transitions[0]->sourceId, 'source');
+            },
+
+            // WHY: Soft challenge availability can activate with no legal target; resolve
+            // re-check must fizzle (Intervene may also leave a bare adversary).
+            'GENERATE_THREAT with CHALLENGE_ACCEPTED does not queue when adversary has no unengaged attachment' => function () {
+                $world = new TestWorld();
+                [, $technique, , $foe, $foeGear] = $this->scene($world);
+                $foeGear->Engaged = true;
+                $world->game->globals->set(Game::IN_DUEL, false);
+                $world->game->globals->set(Game::CHOSEN_TARGET, $foe->Id);
+                $world->game->globals->set(Game::CHALLENGE_ACCEPTED, true);
+
+                $event = new EventGenerateChallengeThreat();
+                $event->techniqueId = $technique->Id;
+                $event->preview = false;
+                $event->theah = $world->theah;
+                $technique->handleEvent($event);
+
+                Assert::count(0, $world->theah->queuedEvents, 'fizzle');
             },
 
             // WHY: Refuse must not prompt; Intervene sets ACCEPTED without EventChallengeAccepted.

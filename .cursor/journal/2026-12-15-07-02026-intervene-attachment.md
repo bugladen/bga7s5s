@@ -22,3 +22,14 @@ Rulebook: activate Technique at challenge issuance; resolve after Accept/Interve
 
 ## Not changing unless asked
 User asked "does code currently handle this?" — answer only.
+
+## 2026-12-15 — Soft challenge availability (done)
+
+User agreed: soft-gate attachment check on challenge only.
+
+**Change:** `isAvailableToPlayer` on both a/b still requires Duelist. Attachment presence (`adversaryHasUn/engagedAttachment`) only when `IN_DUEL`. Outside duel → `true`.
+
+**WHY keep duel gate:** adversary fixed; offering a no-target Technique is bad UX.
+**WHY drop challenge gate:** activate before Accept/Intervene; final adversary attachments unknown; resolve already re-checks in `queueAttachmentChooser` and fizzles cleanly.
+
+Tests added for challenge-available-without-match + GENERATE_THREAT fizzle when still no match. All 02026 suites green.
