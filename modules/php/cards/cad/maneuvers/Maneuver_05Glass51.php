@@ -4,6 +4,7 @@ namespace Bga\Games\SeventhSeaCityOfFiveSails\cards\cad\maneuvers;
 
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\maneuvers\Maneuver;
 use Bga\Games\SeventhSeaCityOfFiveSails\EventFactory;
+use Bga\Games\SeventhSeaCityOfFiveSails\Game;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\Event;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventResolveManeuver;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\Theah;
@@ -16,6 +17,22 @@ class Maneuver_05Glass51 extends Maneuver
 
         // WHY: Prototype CAD — plain strings, no clienttranslate (hide from translators).
         $this->Name = "Wound the Adversary if they have equal or more Renown";
+    }
+
+    public function meetsActivationCosts(Game $game, int $playerId): bool
+    {
+        // WHY: Left-of-• "adversary has equal or more Renown" is an activation cost — Vissenta can waive.
+        $adversary = $game->theah->getDuelRoundOpponent();
+        if ($adversary === null || $game->characterIsInDiscardOrLocker($adversary))
+        {
+            return false;
+        }
+
+        // WHY: Renown is a player resource (rulebook) — compare controllers via getPlayerReknown.
+        // "Equal or more" → >= (not Influence `>` on participants like Maneuver_05Glass).
+        $adversaryRenown = $game->getPlayerReknown($adversary->ControllerId);
+        $myRenown = $game->getPlayerReknown($playerId);
+        return $adversaryRenown >= $myRenown;
     }
 
     public function isAvailableToPlayer(int $playerId, Theah $theah): bool
@@ -37,13 +54,7 @@ class Maneuver_05Glass51 extends Maneuver
             return false;
         }
 
-        // WHY: Printed "adversary has equal or more Renown than you" — Renown is a
-        // player resource (rulebook), so compare controllers via getPlayerReknown.
-        // "Equal or more" → >= (not Influence `>` on participants like Maneuver_05Glass).
-        // Bullet-If is availability (Maneuver_03033 discipline), not resolve no-op.
-        $adversaryRenown = $theah->game->getPlayerReknown($adversary->ControllerId);
-        $myRenown = $theah->game->getPlayerReknown($playerId);
-        return $adversaryRenown >= $myRenown;
+        return $this->activationCostsMetOrWaivable($theah, $playerId);
     }
 
     public function handleEvent(Event $event)

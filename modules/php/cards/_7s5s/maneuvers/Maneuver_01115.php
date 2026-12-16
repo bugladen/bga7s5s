@@ -19,20 +19,32 @@ class Maneuver_01115 extends Maneuver
         $this->Name = clienttranslate("Adversary Discards Card");
     }
 
+    public function meetsActivationCosts(Game $game, int $playerId): bool
+    {
+        // WHY: Left-of-• "more Finesse" is an activation cost — Vissenta can waive.
+        $actor = $game->theah->getDuelRoundActor();
+        $adversary = $game->theah->getDuelRoundOpponent();
+        if ($actor === null || $adversary === null)
+        {
+            return false;
+        }
+
+        return $actor->ModifiedFinesse > $adversary->ModifiedFinesse;
+    }
+
     public function isAvailableToPlayer(int $playerId, Theah $theah): bool
     {
         if (! parent::isAvailableToPlayer($playerId, $theah))
             return false;
 
-        $actor = $theah->getDuelRoundActor();
-        $adversary = $theah->getDuelRoundOpponent();
-
-        return $actor->ModifiedFinesse > $adversary->ModifiedFinesse;
+        return $this->activationCostsMetOrWaivable($theah, $playerId);
     }
 
     public function handleEvent(Event $event)
     {
         parent::handleEvent($event);
+
+        // EventManeuverCanceled handler not needed
 
         if ($event instanceof EventResolveManeuver && $event->maneuverId == $this->Id)
         {

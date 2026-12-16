@@ -29,6 +29,12 @@ class Maneuver_03035 extends Maneuver implements IAbilityThatTargetsCharacters
         $this->WoundTargetId = 0;
     }
 
+    public function meetsActivationCosts(Game $game, int $playerId): bool
+    {
+        // WHY: Left-of-• "Wound your other character" is an activation cost — Vissenta can waive.
+        return count($this->getOtherCharactersAtDuelLocation($game->theah, $playerId)) > 0;
+    }
+
     public function isAvailableToPlayer(int $playerId, Theah $theah): bool
     {
         if (! parent::isAvailableToPlayer($playerId, $theah))
@@ -36,7 +42,7 @@ class Maneuver_03035 extends Maneuver implements IAbilityThatTargetsCharacters
             return false;
         }
 
-        return count($this->getOtherCharactersAtDuelLocation($theah, $playerId)) > 0;
+        return $this->activationCostsMetOrWaivable($theah, $playerId);
     }
 
     public function handleEvent(Event $event)
@@ -46,6 +52,17 @@ class Maneuver_03035 extends Maneuver implements IAbilityThatTargetsCharacters
         if ($event instanceof EventManeuverActivated && $event->maneuverId == $this->Id)
         {
             $owner = $this->getOwningCard($event->theah);
+            // WHY: When Vissenta waived the wound cost, skip the wound chooser and go
+            // straight to Riposte/Thrust (WoundTargetId stays 0).
+            if ($event->theah->areManeuverActivationCostsWaived($this, $owner->ControllerId))
+            {
+                $this->WoundTargetId = 0;
+                $owner->IsUpdated = true;
+                $transition = EventFactory::createTransitionEvent($owner->ControllerId, $owner->Id, "03035_2", $this->Id);
+                $event->theah->stackEvent($transition);
+                return;
+            }
+
             // WHY: stackEvent so the character/choice prompts fire before calc (Pattern C.3).
             $transition = EventFactory::createTransitionEvent($owner->ControllerId, $owner->Id, "03035", $this->Id);
             $event->theah->stackEvent($transition);
@@ -160,8 +177,12 @@ class Maneuver_03035 extends Maneuver implements IAbilityThatTargetsCharacters
         if ($state == States::DUEL_RESOLVE_MANEUVER_03035_2)
         {
             $owner = $this->getOwningCard($game->theah);
-            $target = $game->theah->getCharacterById($this->WoundTargetId);
-            if ($target === null)
+            $target = $this->WoundTargetId > 0
+                ? $game->theah->getCharacterById($this->WoundTargetId)
+                : null;
+
+            // WHY: WoundTargetId 0 = Vissenta waived the wound cost; still choose Riposte/Thrust.
+            if ($this->WoundTargetId > 0 && $target === null)
             {
                 throw new UserException($game->translate("Character not found"));
             }
@@ -169,18 +190,36 @@ class Maneuver_03035 extends Maneuver implements IAbilityThatTargetsCharacters
             if ($id == 1)
             {
                 $this->ChooseRiposte = true;
-                $game->notify->all("message", clienttranslate('${card_inject_code} wounds ${character_inject_code} and adds 1 Riposte.'), [
-                    "card_inject_code" => $owner->getInjectCode(),
-                    "character_inject_code" => $target->getInjectCode(),
-                ]);
+                if ($target !== null)
+                {
+                    $game->notify->all("message", clienttranslate('${card_inject_code} wounds ${character_inject_code} and adds 1 Riposte.'), [
+                        "card_inject_code" => $owner->getInjectCode(),
+                        "character_inject_code" => $target->getInjectCode(),
+                    ]);
+                }
+                else
+                {
+                    $game->notify->all("message", clienttranslate('${card_inject_code} adds 1 Riposte (wound cost ignored).'), [
+                        "card_inject_code" => $owner->getInjectCode(),
+                    ]);
+                }
             }
             else if ($id == 2)
             {
                 $this->ChooseRiposte = false;
-                $game->notify->all("message", clienttranslate('${card_inject_code} wounds ${character_inject_code} and adds 2 Thrust.'), [
-                    "card_inject_code" => $owner->getInjectCode(),
-                    "character_inject_code" => $target->getInjectCode(),
-                ]);
+                if ($target !== null)
+                {
+                    $game->notify->all("message", clienttranslate('${card_inject_code} wounds ${character_inject_code} and adds 2 Thrust.'), [
+                        "card_inject_code" => $owner->getInjectCode(),
+                        "character_inject_code" => $target->getInjectCode(),
+                    ]);
+                }
+                else
+                {
+                    $game->notify->all("message", clienttranslate('${card_inject_code} adds 2 Thrust (wound cost ignored).'), [
+                        "card_inject_code" => $owner->getInjectCode(),
+                    ]);
+                }
             }
             else
             {
@@ -189,9 +228,13 @@ class Maneuver_03035 extends Maneuver implements IAbilityThatTargetsCharacters
 
             // WHY: queue wound from choice act (C.3 side-effect variant). Pending calc still follows
             // after nextState → EVENTS, so ChooseRiposte is set before EventDuelCalculateManeuverValues.
-            $woundEvent = EventFactory::createCharacterBeingWoundedEvent($target->Id, $owner->Id, 1, $owner->getInjectCode(), $this->Id);
-            $game->theah->eventCheck($woundEvent);
-            $game->theah->queueEvent($woundEvent);
+            // Skipped when activation costs were waived (no WoundTargetId).
+            if ($target !== null)
+            {
+                $woundEvent = EventFactory::createCharacterBeingWoundedEvent($target->Id, $owner->Id, 1, $owner->getInjectCode(), $this->Id);
+                $game->theah->eventCheck($woundEvent);
+                $game->theah->queueEvent($woundEvent);
+            }
 
             $owner->IsUpdated = true;
             $game->gamestate->nextState();

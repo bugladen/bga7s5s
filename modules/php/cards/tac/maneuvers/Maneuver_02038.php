@@ -26,6 +26,29 @@ class Maneuver_02038 extends Maneuver
         $this->Name = $name;
     }
 
+    public function meetsActivationCosts(Game $game, int $playerId): bool
+    {
+        // WHY: Left-of-• "more Combat/Finesse" is an activation cost — Vissenta can waive.
+        // Pirate/Duelist heading stays in isAvailableToPlayer (trait ability gate).
+        $actor = $game->theah->getDuelRoundActor();
+        $adversary = $game->theah->getDuelRoundOpponent();
+        if ($actor === null || $adversary === null)
+        {
+            return false;
+        }
+
+        $actorStat = match($this->StatType) {
+            'Combat' => $actor->ModifiedCombat,
+            'Finesse' => $actor->ModifiedFinesse,
+        };
+        $adversaryStat = match($this->StatType) {
+            'Combat' => $adversary->ModifiedCombat,
+            'Finesse' => $adversary->ModifiedFinesse,
+        };
+
+        return $actorStat > $adversaryStat;
+    }
+
     public function isAvailableToPlayer(int $playerId, Theah $theah): bool
     {
         if (! parent::isAvailableToPlayer($playerId, $theah))
@@ -41,18 +64,7 @@ class Maneuver_02038 extends Maneuver
             return false;
         }
 
-        $adversary = $theah->getDuelRoundOpponent();
-
-        $actorStat = match($this->StatType) {
-            'Combat' => $actor->ModifiedCombat,
-            'Finesse' => $actor->ModifiedFinesse,
-        };
-        $adversaryStat = match($this->StatType) {
-            'Combat' => $adversary->ModifiedCombat,
-            'Finesse' => $adversary->ModifiedFinesse,
-        };
-
-        return $actorStat > $adversaryStat;
+        return $this->activationCostsMetOrWaivable($theah, $playerId);
     }
 
     public function handleEvent(Event $event)

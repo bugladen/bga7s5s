@@ -20,6 +20,19 @@ class Maneuver_01142 extends Maneuver implements IAbilityThatTargetsCards
         $this->Name = clienttranslate("Destroy Target Attachment on Adversary");
     }
 
+    public function meetsActivationCosts(Game $game, int $playerId): bool
+    {
+        // WHY: Left-of-• "greater or equal Combat" is an activation cost — Vissenta can waive.
+        $actor = $game->theah->getDuelRoundActor();
+        $adversary = $game->theah->getDuelRoundOpponent();
+        if ($actor === null || $adversary === null)
+        {
+            return false;
+        }
+
+        return $actor->ModifiedCombat >= $adversary->ModifiedCombat;
+    }
+
     public function isAvailableToPlayer(int $playerId, Theah $theah): bool
     {
         if ( ! parent::isAvailableToPlayer($playerId, $theah))
@@ -27,11 +40,14 @@ class Maneuver_01142 extends Maneuver implements IAbilityThatTargetsCards
             return false;
         }
 
-        $actor = $theah->getDuelRoundActor();
         $adversary = $theah->getDuelRoundOpponent();
+        // WHY: Effect destroys an attachment — not a cost; hide when there is nothing to target.
+        if ($adversary === null || count($adversary->Attachments) == 0)
+        {
+            return false;
+        }
 
-        $attachmentCount = count($adversary->Attachments);
-        return $actor->ModifiedCombat >= $adversary->ModifiedCombat && $attachmentCount > 0;
+        return $this->activationCostsMetOrWaivable($theah, $playerId);
     }
 
     public function handleEvent(Event $event)

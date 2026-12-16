@@ -24,6 +24,14 @@ class Maneuver_03024 extends Maneuver
         $this->ChooseParry = false;
     }
 
+    public function meetsActivationCosts(Game $game, int $playerId): bool
+    {
+        // WHY: Left-of-• "adversary is a Sorcerer or Monster" is an activation cost — Vissenta can waive.
+        $adversary = $game->theah->getDuelRoundOpponent();
+        return $adversary !== null
+            && ($adversary->hasTrait('Sorcerer') || $adversary->hasTrait('Monster'));
+    }
+
     public function isAvailableToPlayer(int $playerId, Theah $theah): bool
     {
         if (! parent::isAvailableToPlayer($playerId, $theah))
@@ -31,13 +39,7 @@ class Maneuver_03024 extends Maneuver
             return false;
         }
 
-        $adversary = $theah->getDuelRoundOpponent();
-        if ($adversary === null)
-        {
-            return false;
-        }
-
-        return $adversary->hasTrait('Sorcerer') || $adversary->hasTrait('Monster');
+        return $this->activationCostsMetOrWaivable($theah, $playerId);
     }
 
     public function handleEvent(Event $event)

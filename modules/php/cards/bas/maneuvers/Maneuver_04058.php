@@ -5,6 +5,7 @@ namespace Bga\Games\SeventhSeaCityOfFiveSails\cards\bas\maneuvers;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\ISorcererAbility;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\maneuvers\Maneuver;
 use Bga\Games\SeventhSeaCityOfFiveSails\EventFactory;
+use Bga\Games\SeventhSeaCityOfFiveSails\Game;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\Event;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventDuelCalculateManeuverValues;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventResolveManeuver;
@@ -17,6 +18,19 @@ class Maneuver_04058 extends Maneuver implements ISorcererAbility
         parent::__construct();
 
         $this->Name = clienttranslate("+1 Riposte, Draw If En Garde");
+    }
+
+    public function meetsActivationCosts(Game $game, int $playerId): bool
+    {
+        // WHY: Left-of-• "adversary is engaged" is an activation cost — Vissenta can waive.
+        // Sorcerer heading stays in isAvailableToPlayer (trait ability gate).
+        $actor = $game->theah->getDuelRoundActor();
+        if ($actor === null)
+        {
+            return false;
+        }
+
+        return $this->isAdversaryEngaged($game->theah, $actor->Id);
     }
 
     public function isAvailableToPlayer(int $playerId, Theah $theah): bool
@@ -34,8 +48,7 @@ class Maneuver_04058 extends Maneuver implements ISorcererAbility
             return false;
         }
 
-        // WHY: "If the adversary is engaged •" is a Maneuver cost/requirement, not a Riposte-only If.
-        return $this->isAdversaryEngaged($theah, $actor->Id);
+        return $this->activationCostsMetOrWaivable($theah, $playerId);
     }
 
     private function isAdversaryEngaged(Theah $theah, int $actorId): bool

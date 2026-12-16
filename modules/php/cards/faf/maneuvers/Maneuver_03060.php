@@ -18,31 +18,19 @@ class Maneuver_03060 extends Maneuver
         $this->Name = clienttranslate("Heal Two Wounds from Your Participant");
     }
 
-    public function isAvailableToPlayer(int $playerId, Theah $theah): bool
+    public function meetsActivationCosts(Game $game, int $playerId): bool
     {
-        if (! parent::isAvailableToPlayer($playerId, $theah))
-        {
-            return false;
-        }
-
-        // Gambling Maneuver: actor must have gambled for their combat card this round.
-        if (! $theah->game->globals->get(Game::DUEL_GAMBLED, false))
-        {
-            return false;
-        }
-
-        $actor = $theah->getDuelRoundActor();
+        // WHY: Left-of-• "control a Sorcerer at this location" is an activation cost — Vissenta can waive.
+        // Participant wounds are not a cost — resolve skips heal when actor has none.
+        $actor = $game->theah->getDuelRoundActor();
         if ($actor === null)
         {
             return false;
         }
 
-        // WHY: Participant wounds are not a cost — only Gambling + Sorcerer-at-location.
-        // Resolve skips heal when actor has no wounds (heal of 0 is a no-op).
-        // Player must control a Sorcerer at the duel's location (the actor's location).
-        // WHY: pass the owning card as queryCard so "counts as a ..." characters (Patricia) qualify as your Sorcerer.
-        $owner = $this->getOwningCard($theah);
-        $characters = $theah->getCharactersAtLocation($actor->Location);
+        // WHY: pass the owning card as queryCard so "counts as a ..." characters (Patricia) qualify.
+        $owner = $this->getOwningCard($game->theah);
+        $characters = $game->theah->getCharactersAtLocation($actor->Location);
         foreach ($characters as $character)
         {
             if ($character->ControllerId != $playerId)
@@ -56,6 +44,27 @@ class Maneuver_03060 extends Maneuver
         }
 
         return false;
+    }
+
+    public function isAvailableToPlayer(int $playerId, Theah $theah): bool
+    {
+        if (! parent::isAvailableToPlayer($playerId, $theah))
+        {
+            return false;
+        }
+
+        // Gambling Maneuver: actor must have gambled for their combat card this round.
+        if (! $theah->game->globals->get(Game::DUEL_GAMBLED, false))
+        {
+            return false;
+        }
+
+        if ($theah->getDuelRoundActor() === null)
+        {
+            return false;
+        }
+
+        return $this->activationCostsMetOrWaivable($theah, $playerId);
     }
 
     public function handleEvent(Event $event)

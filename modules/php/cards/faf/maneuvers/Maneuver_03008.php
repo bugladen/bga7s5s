@@ -19,6 +19,19 @@ class Maneuver_03008 extends Maneuver
         $this->Name = clienttranslate("+1 Riposte, Draw Card");
     }
 
+    public function meetsActivationCosts(Game $game, int $playerId): bool
+    {
+        // WHY: Left-of-• "more Influence" is an activation cost — Vissenta can waive.
+        $actor = $game->theah->getDuelRoundActor();
+        $adversary = $game->theah->getDuelRoundOpponent();
+        if ($actor === null || $adversary === null)
+        {
+            return false;
+        }
+
+        return $actor->ModifiedInfluence > $adversary->ModifiedInfluence;
+    }
+
     public function isAvailableToPlayer(int $playerId, Theah $theah): bool
     {
         if (! parent::isAvailableToPlayer($playerId, $theah))
@@ -39,7 +52,7 @@ class Maneuver_03008 extends Maneuver
             return false;
         }
 
-        return $actor->ModifiedInfluence > $adversary->ModifiedInfluence;
+        return $this->activationCostsMetOrWaivable($theah, $playerId);
     }
 
     public function handleEvent(Event $event)

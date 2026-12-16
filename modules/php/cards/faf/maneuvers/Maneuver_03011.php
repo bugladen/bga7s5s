@@ -18,6 +18,29 @@ class Maneuver_03011 extends Maneuver
         $this->Name = clienttranslate("+1 Riposte");
     }
 
+    public function meetsActivationCosts(Game $game, int $playerId): bool
+    {
+        // WHY: Left-of-• "control a Thug or Bodyguard at this location" is an activation cost — Vissenta can waive.
+        $actor = $game->theah->getDuelRoundActor();
+        if ($actor === null)
+        {
+            return false;
+        }
+
+        // WHY: pass the owning card as queryCard so "counts as a ..." characters (Patricia) qualify.
+        $owner = $this->getOwningCard($game->theah);
+        $characters = $game->theah->getCharactersAtLocation($actor->Location);
+        foreach ($characters as $character)
+        {
+            if ($character->ControllerId != $playerId) continue;
+            if ($character->hasTrait("Thug", $owner) || $character->hasTrait("Bodyguard", $owner))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public function isAvailableToPlayer(int $playerId, Theah $theah): bool
     {
         if (! parent::isAvailableToPlayer($playerId, $theah))
@@ -31,25 +54,12 @@ class Maneuver_03011 extends Maneuver
             return false;
         }
 
-        $actor = $theah->getDuelRoundActor();
-        if ($actor === null)
+        if ($theah->getDuelRoundActor() === null)
         {
             return false;
         }
 
-        // Player must control a Thug or Bodyguard at the duel's location (the actor's location).
-        // WHY: pass the owning card as queryCard so "counts as a ..." characters (Patricia) qualify as your Thug/Bodyguard.
-        $owner = $this->getOwningCard($theah);
-        $characters = $theah->getCharactersAtLocation($actor->Location);
-        foreach ($characters as $character)
-        {
-            if ($character->ControllerId != $playerId) continue;
-            if ($character->hasTrait("Thug", $owner) || $character->hasTrait("Bodyguard", $owner))
-            {
-                return true;
-            }
-        }
-        return false;
+        return $this->activationCostsMetOrWaivable($theah, $playerId);
     }
 
     public function handleEvent(Event $event)

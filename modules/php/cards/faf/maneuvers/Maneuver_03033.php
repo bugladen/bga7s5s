@@ -18,6 +18,24 @@ class Maneuver_03033 extends Maneuver
         $this->Name = clienttranslate("Wound the Adversary");
     }
 
+    public function meetsActivationCosts(Game $game, int $playerId): bool
+    {
+        // WHY: Left-of-• "equal or greater Influence" is an activation cost — Vissenta can waive.
+        $actor = $game->theah->getDuelRoundActor();
+        $adversary = $game->theah->getDuelRoundOpponent();
+        if ($actor === null || $adversary === null)
+        {
+            return false;
+        }
+
+        if ($game->characterIsInDiscardOrLocker($adversary))
+        {
+            return false;
+        }
+
+        return $actor->ModifiedInfluence >= $adversary->ModifiedInfluence;
+    }
+
     public function isAvailableToPlayer(int $playerId, Theah $theah): bool
     {
         if (! parent::isAvailableToPlayer($playerId, $theah))
@@ -31,19 +49,19 @@ class Maneuver_03033 extends Maneuver
             return false;
         }
 
-        $actor = $theah->getDuelRoundActor();
         $adversary = $theah->getDuelRoundOpponent();
-        if ($actor === null || $adversary === null)
+        if ($theah->getDuelRoundActor() === null || $adversary === null)
         {
             return false;
         }
 
+        // WHY: Effect wounds the adversary — not a cost; hide when already destroyed.
         if ($theah->game->characterIsInDiscardOrLocker($adversary))
         {
             return false;
         }
 
-        return $actor->ModifiedInfluence >= $adversary->ModifiedInfluence;
+        return $this->activationCostsMetOrWaivable($theah, $playerId);
     }
 
     public function handleEvent(Event $event)

@@ -4,6 +4,7 @@ namespace Bga\Games\SeventhSeaCityOfFiveSails\cards\cad\maneuvers;
 
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\maneuvers\Maneuver;
 use Bga\Games\SeventhSeaCityOfFiveSails\EventFactory;
+use Bga\Games\SeventhSeaCityOfFiveSails\Game;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\Event;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventResolveManeuver;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\Theah;
@@ -18,6 +19,25 @@ class Maneuver_05Glass extends Maneuver
         $this->Name = "Wound the Adversary if they have more Influence";
     }
 
+    public function meetsActivationCosts(Game $game, int $playerId): bool
+    {
+        // WHY: Left-of-• "adversary has more Influence" is an activation cost — Vissenta can waive.
+        $actor = $game->theah->getDuelRoundActor();
+        $adversary = $game->theah->getDuelRoundOpponent();
+        if ($actor === null || $adversary === null)
+        {
+            return false;
+        }
+
+        if ($game->characterIsInDiscardOrLocker($adversary))
+        {
+            return false;
+        }
+
+        // WHY: Printed "adversary has more Influence than your participant" → strict >.
+        return $adversary->ModifiedInfluence > $actor->ModifiedInfluence;
+    }
+
     public function isAvailableToPlayer(int $playerId, Theah $theah): bool
     {
         if (! parent::isAvailableToPlayer($playerId, $theah))
@@ -25,9 +45,8 @@ class Maneuver_05Glass extends Maneuver
             return false;
         }
 
-        $actor = $theah->getDuelRoundActor();
         $adversary = $theah->getDuelRoundOpponent();
-        if ($actor === null || $adversary === null)
+        if ($theah->getDuelRoundActor() === null || $adversary === null)
         {
             return false;
         }
@@ -38,9 +57,7 @@ class Maneuver_05Glass extends Maneuver
             return false;
         }
 
-        // WHY: Printed "adversary has more Influence than your participant" → strict >.
-        // Bullet-If is availability (Maneuver_03033 / Maneuver_01033 discipline), not resolve no-op.
-        return $adversary->ModifiedInfluence > $actor->ModifiedInfluence;
+        return $this->activationCostsMetOrWaivable($theah, $playerId);
     }
 
     public function handleEvent(Event $event)

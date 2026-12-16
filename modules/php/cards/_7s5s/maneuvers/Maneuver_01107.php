@@ -4,6 +4,7 @@ namespace Bga\Games\SeventhSeaCityOfFiveSails\cards\_7s5s\maneuvers;
 
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\maneuvers\Maneuver;
 use Bga\Games\SeventhSeaCityOfFiveSails\EventFactory;
+use Bga\Games\SeventhSeaCityOfFiveSails\Game;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\Event;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventCharacterDestroyed;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventDuelEndOfRound;
@@ -27,6 +28,18 @@ class Maneuver_01107 extends Maneuver
         $this->AdversaryLocation = "";
     }
 
+    public function meetsActivationCosts(Game $game, int $playerId): bool
+    {
+        // WHY: Left-of-• "wounded during this duel" is an activation cost — Vissenta can waive.
+        $actor = $game->theah->getDuelRoundActor();
+        if ($actor === null)
+        {
+            return false;
+        }
+
+        return $game->theah->duelParticipantWoundsTaken($actor->Id) > 0;
+    }
+
     public function isAvailableToPlayer(int $playerId, Theah $theah): bool
     {
         if (! parent::isAvailableToPlayer($playerId, $theah))
@@ -37,13 +50,13 @@ class Maneuver_01107 extends Maneuver
         $actor = $theah->getDuelRoundActor();
         $adversaryId = $theah->getDuelOpponentId($actor->Id);
         $adversary = $theah->getCharacterById($adversaryId);
+        // WHY: Effect wounds the adversary — not a cost; hide when already destroyed.
         if ($theah->game->characterIsInDiscardOrLocker($adversary))
         {
             return false;
         }
 
-        $woundsTaken = $theah->duelParticipantWoundsTaken($actor->Id);
-        return ($woundsTaken > 0);
+        return $this->activationCostsMetOrWaivable($theah, $playerId);
     }
 
     public function handleEvent(Event $event)

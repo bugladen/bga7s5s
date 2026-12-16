@@ -7,7 +7,10 @@
 | `modules/php/cards/Risk.php` | Base class — IFactionCard + IWealthCost + FactionCardTrait + WealthCostTrait. **`effectsCannotBeCancelled()`** default false — override `true` when printed "These effects cannot be cancelled." (`_04047`, `_02061`); `Reaction_01109` reads it. |
 | `modules/php/cards/actions/RiskAction.php` | Base for Risk Actions. Defaults to in-hand requirement; `getPerformersForAction` adds in-play characters. |
 | `modules/php/cards/actions/RiskCityAction.php` | Base for Risk City Actions. Requires a friendly character in the city; filters performers to city characters. |
-| `modules/php/cards/maneuvers/Maneuver.php` | Maneuver base class. Default `ResetOnDuelEnd = true`. Hooks: `EventManeuverActivated` (sets Used), `EventDuskEndOfDay`, `EventDuelEnd`. |
+| `modules/php/cards/maneuvers/Maneuver.php` | Maneuver base class. Default `ResetOnDuelEnd = true`. Hooks: `EventManeuverActivated` (sets Used), `EventDuskEndOfDay`, `EventDuelEnd`. **`meetsActivationCosts` / `activationCostsMetOrWaivable`** — left-of-• costs for Vissenta waiver. |
+| `modules/php/cards/IManeuverActivationCostWaiver.php` | Interface for Reactions that waive Maneuver left-of-• activation costs (`canWaive` / `areWaived`). Theah scans in-play Reactions. |
+| `modules/php/cards/tac/maneuvers/Maneuver_02059.php` | **Canonical left-of-• → `meetsActivationCosts` + optimistic `activationCostsMetOrWaivable`.** Quick Reflexes Finesse≥3. |
+| `modules/php/cards/cad/reactions/Reaction_05Cooper41.php` | **Vissenta: wound Owner • ignore Maneuver Wealth + activation costs.** `IManeuverActivationCostWaiver` + full WealthCost discount. |
 | `modules/php/cards/reactions/RiskReaction.php` | RiskReaction base. Adds the "Played \<card\>" announcement suffix. |
 | `modules/php/cards/_7s5s/_01083.php` (Legendary Reputation) | **RiskCityAction issuing Combat challenge with Leader-only intervention.** Custom challenge type. Uses shared `HIGH_DRAMA_CHALLENGE_ACTION_CHOOSE_TARGET`. |
 | `modules/php/cards/_7s5s/_01084.php` (Master of Valroux Style) | **Duelist Maneuver** with combat-card discount on engaged adversary, +1 Riposte, draw card, +1 Thrust to adversary's combat card next round. `getManeuverFromCombatCardDiscount` pattern. Includes `IncreaseAdversaryThrust` state field with explicit `EventManeuverCanceled` reset. |

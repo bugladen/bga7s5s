@@ -17,6 +17,14 @@ class Maneuver_02049 extends Maneuver
         $this->Name = clienttranslate("If adversary is Mercenary or Thug • +1 Riposte");
     }
 
+    public function meetsActivationCosts(Game $game, int $playerId): bool
+    {
+        // WHY: Left-of-• "adversary is Mercenary or Thug" is an activation cost — Vissenta can waive.
+        $adversary = $game->theah->getDuelRoundOpponent();
+        return $adversary !== null
+            && ($adversary->hasTrait("Mercenary") || $adversary->hasTrait("Thug"));
+    }
+
     public function isAvailableToPlayer(int $playerId, Theah $theah): bool
     {
         if (! parent::isAvailableToPlayer($playerId, $theah))
@@ -30,8 +38,7 @@ class Maneuver_02049 extends Maneuver
             return false;
         }
 
-        $adversary = $theah->getDuelRoundOpponent();
-        return $adversary->hasTrait("Mercenary") || $adversary->hasTrait("Thug");
+        return $this->activationCostsMetOrWaivable($theah, $playerId);
     }
 
     public function handleEvent(Event $event)

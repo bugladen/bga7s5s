@@ -4,6 +4,12 @@
 
 The Character lineage already brings `TechniqueTrait`. Add `IHasManeuvers` + `ManeuverTrait` for maneuvers. Implement under `cards/<expansion>/techniques/` or `cards/<expansion>/maneuvers/`. The base `create-city-character` skill has the general shape; the notes below are duel-specific patterns that come up often.
 
+### Maneuver left-of-• costs + Vissenta (REQUIRED)
+
+Any new **Maneuver** with a printed cost left of `•` must put that gate in `meetsActivationCosts` and end availability with `activationCostsMetOrWaivable` — same as Risk Maneuvers. Heading trait / Gambling gates stay in `isAvailableToPlayer` and are **not** waived. WHY: Vissenta (`Reaction_05Cooper41`) ignores activation costs; hard-coding Bullet-If only in `isAvailableToPlayer` greys the Maneuver so the Reaction never offers.
+
+Canonical: `Maneuver_02059`. Full discipline (split heading vs cost, wound-other skip when waived): **create-risk Pattern C** "Vissenta / left-of-• activation costs" and create-risk checklist **21c**.
+
 ### Explicit `setUsed(true)` in the effect handler
 
 The base `Technique` class auto-fires `$this->setUsed($theah, true)` on `EventTechniqueActivated`, so a properly-activated technique gets marked used without explicit code. But the convention in non-trivial techniques (`Technique_01093`, `Technique_03025a`, `Technique_03025b`) is to also call it explicitly in the technique's own effect handler — either on `EventDuelCalculateTechniqueValues` (stat modifiers) or on `EventResolveTechnique` (state-transition effects):

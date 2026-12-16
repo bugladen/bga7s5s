@@ -5,6 +5,7 @@ namespace Bga\Games\SeventhSeaCityOfFiveSails\cards\_7s5s\maneuvers;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\Card;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\maneuvers\Maneuver;
 use Bga\Games\SeventhSeaCityOfFiveSails\EventFactory;
+use Bga\Games\SeventhSeaCityOfFiveSails\Game;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\Event;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventResolveManeuver;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\Theah;
@@ -18,18 +19,17 @@ class Maneuver_01054 extends Maneuver
         $this->Name = clienttranslate("Wound Adversary");
     }
 
-    public function isAvailableToPlayer(int $playerId, Theah $theah): bool
+    public function meetsActivationCosts(Game $game, int $playerId): bool
     {
-        if ( ! parent::isAvailableToPlayer($playerId, $theah))
+        // WHY: Left-of-• Combat/Eisenfaust gate is an activation cost — Vissenta can waive.
+        $actor = $game->theah->getDuelRoundActor();
+        if ($actor === null)
         {
             return false;
         }
 
-        $actor = $theah->getDuelRoundActor();
-        $adversaryId = $theah->getDuelOpponentId($actor->Id);
-        $adversary = $theah->getCharacterById($adversaryId);
-
-        if ($theah->game->characterIsInDiscardOrLocker($adversary))
+        $adversary = $game->theah->getCharacterById($game->theah->getDuelOpponentId($actor->Id));
+        if ($adversary === null || $game->characterIsInDiscardOrLocker($adversary))
         {
             return false;
         }
@@ -41,7 +41,7 @@ class Maneuver_01054 extends Maneuver
 
         foreach ($actor->Attachments as $attachmentId)
         {
-            $attachment = $theah->getAttachmentById($attachmentId);
+            $attachment = $game->theah->getAttachmentById($attachmentId);
             if ($attachment && $attachment->hasTrait("Eisenfaust"))
             {
                 return true;
@@ -49,6 +49,26 @@ class Maneuver_01054 extends Maneuver
         }
 
         return false;
+    }
+
+    public function isAvailableToPlayer(int $playerId, Theah $theah): bool
+    {
+        if ( ! parent::isAvailableToPlayer($playerId, $theah))
+        {
+            return false;
+        }
+
+        $actor = $theah->getDuelRoundActor();
+        $adversaryId = $theah->getDuelOpponentId($actor->Id);
+        $adversary = $theah->getCharacterById($adversaryId);
+
+        // WHY: Effect wounds the adversary — not a cost; hide when already destroyed.
+        if ($theah->game->characterIsInDiscardOrLocker($adversary))
+        {
+            return false;
+        }
+
+        return $this->activationCostsMetOrWaivable($theah, $playerId);
     }
 
     public function getManeuverFromCombatCardDiscount(Theah $theah, Card $combatCard, Array &$explanations): int
@@ -77,6 +97,8 @@ class Maneuver_01054 extends Maneuver
     public function handleEvent(Event $event)
     {
         parent::handleEvent($event);
+
+        // EventManeuverCanceled handler not needed
 
         if ($event instanceof EventResolveManeuver && $event->maneuverId == $this->Id)
         {

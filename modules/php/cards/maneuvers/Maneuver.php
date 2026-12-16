@@ -70,6 +70,20 @@ abstract class Maneuver implements ICardAbility
         return true;
     }
 
+    /**
+     * WHY: Shared optimistic-availability check for Bullet-If Maneuvers — show the
+     * Maneuver when costs are met or a waiver source (Vissenta) can still fire.
+     */
+    protected function activationCostsMetOrWaivable(Theah $theah, int $playerId): bool
+    {
+        if ($this->meetsActivationCosts($theah->game, $playerId))
+        {
+            return true;
+        }
+
+        return $theah->canWaiveManeuverActivationCosts($this, $playerId);
+    }
+
     public function getArgsFromManeuver(Game $game, int $state, string $stateName): array
     {
         return [];

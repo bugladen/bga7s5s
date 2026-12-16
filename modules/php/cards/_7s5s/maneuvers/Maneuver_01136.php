@@ -3,6 +3,7 @@
 namespace Bga\Games\SeventhSeaCityOfFiveSails\cards\_7s5s\maneuvers;
 
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\maneuvers\Maneuver;
+use Bga\Games\SeventhSeaCityOfFiveSails\Game;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\Event;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventDuelCalculateManeuverValues;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\Theah;
@@ -16,6 +17,20 @@ class Maneuver_01136 extends Maneuver
         $this->Name = clienttranslate("+1 Riposte");
     }
 
+    public function meetsActivationCosts(Game $game, int $playerId): bool
+    {
+        // WHY: Left-of-• "only character at this location" is an activation cost — Vissenta can waive.
+        $actor = $game->theah->getDuelRoundActor();
+        if ($actor === null)
+        {
+            return false;
+        }
+
+        $characters = $game->theah->getCharactersAtLocationByPlayerId($actor->Location, $playerId);
+        $characters = array_filter($characters, fn($character) => $character->Id != $actor->Id);
+        return count($characters) == 0;
+    }
+
     public function isAvailableToPlayer(int $playerId, Theah $theah): bool
     {
         if (! parent::isAvailableToPlayer($playerId, $theah))
@@ -23,15 +38,14 @@ class Maneuver_01136 extends Maneuver
             return false;
         }
 
-        $actor = $theah->getDuelRoundActor();
-        $characters = $theah->getCharactersAtLocationByPlayerId($actor->Location, $playerId);
-        $characters = array_filter($characters, fn($character) => $character->Id != $actor->Id);
-        return count($characters) == 0;
+        return $this->activationCostsMetOrWaivable($theah, $playerId);
     }
 
     public function handleEvent(Event $event)
     {
         parent::handleEvent($event);
+
+        // EventManeuverCanceled handler not needed
 
         if ($event instanceof EventDuelCalculateManeuverValues && $event->maneuverId == $this->Id)
         {

@@ -20,23 +20,42 @@ class Maneuver_01033 extends Maneuver
         $this->Name = clienttranslate("Move Adversary Home");
     }
 
+    public function meetsActivationCosts(Game $game, int $playerId): bool
+    {
+        // WHY: Left-of-• "more Influence" is an activation cost — Vissenta can waive.
+        $actor = $game->theah->getDuelRoundActor();
+        if ($actor === null)
+        {
+            return false;
+        }
+
+        $adversary = $game->theah->getCharacterById($game->theah->getDuelOpponentId($actor->Id));
+        if ($adversary === null || $game->characterIsInDiscardOrLocker($adversary))
+        {
+            return false;
+        }
+
+        return $actor->ModifiedInfluence > $adversary->ModifiedInfluence;
+    }
+
     public function isAvailableToPlayer(int $playerId, Theah $theah): bool
     {
         if (! parent::isAvailableToPlayer($playerId, $theah))
         {
             return false;
         }
-        
+
         $actor = $theah->getDuelRoundActor();
         $adversaryId = $theah->getDuelOpponentId($actor->Id);
         $adversary = $theah->getCharacterById($adversaryId);
 
+        // WHY: Effect moves the adversary — not a cost; hide when already destroyed.
         if ($theah->game->characterIsInDiscardOrLocker($adversary))
         {
             return false;
         }
 
-        return $actor->ModifiedInfluence > $adversary->ModifiedInfluence;
+        return $this->activationCostsMetOrWaivable($theah, $playerId);
     }
 
     // WHY: Same shape as Maneuver_01164 — keep the maneuver button visible when the

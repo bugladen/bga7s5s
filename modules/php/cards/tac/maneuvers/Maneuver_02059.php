@@ -43,14 +43,7 @@ class Maneuver_02059 extends Maneuver
             return false;
         }
 
-        // WHY: Optimistic availability — if a waiver source (Vissenta) can fire, show
-        // the Maneuver even when Finesse < 3; pay-time guard rejects if still unmet.
-        if ($this->meetsActivationCosts($theah->game, $playerId))
-        {
-            return true;
-        }
-
-        return $theah->canWaiveManeuverActivationCosts($this, $playerId);
+        return $this->activationCostsMetOrWaivable($theah, $playerId);
     }
 
     public function handleEvent(Event $event)

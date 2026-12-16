@@ -23,11 +23,20 @@ class Maneuver_NNNNN extends Maneuver
         $this->Name = clienttranslate("...");
     }
 
+    public function meetsActivationCosts(Game $game, int $playerId): bool
+    {
+        // WHY: Left-of-• "If …" / wound-other costs live here (not isAvailableToPlayer)
+        // so Vissenta / IManeuverActivationCostWaiver can waive them.
+        // ... Bullet-If / wound-cost predicates …
+        return true;
+    }
+
     public function isAvailableToPlayer(int $playerId, Theah $theah): bool
     {
         if (! parent::isAvailableToPlayer($playerId, $theah)) return false;
-        // ... gating predicates (trait, gambled, stat comparison, etc.)
-        return true;
+        // Heading gates only: Duelist/Sorcerer/Pirate/Gambling/etc. — NOT left-of-•
+        // ...
+        return $this->activationCostsMetOrWaivable($theah, $playerId);
     }
 
     public function handleEvent(Event $event)
@@ -57,14 +66,33 @@ Every Maneuver subclass must include either an `EventManeuverCanceled` handler O
 
 When the maneuver carries state on the Maneuver object (e.g., `Maneuver_01084::IncreaseAdversaryThrust`), include a real handler that clears the flag on cancel.
 
+### Vissenta / left-of-• activation costs (`meetsActivationCosts`)
+
+**REQUIRED for every new Maneuver with a printed cost left of `•`.** Rulebook: left of the bullet = costs. Vissenta (`Reaction_05Cooper41`) "Ignore all costs" waives both WealthCost **and** those activation costs. If a Bullet-If / wound-other gate stays hard-coded only in `isAvailableToPlayer`, the Maneuver greys out when unmet → the Reaction never offers (chicken-and-egg).
+
+| Printed bit | Where it lives | Waivable? |
+|---|---|---|
+| Left-of-• **"If …"**, **"Wound your other …"**, Finesse≥N, Engaged adversary, trait-on-adversary comparisons, etc. | Override `meetsActivationCosts` | **Yes** — Vissenta / `IManeuverActivationCostWaiver` |
+| Heading qualifier (**Duelist** / **Sorcerer** / **Pirate** / **Gambling** Maneuver) | `isAvailableToPlayer` only | **No** |
+| Effect-only preconditions (adversary already destroyed when effect wounds them; no legal attachment target; etc.) | `isAvailableToPlayer` | **No** |
+
+**Wire shape (canonical: `Maneuver_02059`; split heading+cost: `Maneuver_04058` / `Maneuver_02038`; wound-other: `Maneuver_03035`):**
+
+1. Put every left-of-• predicate in `meetsActivationCosts(Game $game, int $playerId): bool`.
+2. In `isAvailableToPlayer`: keep parent + heading/effect gates; end with `return $this->activationCostsMetOrWaivable($theah, $playerId);` (optimistic — shows when unmet **if** `theah->canWaiveManeuverActivationCosts`).
+3. Do **not** put Bullet-If gates only in `isAvailableToPlayer`.
+4. Resolve-time: when a wound-other (or similar) cost opens a chooser, skip that cost path if `areManeuverActivationCostsWaived` at `EventManeuverActivated` (`Maneuver_03035` — set target id 0 / jump past wound).
+
+Still **not** waived by this API (different hole): printed `-N[Thrust/Parry]` combat-value costs; self-wound costs that are always offered then paid on resolve (`_02018`, `_03045`). WealthCost remains the normal pay-channel discount (`getManeuverFromCombatCardDiscount`).
+
 ### "Duelist Maneuver" / "Scoundrel Maneuver" / "Gambling Maneuver" — trait-prefixed gates
 
-These are **mechanical performer-trait gates**, not Sorcerer abilities. Add an `isAvailable` predicate:
+These are **mechanical performer-trait gates**, not Sorcerer abilities, and **not** left-of-• costs — Vissenta does **not** waive them. Keep them in `isAvailableToPlayer` (before `activationCostsMetOrWaivable`):
 
 ```php
 // Duelist / Scoundrel / Pirate / … Maneuver:
 $actor = $theah->getDuelRoundActor();
-if (! $actor || ! $actor->hasTrait('Duelist')) return false;
+if (! $actor || ! $actor->hasTrait('Duelist', $owner)) return false;
 
 // Gambling Maneuver:
 if (! $theah->game->globals->get(Game::DUEL_GAMBLED, false)) return false;
@@ -78,8 +106,8 @@ Parse the bullet carefully. Three different shapes use similar wording:
 
 | Printed shape | Meaning | Wire |
 |---|---|---|
-| **`Sorcerer Maneuver: If the adversary is engaged • +1[Riposte]`** (± trailing **"If your participant is en garde, draw"**) | Engaged is a **Maneuver cost / availability requirement**. Once the Maneuver is offered and used, Riposte **always** applies. Trailing "If … en garde, draw" is a separate resolve bonus. | `isAvailableToPlayer`: live adversary `Engaged` (see below) + Sorcerer actor. Calc always `+= 1` Riposte. Draw only in `EventResolveManeuver` when `!$actor->Engaged`. See `_04058`. |
-| **"If the adversary is a Sorcerer or Monster • +2 Parry or +2 Thrust"** (C.3) | Adversary-trait **gate on availability** for a choice Maneuver — both branches are payoffs of the Maneuver, not a cost paid on the board. | `isAvailable` trait check; choice at activate. See `_03024`. |
+| **`Sorcerer Maneuver: If the adversary is engaged • +1[Riposte]`** (± trailing **"If your participant is en garde, draw"**) | Engaged is a **Maneuver activation cost** (left of •). Once paid/waived and used, Riposte **always** applies. Trailing "If … en garde, draw" is a separate resolve bonus. | **Sorcerer** heading → `isAvailableToPlayer`. **Engaged** → `meetsActivationCosts` + `activationCostsMetOrWaivable`. Calc always `+= 1` Riposte. Draw only in `EventResolveManeuver` when `!$actor->Engaged`. See `_04058`. |
+| **"If the adversary is a Sorcerer or Monster • +2 Parry or +2 Thrust"** (C.3) | Adversary-trait **activation cost** for a choice Maneuver — both branches are payoffs, not a board payment. | `meetsActivationCosts` trait check + `activationCostsMetOrWaivable`; choice at activate. See `_03024`. |
 | **"While the adversary is engaged, this card has -1 cost"** (Pattern E) | Combat-card **Wealth** discount only — does **not** grey the Maneuver or gate Riposte. | `getManeuverFromCombatCardDiscount` with live Engaged check. See `_01084`. |
 
 **Live adversary Engaged check (not `getDuelRoundOpponent()` alone):** last-known opponent objects can restore `Engaged` from when the adversary was still in play. Use `getCharacterById(getDuelOpponentId($actor->Id))` and reject discard/locker — same WHY as `Maneuver_01084`'s discount.
@@ -111,9 +139,9 @@ return $theah->game->getPlayerReknown($adversary->ControllerId)
     >= $theah->game->getPlayerReknown($playerId);
 ```
 
-Use **modified** stats (`ModifiedInfluence`, `ModifiedFinesse`, etc.), not the printed base — the comparison must honor live modifiers. **Exception:** printed **Renown** (victory resource) uses `getPlayerReknown` on controllers — do not invent `ModifiedRenown` or compare card `$Reknown` tokens. Bullet-**If** comparisons are **availability filters** (hide when false), not silent resolve no-ops — same discipline as A.4 / A.6. Reference: `Maneuver_01115` (Finesse comparison), `Maneuver_03008` / `Maneuver_01033` (actor "more" → `>`), `Maneuver_05Glass` (adversary "more" → inverted `>`), `Maneuver_05Glass51` (player Renown `>=`), `Maneuver_03033` ("equal or greater" → `>=`), `Technique_01196` (equal-or-greater Combat+Influence).
+Use **modified** stats (`ModifiedInfluence`, `ModifiedFinesse`, etc.), not the printed base — the comparison must honor live modifiers. **Exception:** printed **Renown** (victory resource) uses `getPlayerReknown` on controllers — do not invent `ModifiedRenown` or compare card `$Reknown` tokens. Bullet-**If** comparisons are **activation costs** — implement in `meetsActivationCosts` and expose via `activationCostsMetOrWaivable` (hide when false **unless** Vissenta can waive), not silent resolve no-ops — same discipline as A.4 / A.6. Reference: `Maneuver_01115` (Finesse comparison), `Maneuver_03008` / `Maneuver_01033` (actor "more" → `>`), `Maneuver_05Glass` (adversary "more" → inverted `>`), `Maneuver_05Glass51` (player Renown `>=`), `Maneuver_03033` ("equal or greater" → `>=`), `Technique_01196` (equal-or-greater Combat+Influence).
 
-When the resolve effect wounds the adversary, also gate availability on `! $theah->game->characterIsInDiscardOrLocker($adversary)` so the maneuver is not offered against an already-destroyed opponent.
+When the resolve effect wounds the adversary, also gate **availability** (not `meetsActivationCosts`) on `! $theah->game->characterIsInDiscardOrLocker($adversary)` so the maneuver is not offered against an already-destroyed opponent — that is an effect precondition, not a waivable cost.
 
 ### Adding Riposte/Parry/Thrust during calc
 
@@ -656,7 +684,7 @@ When one branch has a side effect (wound the adversary, draw, etc.), queue those
 
 "Maneuver: Wound your other character at this location • +1 Riposte or +2 Thrust" (and similar cost • or-choice shapes):
 
-1. **`isAvailableToPlayer`** — at least one other character you control at `$actor->Location` (`getCharactersAtLocationByPlayerId`, exclude actor).
+1. **`meetsActivationCosts`** — at least one other character you control at `$actor->Location` (`getCharactersAtLocationByPlayerId`, exclude actor). Expose via `activationCostsMetOrWaivable`. If waived at `EventManeuverActivated`, skip the wound chooser (target id 0 / jump to choice state) — Vissenta ignores this cost too.
 2. **State 1** (`duelResolveManeuver_NNNNN`) — friendly character chooser (`IAbilityThatTargetsCharacters` on the Maneuver; `IRiskThatTargetsCharacters` on the Risk). JS: `highlightCardsAsSelectable` + confirm, same shape as `highDramaPhase03034` / `duelResolveManeuver_01051`.
 3. **State 1 → 2** — save `$WoundTargetId`, **`stackEvent`** transition `"NNNNN_2"` (not `queueEvent`).
 4. **State 2** (`duelResolveManeuver_NNNNN_2`) — Riposte/Thrust (or Parry/Thrust) buttons. On choice: set the calc flag, queue the wound via `createCharacterBeingWoundedEvent` + `eventCheck`, `nextState()`.
