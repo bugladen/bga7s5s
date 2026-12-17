@@ -72,6 +72,10 @@ class Reaction_03025 extends CardReaction
         if (count($this->getEligibleTargets($event->theah, $owner, $event->toLocation)) == 0) return;
 
         $transition = EventFactory::createReactionTransitionEvent($owner->ControllerId, $owner->Id, $this->Id);
+        // WHY: Continuous Reaction — drain at LOWEST (5) before true Reactions at
+        // REACTION_PRIORITY (6). Sea Legs / FP chooseNext still share the reaction tier;
+        // Angeline's wound resolves first when both would offer on the same CardMoved.
+        $transition->priority = Event::LOWEST_PRIORITY;
         $event->theah->queueEvent($transition);
     }
 

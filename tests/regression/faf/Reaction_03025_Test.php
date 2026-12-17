@@ -12,6 +12,7 @@ use Bga\Games\SeventhSeaCityOfFiveSails\Tests\Harness\TestWorld;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\faf\_03025;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\faf\reactions\Reaction_03025;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\reactions\CardReaction;
+use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\Event;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventCardMoved;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventCharacterBeingWounded;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventTransition;
@@ -56,12 +57,15 @@ class Reaction_03025_Test extends TestCase
 
             // WHY: EventCardMoved runs before Location is written, so the offer looks at
             // toLocation. The wound button later compares owner->Location, which tests
-            // must set to the destination. It does not set Used.
+            // must set to the destination. It does not set Used. LOWEST_PRIORITY so the
+            // Continuous offer drains before true Reactions (Sea Legs) on the same move.
             'wounds an engaged opponent at the city location she moves to' => function () {
                 $world = new TestWorld();
                 [$angeline, $reaction, $foe] = $this->scene($world);
                 $reaction->handleEvent($this->moved($world, $angeline->Id, Game::LOCATION_CITY_DOCKS, Game::LOCATION_CITY_FORUM));
-                Assert::count(1, $world->theah->queuedOfType(EventTransition::class), 'offered from the destination');
+                $transitions = $world->theah->queuedOfType(EventTransition::class);
+                Assert::count(1, $transitions, 'offered from the destination');
+                Assert::same(Event::LOWEST_PRIORITY, $transitions[0]->priority, 'before true Reactions');
 
                 $angeline->Location = Game::LOCATION_CITY_FORUM;
                 $buttons = array_column($reaction->getReactionButtonProperties($world->theah), 'reaction');
