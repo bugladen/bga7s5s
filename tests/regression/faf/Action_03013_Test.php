@@ -101,7 +101,9 @@ class Action_03013_Test extends TestCase
                 Assert::true($foe->hasTrait('Sorcerer'), 'granted');
                 // WHY: Card::addTrait queues TraitAdded so Rosine (_01041) Influence can react.
                 Assert::count(1, $world->theah->queuedOfType(EventCharacterTraitAdded::class), 'trait event');
-                Assert::count(1, $world->theah->queuedOfType(EventActionResolved::class), 'resolved');
+                // WHY: Continuous / demi-action — not a real HD Action resolution.
+                // ActionResolved would open Soline (01089) and other After-Action reactions.
+                Assert::count(0, $world->theah->queuedOfType(EventActionResolved::class), 'no ActionResolved');
                 Assert::same(['targetChosen'], $world->game->gamestate->transitions, 'transition');
                 Assert::false($action->isAvailableToPlayer(1, $world->theah), 'already tagged');
             },

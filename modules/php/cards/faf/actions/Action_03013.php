@@ -150,8 +150,11 @@ class Action_03013 extends CharacterAction
 
             $this->grantSorcerer($game, $daniella, $character);
 
-            $actionResolvedEvent = EventFactory::createActionResolvedEvent($daniella->ControllerId);
-            $game->theah->queueEvent($actionResolvedEvent);
+            // WHY no ActionResolved: this Continuous / "demi" Action is a Passive
+            // opt-in UI (printed "While using your abilities…"), not a High Drama
+            // Action resolution. Emitting ActionResolved let After-Action reactions
+            // (Soline 01089, etc.) fire. Mirror Action_01090 and the duel hub path.
+            // TraitAdded from grantSorcerer still drains via PLAYER_TURN_EVENTS.
 
             $game->gamestate->nextState("targetChosen");
         }
