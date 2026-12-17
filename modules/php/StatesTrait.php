@@ -2237,9 +2237,12 @@ trait StatesTrait
         // Location/presence must NOT abort here (Sept 2026 flee-ends was wrong vs book).
         // New threat to a non-co-located / locker adversary is discarded in
         // DB::updateRoundWithCombatStats.
-        $this->theah->buildCity();
-        $actor = $this->theah->getDuelRoundActor();
-        $actorId = $actor->Id;
+        //
+        // WHY actor_id from $values, not getDuelRoundActor(): leftover Resolve Threat
+        // wounds / EndOfRound movers can destroy the actor before NextPlayer. Locker is
+        // omitted from buildCity; getDuelRoundActor() can then return null and $actor->Id
+        // fatals (prod 261215-0354). This state only needs the id to hand the turn over.
+        $actorId = (int) $values['actor_id'];
 
         $sql = "SELECT challenging_player_id, defending_player_id FROM duel where duel_id = $duelId";
         $result = $this->getObjectListFromDB($sql)[0];

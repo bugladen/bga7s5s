@@ -459,6 +459,19 @@ class StatesTrait_DuelEnd_Test extends TestCase
                 Assert::same([2], $game->gamestate->activePlayerChanges, 'defender next');
             },
 
+            // WHY: Production fatal — getDuelRoundActor() null after actor→Locker (buildCity
+            // omits Locker-*; Resolve Threat leftover / EoR destroy). Must use duel_round.actor_id.
+            'stDuelNextPlayer continues when getDuelRoundActor is null but round actor_id remains' => function () {
+                $game = new StatesTraitGame();
+                $this->duel($game, true, ['ending_defender_threat' => 2]);
+                $game->theah->duelActor = null;
+
+                $game->stDuelNextPlayer();
+
+                Assert::same(['newRound'], $game->gamestate->transitions, 'duel continues from actor_id');
+                Assert::same([2], $game->gamestate->activePlayerChanges, 'defender next');
+            },
+
             // ---- stDuelEnd --------------------------------------------------------------------------
 
             'stDuelEnd queues DuelEnd and ActionResolved for the challenging player, then advances' => function () {
