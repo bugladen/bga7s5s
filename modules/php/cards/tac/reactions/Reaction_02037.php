@@ -52,7 +52,7 @@ class Reaction_02037 extends AttachmentReaction
         if (! $challenger)
             return $array;
 
-        foreach ($this->getEligibleTargets($theah, $challenger->Location, $mysta->ControllerId) as $character)
+        foreach ($this->getEligibleTargets($theah, $mysta->Location, $mysta->ControllerId) as $character)
         {
             if ($character->Id === $mysta->AttachedToId)
                 continue;
@@ -80,7 +80,12 @@ class Reaction_02037 extends AttachmentReaction
             if (! $challenger || $challenger->ControllerId === $mysta->ControllerId)
                 return;
 
-            $eligible = $this->getEligibleTargets($event->theah, $challenger->Location, $mysta->ControllerId);
+            // WHY: Printed effect is "…at this location" — Mysta's site, not citywide teleport
+            // to the challenge. Challenge elsewhere (Forums vs Bazaar host) must not offer.
+            if ($challenger->Location !== $mysta->Location)
+                return;
+
+            $eligible = $this->getEligibleTargets($event->theah, $mysta->Location, $mysta->ControllerId);
             $eligible = array_values(array_filter(
                 $eligible,
                 fn (Character $c) => $c->Id !== $mysta->AttachedToId && $mysta->canAttachTo($c)
@@ -115,7 +120,7 @@ class Reaction_02037 extends AttachmentReaction
                 ? $game->theah->getCharacterById($this->pendingChallengerId)
                 : null;
 
-            if (! $target || ! $challenger || $target->ControllerId !== $mysta->ControllerId || $target->Location !== $challenger->Location || $target->Id === $mysta->AttachedToId)
+            if (! $target || ! $challenger || $target->ControllerId !== $mysta->ControllerId || $challenger->Location !== $mysta->Location || $target->Location !== $mysta->Location || $target->Id === $mysta->AttachedToId)
             {
                 $this->pendingChallengerId = null;
                 $mysta->IsUpdated = true;

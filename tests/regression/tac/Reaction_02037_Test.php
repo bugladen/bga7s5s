@@ -112,6 +112,23 @@ class Reaction_02037_Test extends TestCase
                 Assert::count(0, $world->theah->queuedEvents, 'nobody else');
             },
 
+            // WHY: "at this location" = Mysta's site. Ally at the challenge site is not enough
+            // when Mysta is elsewhere (Forums challenge / Bazaar host).
+            'does not offer when the challenge is at a different location' => function () {
+                $world = new TestWorld();
+                $host = $world->placeCharacter(new GenericCharacter('Host'), Game::LOCATION_CITY_BAZAAR, 1);
+                $allyAtChallenge = $world->placeCharacter(new GenericCharacter('Ally'), Game::LOCATION_CITY_FORUM, 1);
+                $challenger = $world->placeCharacter(new GenericCharacter('Challenger'), Game::LOCATION_CITY_FORUM, 2);
+                $mysta = $world->placeCard(new _02037(), Game::LOCATION_CITY_BAZAAR, 1);
+                $mysta->AttachedToId = $host->Id;
+                /** @var Reaction_02037 $reaction */
+                $reaction = $mysta->getReactions()[0];
+
+                $reaction->handleEvent($this->issued($world, $challenger->Id));
+                Assert::count(0, $world->theah->queuedEvents, 'remote challenge');
+                Assert::true($allyAtChallenge->Location === Game::LOCATION_CITY_FORUM, 'scene sanity');
+            },
+
             'does not offer when already Used' => function () {
                 $world = new TestWorld();
                 [, $reaction, , , $challenger] = $this->scene($world);
