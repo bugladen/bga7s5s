@@ -15,6 +15,10 @@ use Bga\Games\SeventhSeaCityOfFiveSails\theah\Theah;
 
 class Action_02045 extends SchemeCityAction implements ISorcererAbility
 {
+    // WHY: When Cesca (Reaction_01008) hosts a copy of this Scheme action on herself,
+    // getOwningCard() is Cesca rather than _02045. Store the source scheme's ChosenLocation.
+    public string $CopiedChosenLocation = '';
+
     public function __construct()
     {
         parent::__construct();
@@ -23,18 +27,30 @@ class Action_02045 extends SchemeCityAction implements ISorcererAbility
         $this->RequiresPerformerSelected = true;
     }
 
+    private function getChosenLocation(Theah $theah): string
+    {
+        $owner = $this->getOwningCard($theah);
+        if ($owner instanceof _02045)
+        {
+            return $owner->ChosenLocation;
+        }
+
+        return $this->CopiedChosenLocation;
+    }
+
     /**
      * @return list<\Bga\Games\SeventhSeaCityOfFiveSails\cards\Character>
      */
     private function getEligiblePerformers(int $playerId, Theah $theah): array
     {
-        $owner = $this->getOwningCard($theah);
-        if (!($owner instanceof _02045) || $owner->ChosenLocation === '')
+        $chosenLocation = $this->getChosenLocation($theah);
+        if ($chosenLocation === '')
         {
             return [];
         }
 
-        $characters = $theah->getCharactersAtLocationByPlayerId($owner->ChosenLocation, $playerId);
+        $owner = $this->getOwningCard($theah);
+        $characters = $theah->getCharactersAtLocationByPlayerId($chosenLocation, $playerId);
         // WHY queryCard: Patricia/Uwe trait fiction only fires when the ability identifies itself.
         $sorcerers = array_filter($characters, fn($c) => $c->hasTrait("Sorcerer", $owner) && $c->canPressure(Game::STAT_INFLUENCE));
 
@@ -58,7 +74,7 @@ class Action_02045 extends SchemeCityAction implements ISorcererAbility
             return false;
         }
 
-        if (!($owner instanceof _02045) || $owner->ChosenLocation === '')
+        if ($this->getChosenLocation($theah) === '')
         {
             return false;
         }

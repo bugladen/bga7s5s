@@ -12,13 +12,21 @@ use Bga\Games\SeventhSeaCityOfFiveSails\cards\_7s5s\actions\Action_01132;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\_7s5s\actions\Action_01133;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\_7s5s\actions\Action_01134;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\_7s5s\actions\Action_01172;
+use Bga\Games\SeventhSeaCityOfFiveSails\cards\_7s5s\maneuvers\Maneuver_01133;
+use Bga\Games\SeventhSeaCityOfFiveSails\cards\tac\_02045;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\tac\actions\Action_02001;
+use Bga\Games\SeventhSeaCityOfFiveSails\cards\tac\actions\Action_02045;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\actions\Action;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\Card;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\bas\actions\Action_04010;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\bas\maneuvers\Maneuver_04058;
+use Bga\Games\SeventhSeaCityOfFiveSails\cards\bas\reactions\Reaction_04010;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\bas\reactions\Reaction_04058;
+use Bga\Games\SeventhSeaCityOfFiveSails\cards\cad\reactions\Reaction_05Teapot;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\faf\actions\Action_03009;
+use Bga\Games\SeventhSeaCityOfFiveSails\cards\faf\actions\Action_03029;
+use Bga\Games\SeventhSeaCityOfFiveSails\cards\faf\actions\Action_03032;
+use Bga\Games\SeventhSeaCityOfFiveSails\cards\faf\actions\Action_03060;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\IAbilityThatTargetsCharacters;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\ICardAbility;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\ISorcererAbility;
@@ -205,10 +213,12 @@ class Reaction_01008 extends CardReaction
     //1-wound cost (lines 187-189) for no effect. Keep this in sync with the instanceof branches in performReaction.
     private function isCopyable(?ICardAbility $ability): bool
     {
-        // WHY: Action_01025 (Fate's Burden) and Action_01161 (Boon) are excluded —
-        // card text says "This ability cannot be copied." performReaction has no
-        // copy branches for them (comments at those spots); including them here
-        // would open the copy window, charge Cesca 1 wound, and do nothing.
+        // WHY: Action_01025 (Fate's Burden), Action_01161 (Boon), and Action_04008 (Fate's Silence)
+        // are excluded — card text says "This ability cannot be copied."
+        // Reaction_03012 (Subtle) is excluded — changing an already-Influence challenge to Influence
+        // is a pure no-op and would charge Cesca 1 wound for nothing.
+        // Action_01154 (Attachment) engages Cesca as a cost before SorcererAbilityPlayed fires,
+        // so she cannot pay its Engage cost on the copy.
         return $ability instanceof Action_01008
             || $ability instanceof Action_01012
             || $ability instanceof Action_01030
@@ -222,13 +232,20 @@ class Reaction_01008 extends CardReaction
             || $ability instanceof Action_02001
             || $ability instanceof Action_02008
             || $ability instanceof Action_02010
+            || $ability instanceof Action_02045
             || $ability instanceof Action_02051
             || $ability instanceof Action_03009
+            || $ability instanceof Action_03029
+            || $ability instanceof Action_03032
+            || $ability instanceof Action_03060
             || $ability instanceof Action_04010
+            || $ability instanceof Maneuver_01133
             || $ability instanceof Maneuver_04058
             || $ability instanceof Reaction_02001
             || $ability instanceof Reaction_03007
-            || $ability instanceof Reaction_04058;
+            || $ability instanceof Reaction_04010
+            || $ability instanceof Reaction_04058
+            || $ability instanceof Reaction_05Teapot;
     }
 
     private function announceReaction(Game $game, ICardAbility $ability): void
@@ -504,6 +521,92 @@ class Reaction_01008 extends CardReaction
                 $this->announceReaction($game, $ability);
             }
 
+            //Matushka's Efficiency — Sorcerer Maneuver (move both participants to adjacent location)
+            if ($ability instanceof Maneuver_01133)
+            {
+                $copyManeuver = true;
+                $maneuver = new Maneuver_01133();
+                $maneuver->setOwnerId($cesca->Id);
+                if ($cesca instanceof IHasManeuvers) $cesca->addManeuver($maneuver, $game);
+            }
+
+            //Scheme 02045 — Influence Pressure; search deck
+            if ($ability instanceof Action_02045)
+            {
+                $copyAction = true;
+                $action = new Action_02045();
+                $action->setId("Action_02045");
+                $action->setOwnerId($cesca->Id);
+                $action->CopiedChosenLocation = $source instanceof _02045 ? $source->ChosenLocation : $cesca->Location;
+                if ($cesca instanceof IHasActions) $cesca->addAction($action, $game);
+            }
+
+            //Hour of Blood (03029) — Sorcerer City Action (wound performer, move character)
+            if ($ability instanceof Action_03029)
+            {
+                $copyAction = true;
+                $action = new Action_03029();
+                $action->setId("Action_03029");
+                $action->setOwnerId($cesca->Id);
+                $action->IsCopy = true;
+                if ($cesca instanceof IHasActions) $cesca->addAction($action, $game);
+            }
+
+            //Bloody Entrance (03032)
+            if ($ability instanceof Action_03032)
+            {
+                $cardCopied = true;
+                $card = $this->copyCard($game, "03032", $cesca->ControllerId);
+                $ability = $card->getAbilityById("{$card->Id}_Action_03032");
+            }
+
+            //Matushka's Song (03060)
+            if ($ability instanceof Action_03060)
+            {
+                $cardCopied = true;
+                $card = $this->copyCard($game, "03060", $cesca->ControllerId);
+                $ability = $card->getAbilityById("{$card->Id}_Action_03060");
+            }
+
+            //Unravel the Thread — Sorcerer Reaction (reveal additional cards; Sorceries +1 Parry)
+            if ($ability instanceof Reaction_04010)
+            {
+                $copy = new Reaction_04010();
+                $copy->setId("Reaction_04010");
+                $copy->setOwnerId($cesca->Id);
+                $cesca->addReaction($copy, $game);
+                $this->copiedReactions[] = $copy;
+
+                $copy->beginCopy($game);
+
+                $this->setUsed($game->theah, true);
+                $this->announceReaction($game, $ability);
+            }
+
+            //Tempest (05Teapot) — En Garde Sorcerer Reaction (move target opposing character Home)
+            if ($ability instanceof Reaction_05Teapot)
+            {
+                if ($cesca->Engaged)
+                {
+                    throw new \BgaUserException($game->translate("Cesca must be En Garde to copy Tempest."));
+                }
+
+                $opposing = $game->theah->getOpposingCharactersAtLocation($cesca->Location, $cesca->ControllerId);
+                if (count($opposing) === 0)
+                {
+                    throw new \BgaUserException($game->translate("No opposing characters at Cesca's location to target."));
+                }
+
+                $card = $this->copyCard($game, "05Teapot", $cesca->ControllerId);
+                $game->theah->addCardToWorld($card);
+                /** @var Reaction_05Teapot $copy */
+                $copy = $card->getAbilityById("{$card->Id}_Reaction_05Teapot");
+                $copy->beginCopy($game, $cesca->Id, $cesca->Location);
+
+                $this->setUsed($game->theah, true);
+                $this->announceReaction($game, $ability);
+            }
+
             //If it was an action, check if it is available to copy
             if ($copyAction)
             {
@@ -514,6 +617,11 @@ class Reaction_01008 extends CardReaction
 
                 $this->copiedActions[] = $action;
                 $cesca->IsUpdated = true;
+
+                if ($action->RequiresPerformerSelected)
+                {
+                    $game->globals->set(Game::CHOSEN_PERFORMER, $cesca->Id);
+                }
 
                 $game->globals->set(Game::ABNORMAL_FLOW, true);
                 $transition = EventFactory::createActionTriggeredEvent($cesca->ControllerId, $cesca->Id, $cesca->Id, $action->Id);

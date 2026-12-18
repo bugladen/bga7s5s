@@ -12,8 +12,18 @@ use Bga\Games\SeventhSeaCityOfFiveSails\cards\_7s5s\_01008;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\_7s5s\actions\Action_01008;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\_7s5s\actions\Action_01012;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\_7s5s\actions\Action_01025;
+use Bga\Games\SeventhSeaCityOfFiveSails\cards\_7s5s\actions\Action_01154;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\_7s5s\actions\Action_01161;
+use Bga\Games\SeventhSeaCityOfFiveSails\cards\_7s5s\maneuvers\Maneuver_01133;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\_7s5s\reactions\Reaction_01008;
+use Bga\Games\SeventhSeaCityOfFiveSails\cards\bas\actions\Action_04008;
+use Bga\Games\SeventhSeaCityOfFiveSails\cards\bas\reactions\Reaction_04010;
+use Bga\Games\SeventhSeaCityOfFiveSails\cards\cad\reactions\Reaction_05Teapot;
+use Bga\Games\SeventhSeaCityOfFiveSails\cards\faf\actions\Action_03029;
+use Bga\Games\SeventhSeaCityOfFiveSails\cards\faf\actions\Action_03032;
+use Bga\Games\SeventhSeaCityOfFiveSails\cards\faf\actions\Action_03060;
+use Bga\Games\SeventhSeaCityOfFiveSails\cards\faf\reactions\Reaction_03012;
+use Bga\Games\SeventhSeaCityOfFiveSails\cards\tac\actions\Action_02045;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventSorcererAbilityPlayed;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventTransition;
 use ReflectionMethod;
@@ -92,6 +102,21 @@ class Reaction_01008_Test extends TestCase
                     $occurrences = substr_count($src, $class);
                     Assert::true($occurrences >= 2, "{$class} in allow-list and performReaction");
                 }
+            },
+
+            'isCopyable includes newly audited Sorcerer abilities and excludes uncopyable ones' => function () {
+                $reaction = new Reaction_01008();
+                Assert::true($this->isCopyable($reaction, new Maneuver_01133()), 'Maneuver_01133 copyable');
+                Assert::true($this->isCopyable($reaction, new Action_02045()), 'Action_02045 copyable');
+                Assert::true($this->isCopyable($reaction, new Action_03029()), 'Action_03029 copyable');
+                Assert::true($this->isCopyable($reaction, new Action_03032()), 'Action_03032 copyable');
+                Assert::true($this->isCopyable($reaction, new Action_03060()), 'Action_03060 copyable');
+                Assert::true($this->isCopyable($reaction, new Reaction_04010()), 'Reaction_04010 copyable');
+                Assert::true($this->isCopyable($reaction, new Reaction_05Teapot()), 'Reaction_05Teapot copyable');
+
+                Assert::false($this->isCopyable($reaction, new Action_04008()), 'Fate\'s Silence not copyable');
+                Assert::false($this->isCopyable($reaction, new Reaction_03012()), 'Subtle no-op excluded');
+                Assert::false($this->isCopyable($reaction, new Action_01154()), 'Action_01154 already-engaged excluded');
             },
         ];
     }

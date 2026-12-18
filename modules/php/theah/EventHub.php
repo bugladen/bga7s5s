@@ -1935,22 +1935,31 @@ trait EventHub
                     // WHY: Unravel the Thread (_04010) may already be back in the faction
                     // deck (not in $theah->cards) when combat stats calc. Global survives.
                     // Hub runs after cards (runEventHubAfterCards=true) — apply before DB write.
-                    $unravelControllerId = $theah->game->globals->get(Game::UNRAVEL_THE_THREAD_CONTROLLER_ID, 0);
-                    if ($unravelControllerId
-                        && $card->ControllerId == $unravelControllerId
-                        && $card->hasTrait("Sorcery"))
+                    // Per-player count map lets Cesca (Reaction_01008) copies stack (+2 Parry).
+                    $unravelBonuses = $theah->game->globals->get(Game::UNRAVEL_THE_THREAD_BONUSES, []);
+                    $unravelBonus = is_array($unravelBonuses) ? (int) ($unravelBonuses[$card->ControllerId] ?? 0) : 0;
+                    if ($unravelBonus === 0)
                     {
-                        $event->addParry(1);
+                        $unravelControllerId = $theah->game->globals->get(Game::UNRAVEL_THE_THREAD_CONTROLLER_ID, 0);
+                        if ($unravelControllerId && $card->ControllerId == $unravelControllerId)
+                        {
+                            $unravelBonus = 1;
+                        }
+                    }
+                    if ($unravelBonus > 0 && $card->hasTrait("Sorcery"))
+                    {
+                        $event->addParry($unravelBonus);
                         $event->explanations[] = sprintf(
-                            $theah->game->translate("Unravel the Thread: %s gains +1 Parry (Sorcery this round)."),
-                            $card->getInjectCode()
+                            $theah->game->translate("Unravel the Thread: %s gains +%d Parry (Sorcery this round)."),
+                            $card->getInjectCode(),
+                            $unravelBonus
                         );
 
                         // WHY Maneuver column: So It Begins — Unravel may already be back
                         // in the deck (no card handleEvent). Skip when Parry is dashed.
                         if (! $event->dashedParry)
                         {
-                            $note = $theah->game->translate("Unravel the Thread: +1 Parry to combat card");
+                            $note = sprintf($theah->game->translate("Unravel the Thread: +%d Parry to combat card"), $unravelBonus);
                             $theah->recordDuelRoundColumnNote('maneuver', 'note_unravel', $note);
                         }
                     }

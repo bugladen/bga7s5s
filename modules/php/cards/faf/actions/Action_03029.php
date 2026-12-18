@@ -20,6 +20,9 @@ class Action_03029 extends SchemeCityAction implements ISorcererAbility
     private const MOVE_FROM_PERFORMER = 2;
 
     public int $MoveMode = 0;
+    // WHY: When Cesca (Reaction_01008) hosts a copy of this SchemeCityAction on herself,
+    // she is in the City rather than LOCATION_PLAYER_HOME; bypass SchemeAction's Home gate.
+    public bool $IsCopy = false;
 
     public function __construct()
     {
@@ -31,7 +34,12 @@ class Action_03029 extends SchemeCityAction implements ISorcererAbility
 
     public function isAvailableToPlayer(int $playerId, Theah $theah, bool $overrideInHandCheck = false): bool
     {
-        if (! parent::isAvailableToPlayer($playerId, $theah, $overrideInHandCheck))
+        if (! $this->IsCopy && ! parent::isAvailableToPlayer($playerId, $theah, $overrideInHandCheck))
+        {
+            return false;
+        }
+
+        if ($this->IsCopy && $this->Used)
         {
             return false;
         }

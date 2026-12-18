@@ -338,6 +338,28 @@ class Reaction_05Teapot extends RiskReaction implements ISorcererAbility, IAbili
         $game->gamestate->nextState('done');
     }
 
+    /**
+     * Entry point used by Cesca (Reaction_01008) to perform a copy of Tempest.
+     * Seeds performerId and toLocation on the copied Risk in Cesca's hand and opens
+     * the normal reaction target-picker + pay flow.
+     */
+    public function beginCopy(Game $game, int $performerId, string $location): void
+    {
+        $owner = $this->getOwningCard($game->theah);
+        if ($owner === null)
+        {
+            return;
+        }
+
+        $this->performerId = $performerId;
+        $this->toLocation = $location;
+        $this->chosenTargetId = 0;
+        $owner->IsUpdated = true;
+
+        $transition = EventFactory::createReactionTransitionEvent($owner->ControllerId, $owner->Id, $this->Id);
+        $game->theah->queueEvent($transition);
+    }
+
     private function resetState(?Card $owner): void
     {
         $this->performerId = 0;

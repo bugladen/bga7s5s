@@ -221,6 +221,13 @@ class Reaction_04010 extends CardReaction implements ISorcererAbility
         }
 
         $game->globals->set(Game::UNRAVEL_THE_THREAD_CONTROLLER_ID, $ownerPlayerId);
+        $unravelBonuses = $game->globals->get(Game::UNRAVEL_THE_THREAD_BONUSES, []);
+        if (! is_array($unravelBonuses))
+        {
+            $unravelBonuses = [];
+        }
+        $unravelBonuses[$ownerPlayerId] = ((int) ($unravelBonuses[$ownerPlayerId] ?? 0)) + 1;
+        $game->globals->set(Game::UNRAVEL_THE_THREAD_BONUSES, $unravelBonuses);
 
         $game->notify->all("message", clienttranslate('${reaction_inject_code}: ${player_name}\'s Sorceries gain +1[Parry] this round.'), [
             "reaction_inject_code" => $owner->getInjectCode(),
@@ -237,5 +244,14 @@ class Reaction_04010 extends CardReaction implements ISorcererAbility
 
         $this->setUsed($game->theah, true);
         $owner->IsUpdated = true;
+    }
+
+    /**
+     * Entry point used by Cesca (Reaction_01008) to perform a copy of this gamble-reveal Reaction.
+     * Directly applies the reveal-additional-cards + stackable +1 Parry effect for Cesca.
+     */
+    public function beginCopy(Game $game): void
+    {
+        $this->applyEffect($game);
     }
 }

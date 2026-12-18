@@ -1,0 +1,23 @@
+---
+description: Compatibility checklist so Sorcerer abilities work when copied by Cesca del Rosso (Reaction_01008)
+globs: ["**/cards/**/*.php"]
+alwaysApply: false
+---
+# Cesca del Rosso (`Reaction_01008`) Sorcerer ability compatibility
+
+Every **Sorcerer** Action, Maneuver, Technique, or Reaction that Cesca can perform — or that targets a character at Cesca's location — can be copied by **Cesca del Rosso** (`_01008` / `Reaction_01008`): *"Reaction: After Cesca performed a Sorcerer Ability, or one targeted a character at this location • Wound her. Cesca performs a copy of it, paying all costs. (Can choose new targets.)"*
+
+When adding or editing any Sorcerer ability, complete **all** of the following:
+
+1. **Implement `ISorcererAbility` and emit `EventSorcererAbilityStart` + `EventSorcererAbilityPlayed`** — Add `implements ISorcererAbility` to the Action/Maneuver/Technique/Reaction class (enforced by `.githooks/pre-commit`) and queue `EventFactory::createSorcererAbilityPlayedEvent($owner->ControllerId, $owner->Id, $this->Id, $performerId, $targetId, $targetLocation)` on **every** resolution path.
+   - Always pass `$performerId` = the performing `Character->Id` (never leave it `0` — both Cesca and Elina `Reaction_01118` key on `$event->performerId`).
+   - If the ability says *"target character"* (or similar), implement `IAbilityThatTargetsCharacters` and pass `$targetId` and `$targetLocation` (before any move/destroy changes it) so Cesca's "targeted a character at her location" trigger fires.
+2. **Register the ability in `Reaction_01008::isCopyable()` and `Reaction_01008::performReaction()`** (`modules/php/cards/_7s5s/reactions/Reaction_01008.php`) — `Reaction_01008` uses an explicit allow-list in `isCopyable()` that must stay in sync with `performReaction()`:
+   - **Risk Actions:** use `$cardCopied = true; $card = $this->copyCard($game, "<id>", $cesca->ControllerId); $ability = $card->getAbilityById("{$card->Id}_Action_<id>");` so wealth cost, discounts, discard, and sink-self work unchanged.
+   - **Character / Scheme Actions:** host a transient copy on Cesca (`$copyAction = true`), set `Game::CHOSEN_PERFORMER` if `$action->RequiresPerformerSelected`, and ensure the action handles being owned by Cesca instead of a `Scheme` at Home (see `Action_02045::$CopiedChosenLocation` and `Action_03029::$IsCopy`).
+   - **Maneuvers:** host a transient copy on Cesca (`$copyManeuver = true`) like `Maneuver_01133` and `Maneuver_04058`.
+   - **Reactions:** use `copyCard()` + `addCardToWorld()` + `beginCopy(...)` for Risk Reactions that pay/discard from hand (see `Reaction_04058`, `Reaction_05Teapot`), or host a transient Reaction on Cesca + `beginCopy(...)` for non-hand Reactions (see `Reaction_02001`, `Reaction_03007`, `Reaction_04010`).
+   - **Explicit exclusions:** If the card text says *"This ability cannot be copied"* (e.g. `Action_01025`, `Action_01161`, `Action_04008`), or copying is a pure no-op (`Reaction_03012`) or impossible to pay (`Action_01154`), omit it from `isCopyable()` and document why in the comment above `isCopyable()`.
+3. **Ensure repeatable effects actually stack** — Because Cesca's copy resolves immediately after the original, any round/turn/duel global modifier (like `Game::UNRAVEL_THE_THREAD_BONUSES` for `Reaction_04010`) must use a per-player count map rather than a single boolean/player-ID flag so two applications stack properly.
+4. **Guard preconditions before opening pickers** — Unlike Katain, Cesca **pays all costs** and must satisfy preconditions (e.g. En Garde, valid opposing targets at her location). Validate preconditions in `Reaction_01008::performReaction()` (or via `isAvailableToPlayer()`) so accepting Copy never enters an empty picker.
+5. **Add a regression test** in `tests/regression/core/Reaction_01008_Test.php` confirming the new ability is in `isCopyable()` (or explicitly excluded) and verifying its copy path.

@@ -362,6 +362,7 @@ class Game
     final const CHALLENGE_LAST_KNOWN_DEFENDER = 'challengeLastKnownDefender';
     // WHY: Reaction_04010 Use writes the actor's controller so the gamble hub can see it.
     final const UNRAVEL_THE_THREAD_CONTROLLER_ID = 'unravelTheThreadControllerId';
+    final const UNRAVEL_THE_THREAD_BONUSES = 'unravelTheThreadBonuses';
 
     // WHY: Reaction_01203 / Reaction_04031 button labels read live threat from globals.
     final const CHALLENGER_THREAT = 'challengerThreat';

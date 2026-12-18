@@ -2184,6 +2184,7 @@ trait StatesTrait
         $this->globals->delete(GAME::NEXT_COMBAT_CARD);
         // WHY: Unravel the Thread Sorceries +1 Parry is "this round" only.
         $this->globals->delete(Game::UNRAVEL_THE_THREAD_CONTROLLER_ID);
+        $this->globals->delete(Game::UNRAVEL_THE_THREAD_BONUSES);
         // WHY: Mireli's Revision -2 Thrust is "during their next round". Expire when that
         // adversary finishes — must not live on the Risk (Miyato lockers it; clone gone).
         Maneuver_01135::expirePendingForActor($this, $actorId);

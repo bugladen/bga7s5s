@@ -226,7 +226,8 @@ class Action_01154 extends AttachmentAction implements ISorcererAbility, IAbilit
                 $game->theah->queueEvent($transition);
             }
 
-            $sorceryEvent = EventFactory::createSorcererAbilityPlayedEvent($owner->ControllerId, $owner->Id, $this->Id);
+            $performer = $this->getOwningCharacter($game->theah);
+            $sorceryEvent = EventFactory::createSorcererAbilityPlayedEvent($owner->ControllerId, $owner->Id, $this->Id, $performer ? $performer->Id : 0);
             $game->theah->queueEvent($sorceryEvent);
     
             $game->gamestate->nextState();
