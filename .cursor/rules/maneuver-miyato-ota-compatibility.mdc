@@ -1,0 +1,18 @@
+---
+description: Compatibility checklist so new Maneuvers work when copied by Miyato and Ota (Technique_02043a)
+globs: ["**/cards/**/maneuvers/Maneuver_*.php"]
+alwaysApply: false
+---
+# Miyato and Ota (`Technique_02043a`) Maneuver compatibility
+
+Every new `Maneuver` can be copied by **Miyato and Ota** (`_02043` / `Technique_02043a`). When `Technique_02043a` resolves during `States::DUEL_CHOOSE_TECHNIQUE_EVENTS`, it:
+1. Instantiates a fresh clone of the Maneuver class (`new (get_class($originalManeuver))()`), sets `$clonedManeuver->setOwnerId($owner->Id)` on Miyato and Ota, and attaches it via `$owner->addManeuver(...)`.
+2. Queues `EventManeuverActivated` → `EventResolveManeuver` → `EventDuelCalculateManeuverValues` for `$clonedManeuver->Id` (skipping `isAvailableToPlayer`).
+3. Defers sending the original combat card to **The Locker** until `EventDuelEndOfRound`, and removes the cloned Maneuver on `EventDuelNewRound` / `EventDuelEnd`.
+
+Check all of the following when writing or editing a `Maneuver`:
+
+1. **Mirror state transitions on `DUEL_CHOOSE_TECHNIQUE_EVENTS` (`states.inc.php`)** — Any transition key queued or stacked from `EventManeuverActivated` (including alternate/waived-cost shortcuts like `"03035_2"`) or `EventResolveManeuver` must be registered under `DUEL_CHOOSE_TECHNIQUE_EVENTS.transitions` as well as `DUEL_RESOLVE_MANEUVER_EVENTS.transitions`. Without it, `stRunEvents` throws an impossible transition error when Miyato and Ota copy the Maneuver.
+2. **Do not assume `$owner` is a `Risk` or `Attachment`** — On the clone, `$this->getOwningCard($theah)` returns Miyato and Ota (a `Character`), not the original combat card. Avoid `Risk`-/`Attachment`-only assumptions in `EventManeuverActivated`, `EventResolveManeuver`, `EventDuelCalculateManeuverValues`, and `actFromManeuver*`.
+3. **Re-check chooser/target preconditions in handlers** — Because the clone bypasses `isAvailableToPlayer` and runs *after* the original Maneuver already resolved, the first execution may have exhausted the pool (empty hand, empty deck, adversary destroyed, no remaining targets). Guard choosers and effects inside `handleEvent` so the copy cannot soft-lock.
+4. **Multi-round / rest-of-duel effects must survive Locker + clone removal** — Locker cards are omitted from `buildCity`, and `Technique_02043a` removes the clone on `EventDuelNewRound`. Effects lasting into the adversary's next round or for the remainder of the duel must live in a `Game` global + `EventHub`/`Theah` hook rather than relying on the Maneuver instance staying in `$theah->cards` (see `Maneuver_01135`, `Maneuver_01129`).

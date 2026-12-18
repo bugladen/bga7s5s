@@ -2986,6 +2986,7 @@ $machinestates = [
                         "02057" => States::DUEL_RESOLVE_MANEUVER_02057,
                         "03024" => States::DUEL_RESOLVE_MANEUVER_03024,
                         "03035" => States::DUEL_RESOLVE_MANEUVER_03035,
+                        "03035_2" => States::DUEL_RESOLVE_MANEUVER_03035_2,
                         "03059" => States::DUEL_RESOLVE_MANEUVER_03059,
                         "03059_2" => States::DUEL_RESOLVE_MANEUVER_03059_2,
                         "03059_3" => States::DUEL_RESOLVE_MANEUVER_03059_3,
