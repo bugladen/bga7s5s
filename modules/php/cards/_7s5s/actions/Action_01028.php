@@ -68,7 +68,7 @@ class Action_01028 extends RiskAction
             {
                 $characters = $game->theah->getCharactersAtLocation($location);
                 // WHY queryCard: Patricia/Uwe trait fiction only fires when the ability identifies itself.
-                $characters = array_values(array_filter($characters, fn($c) => $c->ControllerId == $owner->ControllerId && $c->hasTrait('Thug', $owner)));
+                $characters = array_values(array_filter($characters, fn($c) => $c->ControllerId == $owner->ControllerId && $c->hasTrait('Thug', $owner) && ! $c->cannotMove()));
                 $thugs = array_merge($thugs, $characters);
             }
             $args["ids"] = array_map(fn($thug) => $thug->Id, $thugs);
@@ -114,6 +114,11 @@ class Action_01028 extends RiskAction
                 if (! in_array($thug->Location, $adjacentLocations))
                 {
                     throw new \BgaUserException($game->translate("Thug is not adjacent to the chosen location"));
+                }
+
+                if ($thug->cannotMove())
+                {
+                    throw new \BgaUserException(sprintf($game->translate("%s cannot move."), $thug->Name));
                 }
                 
                 $moveEvent = EventFactory::createCardMovingEvent($owner->ControllerId, $thug->Id, $thug->Location, $location, $engage = false, $owner->Id, $this->Id);

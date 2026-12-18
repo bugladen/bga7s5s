@@ -45,7 +45,7 @@ class Reaction_01089 extends CardReaction
         if ($event instanceof EventActionResolved && $this->isAvailable())
         {
             $owner = $this->getOwningCharacter($event->theah);
-            if ($event->theah->cardInCity($owner))
+            if ($event->theah->cardInCity($owner) && ! $owner->cannotMove())
             {
                 $transition = EventFactory::createReactionTransitionEvent($owner->ControllerId, $owner->Id, $this->Id);
                 $event->theah->queueEvent($transition);
@@ -65,6 +65,7 @@ class Reaction_01089 extends CardReaction
             $soline = $this->getOwningCharacter($game->theah);
 
             $event = EventFactory::createCardMovingEvent($soline->ControllerId, $soline->Id, $soline->Location, $locationName, $engage=false, $soline->Id, $this->Id);
+            $game->theah->eventCheck($event);
             $game->theah->queueEvent($event);
 
             $game->notify->all("message", clienttranslate('${reaction_inject_code}: ${player_name} used Reaction and moved to ${location_name}.'), [

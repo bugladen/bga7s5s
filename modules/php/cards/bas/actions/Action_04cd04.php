@@ -139,6 +139,9 @@ class Action_04cd04 extends CharacterAction
                 ]);
             }
 
+            // WHY no direct eventCheck($moveEvent): uncontrolling the adjacent location is
+            // independent of Astrid moving — under "do as much as possible", if Astrid is
+            // Shackled, queueEvent drops only the move while the location still uncontrols.
             $moveEvent = EventFactory::createCardMovingEvent(
                 $owner->ControllerId,
                 $owner->Id,
@@ -148,7 +151,6 @@ class Action_04cd04 extends CharacterAction
                 $owner->Id,
                 $this->Id
             );
-            $game->theah->eventCheck($moveEvent);
             $game->theah->queueEvent($moveEvent);
 
             $actionResolvedEvent = EventFactory::createActionResolvedEvent($owner->ControllerId);

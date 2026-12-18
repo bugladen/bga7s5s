@@ -56,7 +56,7 @@ class Reaction_01173 extends RiskReaction
         {
             $owner = $this->getOwningCard($event->theah);
             $card = $event->theah->getCardById($event->cardId);
-            if ($owner->Location == Game::LOCATION_HAND && $card instanceof Character && $card->ControllerId == $owner->ControllerId)
+            if ($owner->Location == Game::LOCATION_HAND && $card instanceof Character && $card->ControllerId == $owner->ControllerId && ! $card->cannotMove())
             {
                 $this->ToLocation = $event->toLocation;
                 $this->CharacterId = $event->cardId;
@@ -80,6 +80,10 @@ class Reaction_01173 extends RiskReaction
                 $game = $event->theah->game;
                 $owner = $this->getOwningCard($game->theah);
                 $character = $game->theah->getCharacterById($this->CharacterId);
+                if ($character === null || $character->cannotMove())
+                {
+                    return;
+                }
                 $event = EventFactory::createCardMovingEvent($owner->ControllerId, $character->Id, $character->Location, $location, false, $owner->Id, $this->Id);
                 $game->theah->queueEvent($event);
 

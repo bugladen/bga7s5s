@@ -1780,7 +1780,9 @@ class Theah
     public function playerCanMove($playerId): bool
     {
         $characters = $this->getCharactersInPlayByPlayerId($playerId);
-        $enGardeCharacters = array_filter($characters, function($character) { return $character->Engaged == false; });
+        $enGardeCharacters = array_filter($characters, function($character) {
+            return $character->Engaged == false && ! $character->cannotMove();
+        });
         return count($enGardeCharacters) > 0;
     }
 
@@ -1920,7 +1922,7 @@ class Theah
 
     public function characterCanMove(Character $character): bool
     {
-        return ! $character->Engaged;
+        return ! $character->Engaged && ! $character->cannotMove();
     }
 
     public function characterCanRecruit(Character $character): bool

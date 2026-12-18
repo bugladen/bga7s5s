@@ -48,6 +48,15 @@ class Action_03026 extends CharacterAction
             return false;
         }
 
+        // WHY: If Angeline cannot move (Shackled), the action only has an effect when
+        // discarding a Sorcery can wound an opposing character at her current location.
+        if ($owner->cannotMove())
+        {
+            $hasSorcery = count(array_filter($hand, fn($c) => $c->hasTrait("Sorcery"))) > 0;
+            $hasOpposing = count($theah->getOpposingCharactersAtLocation($owner->Location, $owner->ControllerId)) > 0;
+            return $hasSorcery && $hasOpposing;
+        }
+
         return true;
     }
 
@@ -136,9 +145,34 @@ class Action_03026 extends CharacterAction
             );
             $game->theah->queueEvent($discardEvent);
 
-            // Transition to step 2 (location picker)
-            $transition = EventFactory::createTransitionEvent($owner->ControllerId, $owner->Id, "03026_2", $this->Id);
-            $game->theah->queueEvent($transition);
+            // WHY: If Angeline cannot move (Shackled), skip the location picker and
+            // evaluate the Sorcery wound at her actual location ("do as much as possible").
+            if ($owner->cannotMove())
+            {
+                $game->globals->set(Game::CHOSEN_CARD, null);
+                $game->notify->all("message", clienttranslate('${character_inject_code} cannot move.'), [
+                    "character_inject_code" => $owner->getInjectCode(),
+                ]);
+
+                $needsTarget = $cardToDiscard->hasTrait("Sorcery")
+                    && count($game->theah->getOpposingCharactersAtLocation($owner->Location, $owner->ControllerId)) > 0;
+                if ($needsTarget)
+                {
+                    $transition = EventFactory::createTransitionEvent($owner->ControllerId, $owner->Id, "03026_3", $this->Id);
+                    $game->theah->queueEvent($transition);
+                }
+                else
+                {
+                    $resolved = EventFactory::createActionResolvedEvent($owner->ControllerId);
+                    $game->theah->queueEvent($resolved);
+                }
+            }
+            else
+            {
+                // Transition to step 2 (location picker)
+                $transition = EventFactory::createTransitionEvent($owner->ControllerId, $owner->Id, "03026_2", $this->Id);
+                $game->theah->queueEvent($transition);
+            }
 
             $game->gamestate->nextState("cardDiscarded");
             return;
@@ -195,29 +229,40 @@ class Action_03026 extends CharacterAction
             $discardedCardId = $game->globals->get(Game::CHOSEN_CARD);
             $discardedCard = $game->theah->getCardById($discardedCardId);
 
-            $moveEvent = EventFactory::createCardMovingEvent(
-                $owner->ControllerId,
-                $owner->Id,
-                $owner->Location,
-                $newLocation,
-                false,
-                $owner->Id,
-                $this->Id
-            );
-            $game->theah->queueEvent($moveEvent);
+            if ($owner->cannotMove())
+            {
+                $game->notify->all("message", clienttranslate('${character_inject_code} cannot move.'), [
+                    "character_inject_code" => $owner->getInjectCode(),
+                ]);
+                $checkLocation = $owner->Location;
+            }
+            else
+            {
+                $moveEvent = EventFactory::createCardMovingEvent(
+                    $owner->ControllerId,
+                    $owner->Id,
+                    $owner->Location,
+                    $newLocation,
+                    false,
+                    $owner->Id,
+                    $this->Id
+                );
+                $game->theah->queueEvent($moveEvent);
 
-            $game->notify->all("message", clienttranslate('${player_name} moves Angeline to ${location_name}.'), [
-                "player_name"  => $game->getPlayerNameById($owner->ControllerId),
-                "location_name" => $game->theah->getCityLocation($newLocation)->Name,
-            ]);
+                $game->notify->all("message", clienttranslate('${player_name} moves Angeline to ${location_name}.'), [
+                    "player_name"  => $game->getPlayerNameById($owner->ControllerId),
+                    "location_name" => $game->theah->getCityLocation($newLocation)->Name,
+                ]);
+                $checkLocation = $newLocation;
+            }
 
             $game->globals->set(Game::CHOSEN_CARD, null);
 
-            // If discarded card was a Sorcery and opponents are at the destination,
+            // If discarded card was a Sorcery and opponents are at Angeline's location,
             // transition to step 3 to let the player choose which to wound.
             $needsTarget = $discardedCard !== null
                 && $discardedCard->hasTrait("Sorcery")
-                && count($game->theah->getOpposingCharactersAtLocation($newLocation, $owner->ControllerId)) > 0;
+                && count($game->theah->getOpposingCharactersAtLocation($checkLocation, $owner->ControllerId)) > 0;
 
             if ($needsTarget)
             {

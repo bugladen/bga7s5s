@@ -32,7 +32,7 @@ class Action_05DabneyUS01 extends CharacterAction implements IAbilityThatTargets
         }
 
         $owner = $this->getOwningCharacter($theah);
-        if (! $theah->cardInCity($owner))
+        if (! $theah->cardInCity($owner) || $owner->cannotMove())
         {
             return false;
         }
@@ -112,6 +112,12 @@ class Action_05DabneyUS01 extends CharacterAction implements IAbilityThatTargets
             $event->theah->deleteEventBatch($batchId);
             $event->theah->deleteQueuedTransitionsNamed("05DabneyUS01_2");
 
+            if ($owner->cannotMove())
+            {
+                $event->theah->queueEvent(EventFactory::createActionResolvedEvent($owner->ControllerId));
+                return;
+            }
+
             // WHY: Engage not printed — move without engaging (contrast base Valeri 01123 engage=true).
             $moveEvent = EventFactory::createCardMovingEvent(
                 $owner->ControllerId,
@@ -123,7 +129,6 @@ class Action_05DabneyUS01 extends CharacterAction implements IAbilityThatTargets
                 $this->Id
             );
             $moveEvent->batchId = $batchId;
-            $event->theah->eventCheck($moveEvent);
             $event->theah->queueEvent($moveEvent);
         }
 

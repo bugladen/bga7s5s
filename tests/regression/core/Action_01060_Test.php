@@ -45,9 +45,20 @@ class Action_01060_Test extends TestCase
             'available while in hand' => function () {
                 $world = new TestWorld();
                 $risk = $world->placeCard(new _01060(), Game::LOCATION_HAND, 1);
+                $world->placeCharacter(new GenericCharacter('Mine'), Game::LOCATION_CITY_DOCKS, 1);
                 /** @var Action_01060 $action */
                 $action = $risk->getActions()[0];
-                Assert::true($action->isAvailableToPlayer(1, $world->theah), 'in hand');
+                Assert::true($action->isAvailableToPlayer(1, $world->theah), 'in hand with movable character');
+            },
+
+            'unavailable when all own characters are Shackled' => function () {
+                $world = new TestWorld();
+                $risk = $world->placeCard(new _01060(), Game::LOCATION_HAND, 1);
+                $mine = $world->placeCharacter(new GenericCharacter('Mine'), Game::LOCATION_CITY_DOCKS, 1);
+                $mine->addCondition(Game::SHACKLES_CONDITION);
+                /** @var Action_01060 $action */
+                $action = $risk->getActions()[0];
+                Assert::false($action->isAvailableToPlayer(1, $world->theah), 'sole character Shackled');
             },
 
             'unavailable when not in hand' => function () {

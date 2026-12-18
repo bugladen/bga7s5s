@@ -40,6 +40,7 @@ class Action_04042 extends CharacterAction implements IAbilityThatTargetsCharact
         return array_values(array_filter(
             $opposing,
             fn(Character $character) => $character->Engaged
+                && ! $character->cannotMove()
                 && count($this->getValidDestinations($theah, $owner, $character)) > 0
         ));
     }
@@ -161,7 +162,6 @@ class Action_04042 extends CharacterAction implements IAbilityThatTargetsCharact
                 $this->Id
             );
             $moveEvent->batchId = $event->batchId ?? $game->getNextEventBatchId();
-            $theah->eventCheck($moveEvent);
             $theah->queueEvent($moveEvent);
 
             // ActionResolved stays unbatched (01160 convention) so a batch strip cannot eat it.
@@ -221,6 +221,11 @@ class Action_04042 extends CharacterAction implements IAbilityThatTargetsCharact
         if (! $character->Engaged)
         {
             return [false, $game->translate("Character is not engaged")];
+        }
+
+        if ($character->cannotMove())
+        {
+            return [false, sprintf($game->translate("%s cannot move."), $character->Name)];
         }
 
         if (count($this->getValidDestinations($game->theah, $owner, $character)) == 0)

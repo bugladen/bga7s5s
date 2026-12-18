@@ -31,7 +31,8 @@ class Action_01162 extends RiskAction implements IAbilityThatTargetsCharacters
             return false;
         }
 
-        return count($theah->getCharactersInPlay()) > 0;
+        $characters = array_filter($theah->getCharactersInPlay(), fn($character) => ! $character->cannotMove());
+        return count($characters) > 0;
     }
 
     public function handleEvent(Event $event)
@@ -67,7 +68,7 @@ class Action_01162 extends RiskAction implements IAbilityThatTargetsCharacters
 
         if ($state == States::HIGH_DRAMA_PLAYER_TURN_01162)
         {
-            $characters = $game->theah->getCharactersInPlay();
+            $characters = array_filter($game->theah->getCharactersInPlay(), fn($character) => ! $character->cannotMove());
             $args["ids"] = array_map(fn($character) => $character->Id, array_values($characters));
         }
 
@@ -86,6 +87,11 @@ class Action_01162 extends RiskAction implements IAbilityThatTargetsCharacters
 
     public function isValidTargetForAbility(Game $game, Character $character): array
     {
+        if ($character->cannotMove())
+        {
+            return [false, sprintf($game->translate("%s cannot move."), $character->Name)];
+        }
+
         return [true, ""];
     }
 

@@ -60,6 +60,11 @@ class Action_03011 extends RiskCityAction implements IAbilityThatTargetsCharacte
             return [false, $game->translate("Character must be at a location adjacent to your performer.")];
         }
 
+        if ($character->cannotMove())
+        {
+            return [false, sprintf($game->translate("%s cannot move."), $character->Name)];
+        }
+
         return [true, ""];
     }
 
@@ -146,6 +151,7 @@ class Action_03011 extends RiskCityAction implements IAbilityThatTargetsCharacte
             foreach ($characters as $character)
             {
                 if ($character->ControllerId != $performer->ControllerId) continue;
+                if ($character->cannotMove()) continue;
                 if (! ($character->hasTrait("Thug", $performer) || $character->hasTrait("Bodyguard", $performer))) continue;
                 $targets[$character->Id] = $character;
             }

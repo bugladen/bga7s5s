@@ -35,7 +35,7 @@ class Reaction_02004 extends CardReaction
         foreach ($adjacentLocations as $locationName)
         {
             $characters = $theah->getCharactersAtLocation($locationName);
-            $characters = array_filter($characters, fn($character) => $character->ControllerId == $owner->ControllerId && ! $character->Engaged);
+            $characters = array_filter($characters, fn($character) => $character->ControllerId == $owner->ControllerId && ! $character->Engaged && ! $character->cannotMove());
             foreach ($characters as $character)
             {
                 $adjacentCharacters[] = $character;
@@ -69,7 +69,7 @@ class Reaction_02004 extends CardReaction
             foreach ($adjacentLocations as $locationName)
             {
                 $characters = $theah->getCharactersAtLocation($locationName);
-                $characters = array_filter($characters, fn($character) => $character->ControllerId == $owner->ControllerId && ! $character->Engaged);
+                $characters = array_filter($characters, fn($character) => $character->ControllerId == $owner->ControllerId && ! $character->Engaged && ! $character->cannotMove());
                 foreach ($characters as $character)
                 {
                     $adjacentCharacters[] = $character;

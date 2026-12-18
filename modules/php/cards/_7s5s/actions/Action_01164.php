@@ -30,6 +30,10 @@ class Action_01164 extends RiskCityAction
         $performers = $theah->getCharactersInCityByPlayerId($playerId);
         foreach ($performers as $performer)
         {
+            if ($performer->cannotMove())
+            {
+                continue;
+            }
             $nonAdjacentLocations = $theah->getNonAdjacentCityLocations($performer->Location);
             if (count($nonAdjacentLocations) > 0)
             {
@@ -46,6 +50,10 @@ class Action_01164 extends RiskCityAction
         $availablePerformers = [];
         foreach ($performers as $performer)
         {
+            if ($performer->cannotMove())
+            {
+                continue;
+            }
             $nonAdjacentLocations = $theah->getNonAdjacentCityLocations($performer->Location);
             if (count($nonAdjacentLocations) > 0)
             {

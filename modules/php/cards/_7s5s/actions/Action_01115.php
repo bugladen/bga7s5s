@@ -34,7 +34,7 @@ class Action_01115 extends RiskCityAction implements IAbilityThatTargetsCharacte
             foreach ($adjacentLocations as $adjacentLocation)
             {
                 $opposingCharacters = $theah->getCharactersAtLocation($adjacentLocation);
-                $opposingCharacters = array_filter($opposingCharacters, fn($character) => $character->isNotControlledByPlayer($playerId));
+                $opposingCharacters = array_filter($opposingCharacters, fn($c) => $c->isNotControlledByPlayer($playerId) && ! $c->cannotMove());
                 if (count($opposingCharacters) > 0)
                 {
                     $charactersWithOpposingCharactersAtAdjacentLocations[$character->Id] = $character;
@@ -83,7 +83,6 @@ class Action_01115 extends RiskCityAction implements IAbilityThatTargetsCharacte
 
             $moveEvent = EventFactory::createCardMovingEvent($performer->ControllerId, $character->Id, $character->Location, $performer->Location, $engage = false, $owner->Id, $this->Id);
             $moveEvent->batchId = $event->batchId ?? $theah->game->getNextEventBatchId();
-            $theah->eventCheck($moveEvent);
             $theah->queueEvent($moveEvent);
 
             // ActionResolved stays unbatched (01160 convention) so a batch strip cannot eat it.
@@ -106,7 +105,7 @@ class Action_01115 extends RiskCityAction implements IAbilityThatTargetsCharacte
             foreach ($adjacentLocations as $adjacentLocation)
             {
                 $opposingCharacters = $game->theah->getCharactersAtLocation($adjacentLocation);
-                $opposingCharacters = array_filter($opposingCharacters, fn($character) => $character->isNotControlledByPlayer($performer->ControllerId));
+                $opposingCharacters = array_filter($opposingCharacters, fn($c) => $c->isNotControlledByPlayer($performer->ControllerId) && ! $c->cannotMove());
                 if (count($opposingCharacters) > 0)
                 {
                    $adjacentCharacters = array_merge($adjacentCharacters, $opposingCharacters);
@@ -131,6 +130,11 @@ class Action_01115 extends RiskCityAction implements IAbilityThatTargetsCharacte
         if ($character->Location == $performer->Location)
         {
             return [false, $game->translate("Character is already at the performer's location.")];
+        }
+
+        if ($character->cannotMove())
+        {
+            return [false, sprintf($game->translate("%s cannot move."), $character->Name)];
         }
 
         return [true, ""];

@@ -62,7 +62,13 @@ class Action_04028 extends RiskAction implements IAbilityThatTargetsCharacters
      */
     private function getValidTargets(Theah $theah, Character $performer): array
     {
-        return array_values($theah->getOpposingCharactersAtLocation($performer->Location, $performer->ControllerId));
+        $opposing = $theah->getOpposingCharactersAtLocation($performer->Location, $performer->ControllerId);
+        // WHY: If performer cannot move (Shackled), at least the target must be able to move
+        // so the action isn't a pure no-op; if only one is Shackled, the other still moves.
+        return array_values(array_filter(
+            $opposing,
+            fn(Character $c) => ! $performer->cannotMove() || ! $c->cannotMove()
+        ));
     }
 
     /**
@@ -139,31 +145,37 @@ class Action_04028 extends RiskAction implements IAbilityThatTargetsCharacters
             $batchId = $event->batchId ?? $game->getNextEventBatchId();
 
             // WHY engage=false: En Garde is only a precondition; printed text has no Engage cost.
-            $moveTarget = EventFactory::createCardMovingEvent(
-                $performer->ControllerId,
-                $target->Id,
-                $target->Location,
-                $location,
-                $engage = false,
-                $owner->Id,
-                $this->Id
-            );
-            $moveTarget->batchId = $batchId;
-            $theah->eventCheck($moveTarget);
-            $theah->queueEvent($moveTarget);
+            // Use queueEvent without direct eventCheck so if one character is Shackled the other
+            // still moves under "do as much as possible" without deadlocking stRunEvents.
+            if (! $target->cannotMove())
+            {
+                $moveTarget = EventFactory::createCardMovingEvent(
+                    $performer->ControllerId,
+                    $target->Id,
+                    $target->Location,
+                    $location,
+                    $engage = false,
+                    $owner->Id,
+                    $this->Id
+                );
+                $moveTarget->batchId = $batchId;
+                $theah->queueEvent($moveTarget);
+            }
 
-            $movePerformer = EventFactory::createCardMovingEvent(
-                $performer->ControllerId,
-                $performer->Id,
-                $performer->Location,
-                $location,
-                $engage = false,
-                $owner->Id,
-                $this->Id
-            );
-            $movePerformer->batchId = $batchId;
-            $theah->eventCheck($movePerformer);
-            $theah->queueEvent($movePerformer);
+            if (! $performer->cannotMove())
+            {
+                $movePerformer = EventFactory::createCardMovingEvent(
+                    $performer->ControllerId,
+                    $performer->Id,
+                    $performer->Location,
+                    $location,
+                    $engage = false,
+                    $owner->Id,
+                    $this->Id
+                );
+                $movePerformer->batchId = $batchId;
+                $theah->queueEvent($movePerformer);
+            }
 
             $actionResolvedEvent = EventFactory::createActionResolvedEvent($performer->ControllerId);
             $theah->queueEvent($actionResolvedEvent);
@@ -296,14 +308,39 @@ class Action_04028 extends RiskAction implements IAbilityThatTargetsCharacters
             // CHOSEN_LOCATION so handleEvent can emit the moves only on survival.
             $game->globals->set(Game::CHOSEN_LOCATION, $location);
 
-            $game->notify->all("message", clienttranslate('${card_inject_code}: ${player_name} targets ${target_inject_code}, moving them and ${performer_inject_code} to ${location_name}.'), [
-                "i18n" => ["location_name"],
-                "card_inject_code" => $owner->getInjectCode(),
-                "player_name" => $game->getPlayerNameById($performer->ControllerId),
-                "target_inject_code" => $target->getInjectCode(),
-                "performer_inject_code" => $performer->getInjectCode(),
-                "location_name" => $location,
-            ]);
+            if (! $target->cannotMove() && ! $performer->cannotMove())
+            {
+                $game->notify->all("message", clienttranslate('${card_inject_code}: ${player_name} targets ${target_inject_code}, moving them and ${performer_inject_code} to ${location_name}.'), [
+                    "i18n" => ["location_name"],
+                    "card_inject_code" => $owner->getInjectCode(),
+                    "player_name" => $game->getPlayerNameById($performer->ControllerId),
+                    "target_inject_code" => $target->getInjectCode(),
+                    "performer_inject_code" => $performer->getInjectCode(),
+                    "location_name" => $location,
+                ]);
+            }
+            elseif (! $performer->cannotMove())
+            {
+                $game->notify->all("message", clienttranslate('${card_inject_code}: ${player_name} targets ${target_inject_code}, moving ${performer_inject_code} to ${location_name} (${target_inject_code} cannot move).'), [
+                    "i18n" => ["location_name"],
+                    "card_inject_code" => $owner->getInjectCode(),
+                    "player_name" => $game->getPlayerNameById($performer->ControllerId),
+                    "target_inject_code" => $target->getInjectCode(),
+                    "performer_inject_code" => $performer->getInjectCode(),
+                    "location_name" => $location,
+                ]);
+            }
+            elseif (! $target->cannotMove())
+            {
+                $game->notify->all("message", clienttranslate('${card_inject_code}: ${player_name} targets ${target_inject_code}, moving them to ${location_name} (${performer_inject_code} cannot move).'), [
+                    "i18n" => ["location_name"],
+                    "card_inject_code" => $owner->getInjectCode(),
+                    "player_name" => $game->getPlayerNameById($performer->ControllerId),
+                    "target_inject_code" => $target->getInjectCode(),
+                    "performer_inject_code" => $performer->getInjectCode(),
+                    "location_name" => $location,
+                ]);
+            }
 
             $batchId = $game->getNextEventBatchId();
             $targetedEvent = EventFactory::createCharacterTargetedEvent(

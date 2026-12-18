@@ -39,7 +39,7 @@ class Action_04030 extends RiskCityAction
 
         return array_values(array_filter(
             $performers,
-            fn(Character $performer) => count($this->getValidDestinations($theah, $performer)) > 0
+            fn(Character $performer) => ! $performer->cannotMove() && count($this->getValidDestinations($theah, $performer)) > 0
         ));
     }
 

@@ -43,6 +43,11 @@ class Action_02023 extends CharacterAction implements IAbilityThatTargetsCharact
             return [false, $game->translate("You cannot choose a Leader")];
         }
 
+        if ($character->cannotMove())
+        {
+            return [false, sprintf($game->translate("%s cannot move."), $character->Name)];
+        }
+
         return [true, ""];
     }
 
@@ -60,7 +65,7 @@ class Action_02023 extends CharacterAction implements IAbilityThatTargetsCharact
         }
 
         $characters = $theah->getOpposingCharactersAtLocation($owner->Location, $playerId); 
-        $characters = array_filter($characters, fn($c) => ! $c->hasTrait("Leader"));
+        $characters = array_filter($characters, fn($c) => ! $c->hasTrait("Leader") && ! $c->cannotMove());
         if (count($characters) == 0)
         {
             return false;
@@ -105,7 +110,6 @@ class Action_02023 extends CharacterAction implements IAbilityThatTargetsCharact
 
             $moveEvent = EventFactory::createCardMovingEvent($performer->ControllerId, $target->Id, $target->Location, $location, $engage = false, $performer->Id, $this->Id);
             $moveEvent->batchId = $event->batchId ?? $game->getNextEventBatchId();
-            $theah->eventCheck($moveEvent);
             $theah->queueEvent($moveEvent);
 
             // ActionResolved stays unbatched (01160 convention) so a batch strip cannot eat it.
@@ -125,7 +129,7 @@ class Action_02023 extends CharacterAction implements IAbilityThatTargetsCharact
             $args['performerId'] = $performerId;
 
             $characters = $game->theah->getOpposingCharactersAtLocation($performer->Location, $performer->ControllerId);
-            $characters = array_filter($characters, fn($c) => ! $c->hasTrait("Leader"));
+            $characters = array_filter($characters, fn($c) => ! $c->hasTrait("Leader") && ! $c->cannotMove());
             $args['ids'] = array_map(fn($c) => $c->Id, array_values($characters));
         }
 

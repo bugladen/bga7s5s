@@ -179,18 +179,30 @@ class Action_01056 extends RiskCityAction implements IAbilityThatTargetsCharacte
             // do not stamp CHALLENGE_CANCELLED here or a blocked move still kills the duel.
             if ($id == 1)
             {
-                $game->notify->all("message", clienttranslate('${player_name} chose to move ${target_inject_code} home.'), [
-                    'player_name' => $game->getPlayerNameById($target->ControllerId),
-                    'target_inject_code' => $target->getInjectCode(),
-                ]);
+                if ($target->cannotMove())
+                {
+                    $game->notify->all("message", clienttranslate('${target_inject_code} cannot move Home. The challenge continues.'), [
+                        'target_inject_code' => $target->getInjectCode(),
+                    ]);
 
-                $moveEvent = EventFactory::createCardMovingEvent($target->ControllerId, $target->Id, $target->Location, Game::LOCATION_PLAYER_HOME, $engage = true, $owner->Id, $this->Id);
-                $game->theah->queueEvent($moveEvent);
+                    $transition = EventFactory::createTransitionEvent($target->ControllerId, $owner->Id, '01056_5', $this->Id);
+                    $game->theah->queueEvent($transition);
+                }
+                else
+                {
+                    $game->notify->all("message", clienttranslate('${player_name} chose to move ${target_inject_code} home.'), [
+                        'player_name' => $game->getPlayerNameById($target->ControllerId),
+                        'target_inject_code' => $target->getInjectCode(),
+                    ]);
 
-                $game->globals->set(Game::MOVE_ALONG_HOME_CHOSEN, true);
+                    $moveEvent = EventFactory::createCardMovingEvent($target->ControllerId, $target->Id, $target->Location, Game::LOCATION_PLAYER_HOME, $engage = true, $owner->Id, $this->Id);
+                    $game->theah->queueEvent($moveEvent);
 
-                $transition = EventFactory::createTransitionEvent($target->ControllerId, $owner->Id, '01056_4', $this->Id);
-                $game->theah->queueEvent($transition);
+                    $game->globals->set(Game::MOVE_ALONG_HOME_CHOSEN, true);
+
+                    $transition = EventFactory::createTransitionEvent($target->ControllerId, $owner->Id, '01056_4', $this->Id);
+                    $game->theah->queueEvent($transition);
+                }
             }
 
             // Continue — Accept/Reject/Intervene. Skip CHECK_CANCELLED so MOVE_ALONG does

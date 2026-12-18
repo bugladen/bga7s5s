@@ -37,8 +37,7 @@ class Action_01020 extends CharacterAction implements IAbilityThatTargetsCharact
         }
 
         $characters = $theah->getCharactersInPlay();
-        $characters = array_filter($characters, fn($character) => $character->Id != $owner->Id);
-        $characters = array_filter($characters, fn($character) => $character->Location != $owner->Location);
+        $characters = array_filter($characters, fn($character) => $character->Id != $owner->Id && $character->Location != $owner->Location && ! $character->cannotMove());
 
         return count($characters) > 0;
     }
@@ -92,8 +91,7 @@ class Action_01020 extends CharacterAction implements IAbilityThatTargetsCharact
             $args["performerId"] = $owner->Id;
 
             $characters = $game->theah->getCharactersInPlay();
-            $characters = array_filter($characters, fn($character) => $character->Id != $owner->Id);
-            $characters = array_values(array_filter($characters, fn($character) => $character->Location != $owner->Location));
+            $characters = array_values(array_filter($characters, fn($character) => $character->Id != $owner->Id && $character->Location != $owner->Location && ! $character->cannotMove()));
 
             $args["ids"] = array_map(fn($character) => $character->Id, $characters);
         }
@@ -107,6 +105,11 @@ class Action_01020 extends CharacterAction implements IAbilityThatTargetsCharact
         if ($character->Location == $owner->Location)
         {
             return [false, $game->translate("Target character is at the same location as Dante")];
+        }
+
+        if ($character->cannotMove())
+        {
+            return [false, sprintf($game->translate("%s cannot move."), $character->Name)];
         }
 
         return [true, ""];

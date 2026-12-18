@@ -30,9 +30,9 @@ class Action_01149 extends SchemeCityAction
             return false;
         }
 
-        //Must have a performer at the docks
+        //Must have a movable performer at the docks
         $performers = $theah->getCharactersAtLocation(Game::LOCATION_CITY_DOCKS);
-        $performers = array_filter($performers, fn($performer) => $performer->ControllerId == $playerId);
+        $performers = array_filter($performers, fn($performer) => $performer->ControllerId == $playerId && ! $performer->cannotMove());
         if (count($performers) == 0)
             return false;
         
@@ -65,7 +65,7 @@ class Action_01149 extends SchemeCityAction
     public function getPerformersForAction(int $playerId, Theah $theah): array
     {
         $performers = $theah->getCharactersAtLocation(Game::LOCATION_CITY_DOCKS);
-        $performers = array_values(array_filter($performers, fn($performer) => $performer->ControllerId == $playerId));
+        $performers = array_values(array_filter($performers, fn($performer) => $performer->ControllerId == $playerId && ! $performer->cannotMove()));
         
         return $performers;
     }

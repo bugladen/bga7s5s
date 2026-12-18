@@ -58,7 +58,7 @@ class Action_02036a extends SchemeCityAction implements IAbilityThatTargetsChara
     private function eligibleTargetsAtLocation(Theah $theah, int $playerId, string $location): array
     {
         $opponents = $theah->getOpposingCharactersAtLocation($location, $playerId);
-        $opponents = array_filter($opponents, fn ($c) => ! $c->hasTrait("Pirate"));
+        $opponents = array_filter($opponents, fn ($c) => ! $c->hasTrait("Pirate") && ! $c->cannotMove());
 
         return array_values($opponents);
     }
@@ -236,7 +236,6 @@ class Action_02036a extends SchemeCityAction implements IAbilityThatTargetsChara
         $schemeOwnerId = $owner->ControllerId;
 
         $move = EventFactory::createCardMovingEvent($schemeOwnerId, $target->Id, $target->Location, Game::LOCATION_PLAYER_HOME, false, $owner->Id, $this->Id);
-        $game->theah->eventCheck($move);
         $game->theah->queueEvent($move);
 
         $actionResolvedEvent = EventFactory::createActionResolvedEvent($schemeOwnerId);

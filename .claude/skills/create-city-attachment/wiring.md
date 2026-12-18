@@ -26,6 +26,7 @@ When the attachment merely *reacts* to `EventAttachmentEquipped` (as `_03cd05` d
 - **"Sink this card"** on a CityAttachment → unequip → removeFromPlay → `createCardAddedToCityDeckEvent(..., false)`. Not city discard (destroy), not faction deck (FactionAttachment), not locker.
 - **"Destroy this card"** on a CityAttachment → unequip → `createCardAddedToCityDiscardPileEvent`.
 - **Katain DeWinter (`Reaction_02011`) for `Ranged` attachments:** if the CityAttachment has the **`Ranged`** trait, every ability on it must implement `IRangedAbility`, emit `EventRangedAbilityPlayed`, be added to `Reaction_02011`'s allow-list (and `canCopyAbility()` if it targets), and guard `Attachment`-only steps under `$this->IsEffectsOnlyCopy` (`Action_01191` shape). See `.cursor/rules/ranged-katain-compatibility.mdc`.
+- **Shackles (`_03066`) move compatibility:** any CityAttachment Action or Reaction that moves a character must follow `.cursor/rules/shackles-move-compatibility.mdc` (check `! $owner->cannotMove()` on pure-move actions like `Action_04cd01`; never call `$theah->eventCheck($moveEvent)` inside `handleEvent()`; preserve independent non-move effects under "do as much as possible").
 - Namespaces:
   - Card class: `Bga\Games\SeventhSeaCityOfFiveSails\cards\<expansion>`
   - Action: `...\cards\<expansion>\actions`

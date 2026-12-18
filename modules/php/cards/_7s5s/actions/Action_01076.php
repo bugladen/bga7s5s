@@ -32,7 +32,7 @@ class Action_01076 extends RiskAction implements ISorcererAbility
         $characters = $theah->getCharactersInPlayByPlayerId($playerId);
         $owner = $this->getOwningCard($theah);
         // WHY queryCard: Patricia/Uwe trait fiction only fires when the ability identifies itself.
-        $sorcerers = array_filter($characters, fn($character) => $character->hasTrait("Sorcerer", $owner));
+        $sorcerers = array_filter($characters, fn($character) => $character->hasTrait("Sorcerer", $owner) && ! $character->cannotMove());
 
         if (count($sorcerers) == 0)
         {
@@ -47,7 +47,7 @@ class Action_01076 extends RiskAction implements ISorcererAbility
         $performers = parent::getPerformersForAction($playerId, $theah);
 
         $owner = $this->getOwningCard($theah);
-        $performers = array_values(array_filter($performers, fn($character) => $character->hasTrait("Sorcerer", $owner)));
+        $performers = array_values(array_filter($performers, fn($character) => $character->hasTrait("Sorcerer", $owner) && ! $character->cannotMove()));
 
         return $performers;
     }
@@ -88,7 +88,7 @@ class Action_01076 extends RiskAction implements ISorcererAbility
             $performer = $game->theah->getCardById($performerId);
 
             $characters = $game->theah->getCharactersInPlayByPlayerId($performer->ControllerId);
-            $characters = array_values(array_filter($characters, fn($character) => $character->Location == $performer->Location && $character->Id != $performerId));
+            $characters = array_values(array_filter($characters, fn($character) => $character->Location == $performer->Location && $character->Id != $performerId && ! $character->cannotMove()));
             $args["characterIds"] = array_map(fn($character) => $character->Id, $characters);
 
             $args["performerId"] = $game->globals->get(Game::CHOSEN_PERFORMER);
@@ -131,6 +131,10 @@ class Action_01076 extends RiskAction implements ISorcererAbility
                 if ($character->Location != $performer->Location)
                 {
                     throw new UserException($game->translate("Companion must be at the same location as the performer."));
+                }
+                if ($character->cannotMove())
+                {
+                    throw new UserException(sprintf($game->translate("%s cannot move."), $character->Name));
                 }
             }
 

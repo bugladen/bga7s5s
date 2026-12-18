@@ -7,6 +7,7 @@ use Bga\Games\SeventhSeaCityOfFiveSails\EventFactory;
 use Bga\Games\SeventhSeaCityOfFiveSails\Game;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\Event;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventActionTriggered;
+use Bga\Games\SeventhSeaCityOfFiveSails\theah\Theah;
 
 class Action_02040 extends RiskCityAction
 {
@@ -16,6 +17,22 @@ class Action_02040 extends RiskCityAction
 
         $this->Name = clienttranslate("Move Performer Home and Heal");
         $this->RequiresPerformerSelected = true;
+    }
+
+    public function isAvailableToPlayer(int $playerId, Theah $theah, bool $overrideInHandCheck = false): bool
+    {
+        if (! parent::isAvailableToPlayer($playerId, $theah, $overrideInHandCheck))
+        {
+            return false;
+        }
+
+        return count($this->getPerformersForAction($playerId, $theah)) > 0;
+    }
+
+    public function getPerformersForAction(int $playerId, Theah $theah): array
+    {
+        $performers = parent::getPerformersForAction($playerId, $theah);
+        return array_values(array_filter($performers, fn($c) => ! ($c->cannotMove() && $c->Wounds == 0)));
     }
 
     public function handleEvent(Event $event)

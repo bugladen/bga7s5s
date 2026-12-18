@@ -38,7 +38,7 @@ class Action_03009 extends RiskAction implements ISorcererAbility
         $performers = parent::getPerformersForAction($playerId, $theah);
         // WHY: pass the owning card as queryCard so "counts as a ..." characters (Patricia) qualify as performer.
         $owner = $this->getOwningCard($theah);
-        $performers = array_filter($performers, fn(Character $character) => $character->hasTrait("Sorcerer", $owner) && $character->hasTrait("Strega", $owner));
+        $performers = array_filter($performers, fn(Character $character) => $character->hasTrait("Sorcerer", $owner) && $character->hasTrait("Strega", $owner) && ! $character->cannotMove());
         $performers = array_values(array_filter($performers, fn(Character $performer) => count($this->getValidDestinations($theah, $performer)) > 0));
 
         return $performers;

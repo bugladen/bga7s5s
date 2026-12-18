@@ -32,7 +32,7 @@ class Action_01055 extends RiskCityAction implements IAbilityThatTargetsCharacte
         foreach ($characters as $character)
         {
             $opposingCharacters = $theah->getCharactersAtLocation($character->Location);
-            $opposingCharacters = array_filter($opposingCharacters, fn($character) => $character->isNotControlledByPlayer($playerId));
+            $opposingCharacters = array_filter($opposingCharacters, fn($c) => $c->isNotControlledByPlayer($playerId) && ! $c->cannotMove());
 
             // WHY: countsAsEquippedWithRangedWeapon — real Weapon+Ranged, or a
             // controller fiction override, for this player's ability checks.
@@ -88,7 +88,6 @@ class Action_01055 extends RiskCityAction implements IAbilityThatTargetsCharacte
 
             $moveEvent = EventFactory::createCardMovingEvent($performer->ControllerId, $target->Id, $target->Location, $location, $engage = false, $owner->Id, $this->Id);
             $moveEvent->batchId = $event->batchId ?? $game->getNextEventBatchId();
-            $theah->eventCheck($moveEvent);
             $theah->queueEvent($moveEvent);
 
             // RangedAbilityPlayed / ActionResolved stay unbatched (01049 / 01160 convention) so a
@@ -110,7 +109,7 @@ class Action_01055 extends RiskCityAction implements IAbilityThatTargetsCharacte
             $args["performerId"] = $performer->Id;
 
             $characters = $game->theah->getCardObjectsAtLocation($performer->Location);
-            $characters = array_values(array_filter($characters, fn($character) => $character->isNotControlledByPlayer($performer->ControllerId)));
+            $characters = array_values(array_filter($characters, fn($character) => $character instanceof Character && $character->isNotControlledByPlayer($performer->ControllerId) && ! $character->cannotMove()));
 
             $args["characterIds"] = array_map(fn($character) => $character->Id, $characters);
         }
@@ -146,6 +145,11 @@ class Action_01055 extends RiskCityAction implements IAbilityThatTargetsCharacte
         if ($performer->Location != $character->Location)
         {
             return [false, $game->translate("You cannot move a character that is at a different location.")];
+        }
+
+        if ($character->cannotMove())
+        {
+            return [false, sprintf($game->translate("%s cannot move."), $character->Name)];
         }
 
         return [true, ""];

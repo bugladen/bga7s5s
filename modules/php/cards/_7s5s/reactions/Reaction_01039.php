@@ -46,7 +46,12 @@ class Reaction_01039 extends CardReaction
         {
             $philip = $this->getOwningCharacter($event->theah);
             $attachment = $event->theah->getAttachmentById($event->attachmentId);
-            if ($event->characterId == $philip->Id && ! $attachment->FakeAttachment)
+            // WHY _03066 check: Reaction_01039 may run before Shackles::_03066::handleEvent
+            // stamps SHACKLES_CONDITION during the same EventAttachmentEquipped dispatch.
+            if ($event->characterId == $philip->Id
+                && ! $attachment->FakeAttachment
+                && ! $philip->cannotMove()
+                && ! ($attachment instanceof \Bga\Games\SeventhSeaCityOfFiveSails\cards\faf\_03066))
             {
                 $reactionEvent = EventFactory::createReactionTransitionEvent($philip->ControllerId, $philip->Id, $this->Id);
                 $event->theah->queueEvent($reactionEvent);
@@ -66,6 +71,7 @@ class Reaction_01039 extends CardReaction
             $philip = $this->getOwningCharacter($game->theah);
 
             $event = EventFactory::createCardMovingEvent($philip->ControllerId, $philip->Id, $philip->Location, $locationName, $engage=false, $philip->Id, $this->Id);
+            $game->theah->eventCheck($event);
             $game->theah->queueEvent($event);
 
             $game->notify->all("message", clienttranslate('${reaction_inject_code}: ${player_name} used Reaction and moved to ${location_name}.'), [

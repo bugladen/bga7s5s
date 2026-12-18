@@ -323,3 +323,7 @@ Buttons (Confirm → reusable `onCardsDiscarded` from `PlayerActions.js`):
 Cleanup: `factionHand.setSelectionMode('none')`, clear `faction_hand_info`, reset `clientStateArgs`.
 
 Reference: `_03041`. Single-card hand discard during HD: `highDramaPhase03038a` / `Action_03038a`.
+
+### Shackles (`_03066`) move compatibility
+
+Any Scheme High Drama Action or Reaction that moves a character (e.g. `Action_01059`, `Action_04004`, `Action_05William`) must follow `.cursor/rules/shackles-move-compatibility.mdc`: filter `! $character->cannotMove()` for pure-move/move-dependent targets & performers, never call `$theah->eventCheck($moveEvent)` directly inside `handleEvent()`, and verify move legality before notifying or resolving dependent effects. (Planning Phase schemes resolve before High Drama, so Shackles cannot be equipped then.)

@@ -42,7 +42,7 @@ class Reaction_02058 extends RiskReaction
             $characters = $theah->getCharactersAtLocationByPlayerId($adjLocation, $owner->ControllerId);
             foreach ($characters as $character)
             {
-                if (!$character->Engaged && $character->canIntervene())
+                if (!$character->Engaged && $character->canIntervene() && ! $character->cannotMove())
                 {
                     $validPerformers[] = $character;
                 }
@@ -126,6 +126,10 @@ class Reaction_02058 extends RiskReaction
             $game = $event->theah->game;
             $owner = $this->getOwningCard($game->theah);
             $performer = $game->theah->getCharacterById($this->PerformerId);
+            if ($performer === null || $performer->cannotMove())
+            {
+                return;
+            }
 
             // Engage the performer
             $engageEvent = EventFactory::createCardEngagedEvent($owner->ControllerId, $performer->Id, $owner->Id, $this->Id);

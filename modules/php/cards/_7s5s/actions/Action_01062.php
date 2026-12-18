@@ -37,7 +37,7 @@ class Action_01062 extends CharacterAction
             $characters = $theah->getCharactersAtLocation($location);
             //Filter duelists owned by controller of Odette
             // WHY queryCard: Patricia/Uwe trait fiction only fires when the ability identifies itself.
-            $characters = array_filter($characters, fn($character) => $character->ControllerId == $odette->ControllerId && $character->hasTrait("Duelist", $odette));
+            $characters = array_filter($characters, fn($character) => $character->ControllerId == $odette->ControllerId && $character->hasTrait("Duelist", $odette) && ! $character->cannotMove());
             $count += count($characters);
         }
 
@@ -53,7 +53,7 @@ class Action_01062 extends CharacterAction
         {
             $characters = $theah->getCharactersAtLocation($location);
             //Filter duelists owned by controller of Odette
-            $characters = array_values(array_filter($characters, fn($character) => $character->ControllerId == $odette->ControllerId && $character->hasTrait("Duelist", $odette)));
+            $characters = array_values(array_filter($characters, fn($character) => $character->ControllerId == $odette->ControllerId && $character->hasTrait("Duelist", $odette) && ! $character->cannotMove()));
             $performers = array_merge($performers, $characters);
         }
 
@@ -73,7 +73,6 @@ class Action_01062 extends CharacterAction
             $performer = $event->theah->getCharacterById($performerId);
 
             $moveEvent = EventFactory::createCardMovingEvent($event->playerId, $performer->Id, $performer->Location, $odette->Location, $engage = false, $sourceId = $odette->Id, $this->Id);
-            $event->theah->eventCheck($moveEvent);
             $event->theah->queueEvent($moveEvent);
 
             $actionResolvedEvent = EventFactory::createActionResolvedEvent($performer->ControllerId);

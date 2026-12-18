@@ -72,6 +72,7 @@ class Action_04004 extends SchemeCityAction
         return array_values(array_filter(
             $performers,
             fn(Character $performer) => $performer->hasTrait("Duelist", $owner)
+                && ! $performer->cannotMove()
                 && count($this->getDestinationsWithWoundedEnemy($theah, $performer)) > 0
         ));
     }
@@ -152,14 +153,6 @@ class Action_04004 extends SchemeCityAction
                 throw new UserException($game->translate("Location must be a City location with a wounded enemy."));
             }
 
-            $game->notify->all("message", clienttranslate('${scheme_inject_code}: ${player_name} moves ${performer_inject_code} to ${location_name}.'), [
-                "i18n" => ["location_name"],
-                "scheme_inject_code" => $owner->getInjectCode(),
-                "player_name" => $game->getPlayerNameById($owner->ControllerId),
-                "performer_inject_code" => $performer->getInjectCode(),
-                "location_name" => $locationName,
-            ]);
-
             // WHY: engage=false — printed text says Move only (no Engage).
             $moveEvent = EventFactory::createCardMovingEvent(
                 $performer->ControllerId,
@@ -171,6 +164,15 @@ class Action_04004 extends SchemeCityAction
                 $this->Id
             );
             $game->theah->eventCheck($moveEvent);
+
+            $game->notify->all("message", clienttranslate('${scheme_inject_code}: ${player_name} moves ${performer_inject_code} to ${location_name}.'), [
+                "i18n" => ["location_name"],
+                "scheme_inject_code" => $owner->getInjectCode(),
+                "player_name" => $game->getPlayerNameById($owner->ControllerId),
+                "performer_inject_code" => $performer->getInjectCode(),
+                "location_name" => $locationName,
+            ]);
+
             $game->theah->queueEvent($moveEvent);
 
             $actionResolvedEvent = EventFactory::createActionResolvedEvent($owner->ControllerId);

@@ -1206,9 +1206,9 @@ trait StatesTrait
         else if ($challengeType == Game::MOVE_ALONG_CHALLENGE_TYPE)
         {
             // WHY: After a Move Home attempt that did not land (Stubborn, Lodestone, …),
-            // the challenge is still live — go to Accept, do not re-offer the choice.
-            // Continue (01056_5) also skips this gate; this is the blocked-move sibling.
-            if ($moveAlongHomeChosen)
+            // or when the defender cannot move (Shackled), the challenge is still live —
+            // go to Accept, do not offer a dead Move Home choice.
+            if ($moveAlongHomeChosen || ($target !== null && $target->cannotMove()))
             {
                 $this->gamestate->changeActivePlayer($targetControllerId);
                 $this->gamestate->nextState("notCancelled");

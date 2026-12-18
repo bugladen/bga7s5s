@@ -75,6 +75,7 @@ class Reaction_03049 extends CardReaction
         if ($owner->ControllerId == 0) return;
         if ($event->theah->game->characterIsInDiscardOrLocker($owner)) return;
         if (! $event->theah->cardInCity($owner)) return;
+        if ($owner->cannotMove()) return;
         if ($event->location != $owner->Location) return;
 
         if (count($this->getEligibleDestinations($event->theah, $owner)) == 0) return;
@@ -104,6 +105,7 @@ class Reaction_03049 extends CardReaction
                     $ekaterina->Id,
                     $this->Id
                 );
+                $game->theah->eventCheck($moveEvent);
                 $game->theah->queueEvent($moveEvent);
 
                 $game->notify->all("message", clienttranslate('${reaction_inject_code}: ${player_name} moved to ${location_name} after the location was claimed.'), [

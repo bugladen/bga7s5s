@@ -7,6 +7,7 @@ use Bga\Games\SeventhSeaCityOfFiveSails\Game;
 use Bga\Games\SeventhSeaCityOfFiveSails\States;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\Event;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventActionTriggered;
+use Bga\Games\SeventhSeaCityOfFiveSails\theah\Theah;
 
 class Action_01060 extends RiskAction
 {
@@ -15,6 +16,18 @@ class Action_01060 extends RiskAction
         parent::__construct();
 
         $this->Name = clienttranslate("Move Characters to an Adjacent Location");
+    }
+
+    public function isAvailableToPlayer(int $playerId, Theah $theah, bool $overrideInHandCheck = false): bool
+    {
+        if (! parent::isAvailableToPlayer($playerId, $theah, $overrideInHandCheck))
+        {
+            return false;
+        }
+
+        $characters = $theah->getCharactersInPlayByPlayerId($playerId);
+        $movable = array_filter($characters, fn($c) => ! $c->cannotMove());
+        return count($movable) > 0;
     }
 
     public function handleEvent(Event $event)
@@ -48,7 +61,7 @@ class Action_01060 extends RiskAction
             foreach ($locations as $location)
             {
                 $performers = $game->theah->getCharactersAtLocation($location->Name);
-                $performers = array_filter($performers, fn($performer) => $performer->ControllerId == $owner->ControllerId);
+                $performers = array_filter($performers, fn($performer) => $performer->ControllerId == $owner->ControllerId && ! $performer->cannotMove());
                 if (count($performers) > 0)
                 {
                     $availableLocations[] = $location->Name;
@@ -62,7 +75,7 @@ class Action_01060 extends RiskAction
             $owner = $this->getOwningCard($game->theah);
             $location = $game->globals->get(Game::CHOSEN_LOCATION);
             $performers = $game->theah->getCharactersAtLocation($location);
-            $performers = array_values(array_filter($performers, fn($performer) => $performer->ControllerId == $owner->ControllerId));
+            $performers = array_values(array_filter($performers, fn($performer) => $performer->ControllerId == $owner->ControllerId && ! $performer->cannotMove()));
 
             $args["characterIds"] = array_map(fn($character) => $character->Id, $performers);        
         }
@@ -120,6 +133,11 @@ class Action_01060 extends RiskAction
                 if ($character->Location != $location)
                 {
                     throw new \BgaUserException($game->translate("Character is not at the chosen location"));
+                }
+
+                if ($character->cannotMove())
+                {
+                    throw new \BgaUserException(sprintf($game->translate("%s cannot move."), $character->Name));
                 }
             }
 

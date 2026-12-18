@@ -36,7 +36,7 @@ class Action_04cd01 extends AttachmentAction
         $owner = $this->getOwningCharacter($theah);
         // WHY: printed destination is "adjacent City location"; Home is adjacent to
         // every City site, so the host may start at Home (rulebook) or in the city.
-        if ($owner === null || (! $theah->cardInCity($owner) && $owner->Location !== Game::LOCATION_PLAYER_HOME))
+        if ($owner === null || $owner->cannotMove() || (! $theah->cardInCity($owner) && $owner->Location !== Game::LOCATION_PLAYER_HOME))
         {
             return false;
         }

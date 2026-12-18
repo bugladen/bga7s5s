@@ -33,6 +33,7 @@ class Action_04049 extends RiskCityAction implements IAbilityThatTargetsCharacte
         return array_values(array_filter(
             $opposing,
             fn(Character $character) => $character->ModifiedInfluence < $performer->ModifiedInfluence
+                && ! ($character->Engaged && $character->cannotMove())
         ));
     }
 
@@ -102,6 +103,15 @@ class Action_04049 extends RiskCityAction implements IAbilityThatTargetsCharacte
             // (unlike B.7 _04027). Mirror Duckfoot _01049 — auto-resolve the "if they do not" half.
             if ($target->Engaged)
             {
+                if ($target->cannotMove())
+                {
+                    $game->notify->all("message", clienttranslate('${character_inject_code} is already Engaged and cannot move.'), [
+                        "character_inject_code" => $target->getInjectCode(),
+                    ]);
+                    $theah->queueEvent(EventFactory::createActionResolvedEvent($owner->ControllerId));
+                    return;
+                }
+
                 $game->notify->all("message", clienttranslate('${character_inject_code} is already Engaged and must move to an adjacent City location.'), [
                     "character_inject_code" => $target->getInjectCode(),
                 ]);
@@ -177,6 +187,11 @@ class Action_04049 extends RiskCityAction implements IAbilityThatTargetsCharacte
         if ($character->ModifiedInfluence >= $performer->ModifiedInfluence)
         {
             return [false, $game->translate("Target must have lower Influence than your performer.")];
+        }
+
+        if ($character->Engaged && $character->cannotMove())
+        {
+            return [false, $game->translate("Target is already engaged and cannot move.")];
         }
 
         return [true, ""];
@@ -266,7 +281,19 @@ class Action_04049 extends RiskCityAction implements IAbilityThatTargetsCharacte
                     "character_inject_code" => $target->getInjectCode(),
                 ]);
 
-                $game->gamestate->nextState("declined");
+                if ($target->cannotMove())
+                {
+                    $game->notify->all("message", clienttranslate('${character_inject_code} cannot move.'), [
+                        "character_inject_code" => $target->getInjectCode(),
+                    ]);
+                    $actionResolvedEvent = EventFactory::createActionResolvedEvent($owner->ControllerId);
+                    $game->theah->queueEvent($actionResolvedEvent);
+                    $game->gamestate->nextState("done");
+                }
+                else
+                {
+                    $game->gamestate->nextState("declined");
+                }
             }
         }
     }
@@ -299,27 +326,35 @@ class Action_04049 extends RiskCityAction implements IAbilityThatTargetsCharacte
 
             $owner = $this->getOwningCard($game->theah);
 
-            // WHY engage=false: printed move has no Engage; initiating player = ability owner
-            // (Confusion _03068) even though target's controller picks the destination.
-            $moveEvent = EventFactory::createCardMovingEvent(
-                $owner->ControllerId,
-                $target->Id,
-                $target->Location,
-                $location,
-                $engage = false,
-                $owner->Id,
-                $this->Id
-            );
-            $game->theah->eventCheck($moveEvent);
-            $game->theah->queueEvent($moveEvent);
+            if ($target->cannotMove())
+            {
+                $game->notify->all("message", clienttranslate('${character_inject_code} cannot move.'), [
+                    "character_inject_code" => $target->getInjectCode(),
+                ]);
+            }
+            else
+            {
+                // WHY engage=false: printed move has no Engage; initiating player = ability owner
+                // (Confusion _03068) even though target's controller picks the destination.
+                $moveEvent = EventFactory::createCardMovingEvent(
+                    $owner->ControllerId,
+                    $target->Id,
+                    $target->Location,
+                    $location,
+                    $engage = false,
+                    $owner->Id,
+                    $this->Id
+                );
+                $game->theah->queueEvent($moveEvent);
 
-            $game->notify->all("message", clienttranslate('${card_inject_code}: ${player_name} moves ${character_inject_code} to ${location_name}.'), [
-                "i18n" => ["location_name"],
-                "card_inject_code" => $owner->getInjectCode(),
-                "player_name" => $game->getPlayerNameById($target->ControllerId),
-                "character_inject_code" => $target->getInjectCode(),
-                "location_name" => $location,
-            ]);
+                $game->notify->all("message", clienttranslate('${card_inject_code}: ${player_name} moves ${character_inject_code} to ${location_name}.'), [
+                    "i18n" => ["location_name"],
+                    "card_inject_code" => $owner->getInjectCode(),
+                    "player_name" => $game->getPlayerNameById($target->ControllerId),
+                    "character_inject_code" => $target->getInjectCode(),
+                    "location_name" => $location,
+                ]);
+            }
 
             $actionResolvedEvent = EventFactory::createActionResolvedEvent($owner->ControllerId);
             $game->theah->queueEvent($actionResolvedEvent);

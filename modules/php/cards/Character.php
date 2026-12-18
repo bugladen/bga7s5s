@@ -147,6 +147,15 @@ abstract class Character extends Card implements IHasTechniques
         return true;
     }
 
+    // WHY: Centralized "cannot move" predicate for Shackles (_03066) and Harpoon (_03064).
+    // Availability/target filters and multi-effect actions consult this so Shackled/Harpooned
+    // characters aren't offered as pure-move targets or trapped in no-Back location pickers.
+    public function cannotMove(): bool
+    {
+        return $this->hasCondition(Game::SHACKLES_CONDITION)
+            || $this->hasCondition(Game::HARPOON_CONDITION);
+    }
+
     // WHY: Play Brute is a High Drama menu action. Cards like Stefano (_05Coleman) cannot
     // enter play from hand except during a duel — so they must not appear in the Brute
     // picker. eventCheck still backstops other hand→play muster paths (Vittoria, etc.).

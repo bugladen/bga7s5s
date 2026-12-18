@@ -56,6 +56,59 @@ class Action_03032 extends RiskAction implements ISorcererAbility
         if ($event instanceof EventActionTriggered && $event->actionId == $this->Id)
         {
             $owner = $this->getOwningCard($event->theah);
+            $game = $event->theah->game;
+            $performerId = (int) $game->globals->get(Game::CHOSEN_PERFORMER);
+            $performer = $event->theah->getCharacterById($performerId);
+
+            // WHY: Multi-effect ("Move them to any location, then they may perform another action").
+            // Under "do as much as possible", a Shackled Sorcerer still wounds and gets the extra
+            // action without entering a no-Back location picker.
+            if ($performer !== null && $performer->cannotMove())
+            {
+                $sorceryStartEvent = EventFactory::createSorcererAbilityStartEvent(
+                    $owner->ControllerId,
+                    $owner->Id,
+                    $this->Id,
+                    $performer->Id
+                );
+                $event->theah->queueEvent($sorceryStartEvent);
+
+                $woundEvent = EventFactory::createCharacterBeingWoundedEvent(
+                    $performer->Id,
+                    $owner->Id,
+                    1,
+                    $owner->getInjectCode(),
+                    $this->Id
+                );
+                $event->theah->queueEvent($woundEvent);
+
+                $game->notify->all("message", clienttranslate('${character_inject_code} cannot move.'), [
+                    "character_inject_code" => $performer->getInjectCode(),
+                ]);
+
+                $sorceryPlayedEvent = EventFactory::createSorcererAbilityPlayedEvent(
+                    $owner->ControllerId,
+                    $owner->Id,
+                    $this->Id,
+                    $performer->Id,
+                    0,
+                    $performer->Location
+                );
+                $event->theah->queueEvent($sorceryPlayedEvent);
+
+                $game->globals->set(Game::EXTRA_ACTIONS, 1);
+                $game->globals->set(Game::EXTRA_ACTION_PERFORMER, $performer->Id);
+
+                $game->notify->all("message", clienttranslate('${player_name} may perform another action with ${performer_name}.'), [
+                    "player_name" => $game->getPlayerNameById($owner->ControllerId),
+                    "performer_name" => $performer->Name,
+                ]);
+
+                $actionResolvedEvent = EventFactory::createActionResolvedEvent($owner->ControllerId);
+                $event->theah->queueEvent($actionResolvedEvent);
+                return;
+            }
+
             $transition = EventFactory::createTransitionEvent($event->playerId, $owner->Id, "03032", $this->Id);
             $event->theah->queueEvent($transition);
         }
@@ -126,7 +179,6 @@ class Action_03032 extends RiskAction implements ISorcererAbility
                 $owner->Id,
                 $this->Id
             );
-            $game->theah->eventCheck($moveEvent);
             $game->theah->queueEvent($moveEvent);
 
             $sorceryPlayedEvent = EventFactory::createSorcererAbilityPlayedEvent(

@@ -5,7 +5,7 @@ alwaysApply: false
 ---
 # Harpoon (`_03064`) swap & move compatibility
 
-**Harpoon** (`_03064` / `Technique_03064`) stamps `Game::HARPOON_CONDITION` on the adversary for the remainder of the duel: *"The adversary has -1[Finesse], cannot be swapped, and cannot move for the remainder of the duel."* (See also **Shackles** `_03066` / `Game::SHACKLES_CONDITION` for move-only locks while equipped.)
+**Harpoon** (`_03064` / `Technique_03064`) stamps `Game::HARPOON_CONDITION` on the adversary for the remainder of the duel: *"The adversary has -1[Finesse], cannot be swapped, and cannot move for the remainder of the duel."* (See also `.cursor/rules/shackles-move-compatibility.mdc` for general High Drama / non-duel move rules and `Character::cannotMove()`.)
 
 Central gates exist in `Theah::swapParticipantsInDuel()` (throws `UserException` before DB mutation) and `Character::eventCheckCore()` (throws `UserException` on `EventCardMoving` unless `$event->unstoppable`). **Critical caveat:** `Theah::queueEvent()` catches `UserException` per event, broadcasts the message, and silently drops only that single event — relying on `queueEvent()` alone causes dead prompts, wasted costs/uses, false move logs, and duel-splitting on two-character moves.
 

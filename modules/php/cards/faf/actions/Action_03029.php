@@ -139,6 +139,11 @@ class Action_03029 extends SchemeCityAction implements ISorcererAbility
             return [false, $game->translate("You do not control that character.")];
         }
 
+        if ($character->cannotMove())
+        {
+            return [false, sprintf($game->translate("%s cannot move."), $character->Name)];
+        }
+
         if ($this->MoveMode == self::MOVE_TO_PERFORMER)
         {
             if ($character->Location == $performer->Location)
@@ -285,16 +290,6 @@ class Action_03029 extends SchemeCityAction implements ISorcererAbility
             throw new UserException($game->translate("Character is already at that location."));
         }
 
-        $sorceryStartEvent = EventFactory::createSorcererAbilityStartEvent(
-            $owner->ControllerId,
-            $owner->Id,
-            $this->Id,
-            $performer->Id,
-            $character->Id,
-            $character->Location
-        );
-        $game->theah->queueEvent($sorceryStartEvent);
-
         $woundEvent = EventFactory::createCharacterBeingWoundedEvent(
             $performer->Id,
             $owner->Id,
@@ -303,7 +298,6 @@ class Action_03029 extends SchemeCityAction implements ISorcererAbility
             $this->Id
         );
         $game->theah->eventCheck($woundEvent);
-        $game->theah->queueEvent($woundEvent);
 
         $moveEvent = EventFactory::createCardMovingEvent(
             $character->ControllerId,
@@ -315,6 +309,17 @@ class Action_03029 extends SchemeCityAction implements ISorcererAbility
             $this->Id
         );
         $game->theah->eventCheck($moveEvent);
+
+        $sorceryStartEvent = EventFactory::createSorcererAbilityStartEvent(
+            $owner->ControllerId,
+            $owner->Id,
+            $this->Id,
+            $performer->Id,
+            $character->Id,
+            $character->Location
+        );
+        $game->theah->queueEvent($sorceryStartEvent);
+        $game->theah->queueEvent($woundEvent);
         $game->theah->queueEvent($moveEvent);
 
         $sorceryPlayedEvent = EventFactory::createSorcererAbilityPlayedEvent(
@@ -367,7 +372,7 @@ class Action_03029 extends SchemeCityAction implements ISorcererAbility
         {
             return array_values(array_filter(
                 $characters,
-                fn(Character $character) => $character->Location != $performer->Location
+                fn(Character $character) => $character->Location != $performer->Location && ! $character->cannotMove()
             ));
         }
 
@@ -376,6 +381,7 @@ class Action_03029 extends SchemeCityAction implements ISorcererAbility
             return array_values(array_filter(
                 $characters,
                 fn(Character $character) => $character->Location == $performer->Location
+                    && ! $character->cannotMove()
                     && count($this->getValidDestinationLocations($theah, $character)) > 0
             ));
         }

@@ -69,6 +69,11 @@ class Action_05Monsignor extends CharacterAction implements IAbilityThatTargetsC
                 continue;
             }
 
+            if ($character->cannotMove())
+            {
+                continue;
+            }
+
             $eligible[] = $character;
         }
 
@@ -109,6 +114,11 @@ class Action_05Monsignor extends CharacterAction implements IAbilityThatTargetsC
         if (! $this->hasEligibleTrait($character))
         {
             return [false, "Target must be a Sorcerer, Academic, or Zealot."];
+        }
+
+        if ($character->cannotMove())
+        {
+            return [false, sprintf("%s cannot move.", $character->Name)];
         }
 
         return [true, ""];
@@ -156,7 +166,6 @@ class Action_05Monsignor extends CharacterAction implements IAbilityThatTargetsC
                 $this->Id
             );
             $moveEvent->batchId = $event->batchId ?? $game->getNextEventBatchId();
-            $theah->eventCheck($moveEvent);
             $theah->queueEvent($moveEvent);
 
             $theah->queueEvent(EventFactory::createActionResolvedEvent($owner->ControllerId));

@@ -54,7 +54,7 @@ class Reaction_03027b extends CardReaction
             foreach ($characters as $character)
             {
                 // WHY: pass $owner as queryCard so "counts as a ..." characters (Patricia) count as your Duelist.
-                if ($character->ControllerId == $owner->ControllerId && $character->hasTrait("Duelist", $owner))
+                if ($character->ControllerId == $owner->ControllerId && $character->hasTrait("Duelist", $owner) && ! $character->cannotMove())
                 {
                     $duelists[] = $character;
                 }
@@ -112,6 +112,7 @@ class Reaction_03027b extends CardReaction
                     $owner->Id,
                     $this->Id
                 );
+                $game->theah->eventCheck($moveEvent);
                 $game->theah->queueEvent($moveEvent);
 
                 $game->notify->all("message", clienttranslate('${reaction_inject_code}: ${player_name} moves ${character_inject_code} to ${location_name}.'), [

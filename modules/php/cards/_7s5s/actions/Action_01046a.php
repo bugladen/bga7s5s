@@ -41,6 +41,29 @@ class Action_01046a extends AttachmentAction
         if ($event instanceof EventActionTriggered && $event->actionId == $this->Id)
         {
             $darkGift = $this->getOwningCard($event->theah);
+            $attachedTo = $this->getOwningCharacter($event->theah);
+
+            // WHY: Independent multi-effect (Wound + Move). Under "do as much as possible",
+            // a Shackled/Harpooned character still engages Dark Gift and suffers the wound
+            // without getting trapped in a no-Back location picker.
+            if ($attachedTo !== null && $attachedTo->cannotMove())
+            {
+                $game = $event->theah->game;
+                $engageEvent = EventFactory::createCardEngagedEvent($darkGift->ControllerId, $darkGift->Id, $darkGift->Id, $this->Id);
+                $event->theah->queueEvent($engageEvent);
+
+                $woundEvent = EventFactory::createCharacterBeingWoundedEvent($attachedTo->Id, $darkGift->Id, 1, sprintf($game->translate("%s Action"), $darkGift->getInjectCode()), $this->Id);
+                $event->theah->queueEvent($woundEvent);
+
+                $game->notify->all("message", clienttranslate('${character_inject_code} cannot move.'), [
+                    "character_inject_code" => $attachedTo->getInjectCode(),
+                ]);
+
+                $actionResolvedEvent = EventFactory::createActionResolvedEvent($attachedTo->ControllerId);
+                $event->theah->queueEvent($actionResolvedEvent);
+                return;
+            }
+
             $transitionEvent = EventFactory::createTransitionEvent($darkGift->ControllerId, $darkGift->Id, "01046a", $this->Id);
             $event->theah->queueEvent($transitionEvent);
         }
@@ -85,7 +108,6 @@ class Action_01046a extends AttachmentAction
             $game->theah->eventCheck($woundEvent);
 
             $moveEvent = EventFactory::createCardMovingEvent($attachedTo->ControllerId, $attachedTo->Id, $attachedTo->Location, $location, $engage = false, $darkGift->Id, $this->Id);
-            $game->theah->eventCheck($moveEvent);
 
             $game->theah->queueEvent($engageEvent);
             $game->theah->queueEvent($woundEvent);

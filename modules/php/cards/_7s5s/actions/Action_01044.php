@@ -98,7 +98,8 @@ class Action_01044 extends SchemeCityAction implements IAbilityThatTargetsCharac
             $opposingCharacters = [];
             foreach ($characters as $character)
             {
-                if (count($character->Attachments) <= count($performer->Attachments))
+                if (count($character->Attachments) <= count($performer->Attachments)
+                    && ! ($character->Engaged && $character->cannotMove()))
                 {
                     $opposingCharacters[] = $character->Id;
                 }
@@ -113,6 +114,7 @@ class Action_01044 extends SchemeCityAction implements IAbilityThatTargetsCharac
             $args['opposingCharacterId'] = $character->Id;
 
             $args['engaged'] = $character->Engaged;
+            $args['cannotMove'] = $character->cannotMove();
         }
 
         return $args;
@@ -136,6 +138,11 @@ class Action_01044 extends SchemeCityAction implements IAbilityThatTargetsCharac
         if(count($character->Attachments) > count($performer->Attachments))
         {
             return [false, $game->translate("Character has more or equal number of attachments than the performer")];
+        }
+
+        if ($character->Engaged && $character->cannotMove())
+        {
+            return [false, $game->translate("Character is already engaged and cannot move")];
         }
 
         return [true, ""];
@@ -212,6 +219,11 @@ class Action_01044 extends SchemeCityAction implements IAbilityThatTargetsCharac
             //Chooses to send the character home
             if ($id == 2)
             {
+                if ($character->cannotMove())
+                {
+                    throw new UserException(sprintf($game->translate("%s cannot move."), $character->Name));
+                }
+
                 $this->queueAttachmentEngageCost($game, $this->getOwningCard($game->theah));
                 $this->queueCharacterTargeted($game, $character, 2);
             }
@@ -237,7 +249,11 @@ class Action_01044 extends SchemeCityAction implements IAbilityThatTargetsCharac
                     $opposingAtLocation = array_filter($opposingAtLocation, fn($opposingCharacter) => $opposingCharacter->isControlled() && $opposingCharacter->ControllerId != $playerId);
 
                     //Only include opposing characters that have less or equal attachments
-                    $opposingWithAttachments = array_filter($opposingAtLocation, fn($opposingCharacter) => count($opposingCharacter->Attachments) <= count($performer->Attachments));
+                    // and can either be engaged or moved Home
+                    $opposingWithAttachments = array_filter($opposingAtLocation, fn($opposingCharacter) =>
+                        count($opposingCharacter->Attachments) <= count($performer->Attachments)
+                        && ! ($opposingCharacter->Engaged && $opposingCharacter->cannotMove())
+                    );
 
                     if (count($opposingWithAttachments) > 0)
                     {
@@ -297,7 +313,6 @@ class Action_01044 extends SchemeCityAction implements IAbilityThatTargetsCharac
             {
                 $movedHome = EventFactory::createCardMovingEvent($owner->ControllerId, $character->Id, $character->Location, Game::LOCATION_PLAYER_HOME, false, $owner->Id, $this->Id);
                 $movedHome->batchId = $batchId;
-                $event->theah->eventCheck($movedHome);
                 $event->theah->queueEvent($movedHome);
             }
 

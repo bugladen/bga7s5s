@@ -29,7 +29,7 @@ class Action_01096 extends CharacterAction
         $owner = $this->getOwningCharacter($theah);
         // WHY: City Action — peers (01091/92/94/97) gate with cardInCity. Home adjacency
         // includes Docks/Forum/Bazaar, so without this Raton could activate from Home.
-        if ( ! $theah->cardInCity($owner))
+        if ( ! $theah->cardInCity($owner) || $owner->cannotMove())
         {
             return false;
         }

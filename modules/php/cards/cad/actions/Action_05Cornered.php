@@ -84,6 +84,10 @@ class Action_05Cornered extends RiskAction implements IAbilityThatTargetsCharact
                 {
                     return false;
                 }
+                if ($character->cannotMove())
+                {
+                    return false;
+                }
                 return count($this->getValidDestinations($theah, $playerId, $character->Location)) > 0;
             }
         ));
@@ -115,6 +119,11 @@ class Action_05Cornered extends RiskAction implements IAbilityThatTargetsCharact
         if ($character->Wounds <= 0)
         {
             return [false, "Target must be wounded."];
+        }
+
+        if ($character->cannotMove())
+        {
+            return [false, sprintf("%s cannot move.", $character->Name)];
         }
 
         if (count($this->getValidDestinations($game->theah, $owner->ControllerId, $character->Location)) == 0)
@@ -160,7 +169,6 @@ class Action_05Cornered extends RiskAction implements IAbilityThatTargetsCharact
                 $this->Id
             );
             $moveEvent->batchId = $event->batchId ?? $game->getNextEventBatchId();
-            $theah->eventCheck($moveEvent);
             $theah->queueEvent($moveEvent);
 
             // ActionResolved stays unbatched (01160 convention) so a batch strip cannot eat it.

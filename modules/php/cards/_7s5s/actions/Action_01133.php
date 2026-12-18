@@ -33,18 +33,25 @@ class Action_01133 extends RiskAction implements ISorcererAbility, IAbilityThatT
             return false;
         }
 
-        $owner = $this->getOwningCard($theah);
-        $performers = $theah->getCharactersInPlayByPlayerId($playerId);
-        // WHY queryCard: Patricia/Uwe trait fiction only fires when the ability identifies itself.
-        $performers = array_filter($performers, fn($performer) => $performer->hasTrait("Sorcerer", $owner));
-        return count($performers) > 0;
+        return count($this->getPerformersForAction($playerId, $theah)) > 0;
     }
 
     public function getPerformersForAction(int $playerId, Theah $theah): array
     {
         $owner = $this->getOwningCard($theah);
         $performers = $theah->getCharactersInPlayByPlayerId($playerId);
-        $performers = array_filter($performers, fn($performer) => $performer->hasTrait("Sorcerer", $owner));
+        // WHY queryCard: Patricia/Uwe trait fiction only fires when the ability identifies itself.
+        $performers = array_filter($performers, function($performer) use ($owner, $playerId, $theah) {
+            if (! $performer->hasTrait("Sorcerer", $owner))
+            {
+                return false;
+            }
+            $movable = array_filter(
+                $theah->getCharactersAtLocation($performer->Location),
+                fn($c) => $c->ControllerId == $playerId && ! $c->cannotMove()
+            );
+            return count($movable) > 0;
+        });
         return array_values($performers);
     }
 
@@ -92,7 +99,7 @@ class Action_01133 extends RiskAction implements ISorcererAbility, IAbilityThatT
             $args["performerId"] = $performerId;
 
             $characters = $game->theah->getCharactersAtLocation($performer->Location);
-            $characters = array_filter($characters, fn($character) => $character->ControllerId == $performer->ControllerId);
+            $characters = array_filter($characters, fn($character) => $character->ControllerId == $performer->ControllerId && ! $character->cannotMove());
             $args["ids"] = array_map(fn($character) => $character->Id, array_values($characters));
         }
 
@@ -133,6 +140,11 @@ class Action_01133 extends RiskAction implements ISorcererAbility, IAbilityThatT
         if ($character->Location != $performer->Location)
         {
             return [false, $game->translate("Character is not at the same location as the performer")];
+        }
+
+        if ($character->cannotMove())
+        {
+            return [false, sprintf($game->translate("%s cannot move."), $character->Name)];
         }
 
         return [true, ""];
@@ -214,7 +226,6 @@ class Action_01133 extends RiskAction implements ISorcererAbility, IAbilityThatT
             $location = $game->globals->get(Game::CHOSEN_LOCATION);
 
             $moveEvent = EventFactory::createCardMovingEvent($owner->ControllerId, $character->Id, $character->Location, $location, $engage = false, $owner->Id, $this->Id);
-            $game->theah->eventCheck($moveEvent);
             $game->theah->queueEvent($moveEvent);
 
             $actionResolvedEvent = EventFactory::createActionResolvedEvent($owner->ControllerId);

@@ -28,7 +28,7 @@ class Action_02036b extends SchemeCityAction
         // WHY queryCard: Patricia/Uwe trait fiction only fires when the ability identifies itself.
         $owner = $this->getOwningCard($theah);
         $pirates = $theah->getCharactersInCityByPlayerId($playerId);
-        $pirates = array_filter($pirates, fn ($c) => $c->hasTrait("Pirate", $owner));
+        $pirates = array_filter($pirates, fn ($c) => $c->hasTrait("Pirate", $owner) && ! $c->cannotMove());
         foreach ($pirates as $pirate) {
             if ($pirate->Location == Game::LOCATION_CITY_DOCKS) {
                 continue;
@@ -46,7 +46,7 @@ class Action_02036b extends SchemeCityAction
     {
         $performers = parent::getPerformersForAction($playerId, $theah);
         $owner = $this->getOwningCard($theah);
-        $performers = array_filter($performers, fn ($c) => $c->hasTrait("Pirate", $owner));
+        $performers = array_filter($performers, fn ($c) => $c->hasTrait("Pirate", $owner) && ! $c->cannotMove());
         $performers = array_filter($performers, function ($c) use ($theah) {
             if ($c->Location == Game::LOCATION_CITY_DOCKS) {
                 return false;
@@ -81,7 +81,6 @@ class Action_02036b extends SchemeCityAction
                 $owner->Id,
                 $this->Id
             );
-            $event->theah->eventCheck($move);
             $event->theah->queueEvent($move);
 
             $actionResolvedEvent = EventFactory::createActionResolvedEvent($owner->ControllerId);

@@ -128,8 +128,10 @@ trait ArgumentsTrait
 
         $characters = $this->theah->getCharactersInPlayByPlayerId($playerId);
         
-        //Filter out those characters that are engaged
-        $characters = array_values(array_filter($characters, function($character) { return $character->Engaged == false; }));
+        //Filter out those characters that are engaged or cannot move (e.g. Shackled)
+        $characters = array_values(array_filter($characters, function($character) {
+            return $character->Engaged == false && ! $character->cannotMove();
+        }));
 
         //Select only the Ids of the characters
         $characterIds = array_map(function($character) { return $character->Id; }, $characters);

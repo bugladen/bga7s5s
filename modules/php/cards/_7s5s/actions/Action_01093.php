@@ -26,6 +26,12 @@ class Action_01093 extends CharacterAction implements IAbilityThatDependsOnNotBe
             return false;
         }
 
+        $owner = $this->getOwningCharacter($theah);
+        if ($owner->cannotMove())
+        {
+            return false;
+        }
+
         return true;
     }
 

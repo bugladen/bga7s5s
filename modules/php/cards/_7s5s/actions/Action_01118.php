@@ -28,7 +28,7 @@ class Action_01118 extends CharacterAction
         }
 
         $elina = $this->getOwningCharacter($theah);
-        if (! $theah->cardInCity($elina))
+        if (! $theah->cardInCity($elina) || $elina->cannotMove())
         {
             return false;
         }

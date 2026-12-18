@@ -24,6 +24,23 @@ class Action_01026 extends RiskAction implements IAbilityThatTargetsCharacters
         $this->RequiresPerformerSelected = true;
     }
 
+    private function getEligiblePerformers(int $playerId, Theah $theah): array
+    {
+        $owner = $this->getOwningCard($theah);
+        $performers = $theah->getCharactersInCityWithOpposingCharacters($playerId);
+        // WHY queryCard: Patricia/Uwe trait fiction only fires when the ability identifies itself.
+        $performers = array_values(array_filter($performers, function($performer) use ($owner, $playerId, $theah) {
+            if (! $performer->hasTrait("Red Hand", $owner))
+            {
+                return false;
+            }
+            $opponents = $theah->getCharactersAtLocation($performer->Location);
+            $opponents = array_filter($opponents, fn($c) => $c->isNotControlledByPlayer($playerId) && ! ($c->Engaged && $c->cannotMove()));
+            return count($opponents) > 0;
+        }));
+        return $performers;
+    }
+
     public function isAvailableToPlayer(int $playerId, Theah $theah, bool $overrideInHandCheck = false): bool
     {
         if (! parent::isAvailableToPlayer($playerId, $theah, $overrideInHandCheck))
@@ -31,20 +48,12 @@ class Action_01026 extends RiskAction implements IAbilityThatTargetsCharacters
             return false;
         }
 
-        $owner = $this->getOwningCard($theah);
-        $performers = $theah->getCharactersInCityWithOpposingCharacters($playerId);
-        // WHY queryCard: Patricia/Uwe trait fiction only fires when the ability identifies itself.
-        $performers = array_filter($performers, fn($performer) => $performer->hasTrait("Red Hand", $owner));
-
-        return count($performers) > 0;
+        return count($this->getEligiblePerformers($playerId, $theah)) > 0;
     }
 
     public function getPerformersForAction(int $playerId, Theah $theah): array
     {
-        $owner = $this->getOwningCard($theah);
-        $performers = $theah->getCharactersInCityWithOpposingCharacters($playerId);
-        $performers = array_values(array_filter($performers, fn($performer) => $performer->hasTrait("Red Hand", $owner)));
-        return $performers;
+        return $this->getEligiblePerformers($playerId, $theah);
     }
 
     public function handleEvent(Event $event)
@@ -105,7 +114,7 @@ class Action_01026 extends RiskAction implements IAbilityThatTargetsCharacters
             $args["performerId"] = $performerId;
 
             $characters = $game->theah->getCharactersAtLocation($performer->Location);
-            $characters = array_values(array_filter($characters, fn($character) => $character->isNotControlledByPlayer($performer->ControllerId)));
+            $characters = array_values(array_filter($characters, fn($character) => $character->isNotControlledByPlayer($performer->ControllerId) && ! ($character->Engaged && $character->cannotMove())));
             $args["ids"] = array_map(fn($character) => $character->Id, $characters);
         }
 
@@ -125,6 +134,11 @@ class Action_01026 extends RiskAction implements IAbilityThatTargetsCharacters
         if ($character->ControllerId == $performer->ControllerId)
         {
             return [false, $game->translate("Target character is the same as the performer")];
+        }
+
+        if ($character->Engaged && $character->cannotMove())
+        {
+            return [false, $game->translate("Target character is already engaged and cannot move")];
         }
 
         return [true, ""];

@@ -57,6 +57,7 @@ class Action_05William extends SchemeCityAction implements IAbilityThatTargetsCh
             fn(Character $character) => $character->ControllerId != $performer->ControllerId
                 && $character->ControllerId != 0
                 && ! $character->hasTrait("Leader")
+                && ! $character->cannotMove()
         ));
     }
 
@@ -161,7 +162,6 @@ class Action_05William extends SchemeCityAction implements IAbilityThatTargetsCh
                 $this->Id
             );
             $moveEvent->batchId = $batchId;
-            $theah->eventCheck($moveEvent);
             $theah->queueEvent($moveEvent);
 
             // ActionResolved stays unbatched (01160 convention) so a batch strip cannot eat it.
@@ -231,6 +231,11 @@ class Action_05William extends SchemeCityAction implements IAbilityThatTargetsCh
         if ($character->hasTrait("Leader"))
         {
             return [false, "Target cannot be a Leader"];
+        }
+
+        if ($character->cannotMove())
+        {
+            return [false, sprintf("%s cannot move.", $character->Name)];
         }
 
         return [true, ""];

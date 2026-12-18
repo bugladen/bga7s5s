@@ -38,6 +38,7 @@ class Action_05Retainer extends CharacterAction
                 $character->Id != $owner->Id
                 && $character->hasTrait("Diplomat", $owner)
                 && ! $theah->game->characterIsInDiscardOrLocker($character)
+                && (! $owner->cannotMove() || ! $character->cannotMove())
         ));
     }
 
@@ -67,6 +68,11 @@ class Action_05Retainer extends CharacterAction
         }
 
         if ($theah->game->characterIsInDiscardOrLocker($diplomat))
+        {
+            return false;
+        }
+
+        if ($owner->cannotMove() && $diplomat->cannotMove())
         {
             return false;
         }
@@ -210,13 +216,36 @@ class Action_05Retainer extends CharacterAction
                 throw new UserException("Choose your Diplomat at Retainer's location.");
             }
 
-            $game->notify->all("message", '${card_inject_code}: ${player_name} engages Retainer and moves them and ${diplomat_inject_code} to ${location}.', [
-                'i18n' => ['location'],
-                'card_inject_code' => $owner->getInjectCode(),
-                'player_name' => $game->getPlayerNameById($owner->ControllerId),
-                'diplomat_inject_code' => $diplomat->getInjectCode(),
-                'location' => $locationName,
-            ]);
+            if (! $owner->cannotMove() && ! $diplomat->cannotMove())
+            {
+                $game->notify->all("message", '${card_inject_code}: ${player_name} engages Retainer and moves them and ${diplomat_inject_code} to ${location}.', [
+                    'i18n' => ['location'],
+                    'card_inject_code' => $owner->getInjectCode(),
+                    'player_name' => $game->getPlayerNameById($owner->ControllerId),
+                    'diplomat_inject_code' => $diplomat->getInjectCode(),
+                    'location' => $locationName,
+                ]);
+            }
+            elseif (! $diplomat->cannotMove())
+            {
+                $game->notify->all("message", '${card_inject_code}: ${player_name} engages Retainer and moves ${diplomat_inject_code} to ${location} (${card_inject_code} cannot move).', [
+                    'i18n' => ['location'],
+                    'card_inject_code' => $owner->getInjectCode(),
+                    'player_name' => $game->getPlayerNameById($owner->ControllerId),
+                    'diplomat_inject_code' => $diplomat->getInjectCode(),
+                    'location' => $locationName,
+                ]);
+            }
+            elseif (! $owner->cannotMove())
+            {
+                $game->notify->all("message", '${card_inject_code}: ${player_name} engages Retainer and moves them to ${location} (${diplomat_inject_code} cannot move).', [
+                    'i18n' => ['location'],
+                    'card_inject_code' => $owner->getInjectCode(),
+                    'player_name' => $game->getPlayerNameById($owner->ControllerId),
+                    'diplomat_inject_code' => $diplomat->getInjectCode(),
+                    'location' => $locationName,
+                ]);
+            }
 
             // WHY: Engage is the printed cost — pay at final confirm so Back on either step
             // does not leave Retainer Engaged (01044 / Sawbones cost-at-confirm). Unbatched
@@ -232,31 +261,35 @@ class Action_05Retainer extends CharacterAction
             // WHY shared batchId: Depose 04028 — both moves strip together if a late cancel fires.
             $batchId = $game->getNextEventBatchId();
 
-            $moveRetainer = EventFactory::createCardMovingEvent(
-                $owner->ControllerId,
-                $owner->Id,
-                $owner->Location,
-                $locationName,
-                $engage = false,
-                $owner->Id,
-                $this->Id
-            );
-            $moveRetainer->batchId = $batchId;
-            $game->theah->eventCheck($moveRetainer);
-            $game->theah->queueEvent($moveRetainer);
+            if (! $owner->cannotMove())
+            {
+                $moveRetainer = EventFactory::createCardMovingEvent(
+                    $owner->ControllerId,
+                    $owner->Id,
+                    $owner->Location,
+                    $locationName,
+                    $engage = false,
+                    $owner->Id,
+                    $this->Id
+                );
+                $moveRetainer->batchId = $batchId;
+                $game->theah->queueEvent($moveRetainer);
+            }
 
-            $moveDiplomat = EventFactory::createCardMovingEvent(
-                $owner->ControllerId,
-                $diplomat->Id,
-                $diplomat->Location,
-                $locationName,
-                $engage = false,
-                $owner->Id,
-                $this->Id
-            );
-            $moveDiplomat->batchId = $batchId;
-            $game->theah->eventCheck($moveDiplomat);
-            $game->theah->queueEvent($moveDiplomat);
+            if (! $diplomat->cannotMove())
+            {
+                $moveDiplomat = EventFactory::createCardMovingEvent(
+                    $owner->ControllerId,
+                    $diplomat->Id,
+                    $diplomat->Location,
+                    $locationName,
+                    $engage = false,
+                    $owner->Id,
+                    $this->Id
+                );
+                $moveDiplomat->batchId = $batchId;
+                $game->theah->queueEvent($moveDiplomat);
+            }
 
             // ActionResolved stays unbatched (01160 convention).
             $game->theah->queueEvent(EventFactory::createActionResolvedEvent($owner->ControllerId));

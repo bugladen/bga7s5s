@@ -1,0 +1,37 @@
+---
+description: Compatibility checklist so cards that move characters interact properly with Shackles (_03066) and other cannot-move conditions
+globs: ["**/cards/**/*.php"]
+alwaysApply: false
+---
+# Shackles (`_03066`) & `Character::cannotMove()` move compatibility
+
+**Shackles** (`_03066`) equips to an opposing character at a City location and stamps `Game::SHACKLES_CONDITION` until unequipped or destroyed at `EventHighDramaPhaseEnd`. **Harpoon** (`_03064`) stamps `Game::HARPOON_CONDITION` for the remainder of a duel. Both are checked centrally via **`$character->cannotMove()`** (`modules/php/cards/Character.php`) and enforced on `EventCardMoving` inside `Character::eventCheckCore()` (unless `$event->unstoppable`).
+
+**Critical engine trap:** `Theah::queueEvent()` catches `UserException` per event and silently drops only that event, whereas `Theah::runEvents()` does **not** catch `UserException` thrown out of `handleEvent()`. Never call `$theah->eventCheck($moveEvent)` directly inside `handleEvent()` (`EventCharacterTargeted`, `EventActionTriggered`, `EventCardMoved`, etc.) — if a target is Shackled (or redirected onto a Shackled character via Vittoria / Divine Intervention), an uncaught `UserException` permanently deadlocks the table.
+
+When adding or editing **any** card that moves a character (Actions, Reactions, Techniques, Maneuvers, or Forced effects — see `.cursor/rules/harpoon-swap-move-compatibility.mdc` for duel-specific swap/move rules), complete the applicable checks below:
+
+1. **Use `$character->cannotMove()` as the single source of truth**
+   - Always check `! $character->cannotMove()` rather than checking `SHACKLES_CONDITION` or `HARPOON_CONDITION` ad hoc (so both restraints — and any future cannot-move condition — stay in sync).
+2. **Pure-move and move-dependent Actions** (e.g. `Action_01055`, `Action_01060`, `Action_03020`, `Action_04cd01`, `Action_05Gasp`, `Action_05Refuge`, `Action_05DabneyUS01`)
+   - Exclude `$character->cannotMove()` consistently in `isAvailableToPlayer()`, `getPerformersForAction()`, `getArgsFromAction()`, and `isValidTargetForAbility()` so Shackled movers/targets cannot waste costs or enter dead-end no-Back states.
+   - If a follow-up bonus or effect depends on the character actually moving (e.g. `Action_01028` Thug `+1 Influence`, `Action_03051` Yepikhodov destination en garde, `Action_05DabneyUS01` move-then-challenge, `Reaction_02058` move-to-intervene), block the Shackled character from triggering or receiving that dependent effect.
+3. **Dual-choice "Engage or Move" Actions** (e.g. `Action_01026`, `Action_01044`, `Action_04049`)
+   - Exclude targets that are **both** Engaged and `cannotMove()` (neither effect can apply).
+   - Reject or hide the Move branch when the target `cannotMove()` so the player is never trapped in a location picker or allowed to pick a no-op move.
+4. **Independent multi-effect Actions — "Do as much as possible"** (Comprehensive Rulebook p. 21; e.g. `Action_01046a`, `Action_01117`, `Action_03026`, `Action_03032`, `Action_04015`, `Action_04cd04`)
+   - Keep the Action available when the non-move effect(s) can still resolve (e.g. Engage + Wound, Uncontrol adjacent location, heal, discard, move Renown).
+   - If the character `cannotMove()`, **skip** any no-Back location picker and resolve the remaining non-move effects cleanly without throwing out of `actFromAction*` or emitting a false `"moves to X"` chat message.
+   - Do **not** call `$game->theah->eventCheck($moveEvent)` directly before queueing independent events — let `queueEvent()` drop only the blocked move (or skip creating the `EventCardMoving` when `$character->cannotMove()`).
+5. **Two-character / group moves outside a duel** (e.g. `Action_03cd01`, `Action_04028`, `Action_04032`, `Action_05Retainer`)
+   - Keep the Action available as long as **at least one** character can move (unavailable only when all involved characters `cannotMove()`).
+   - Queue `EventCardMoving` only for characters with `! $c->cannotMove()` (never throw on one and cancel the other's legal move) and emit an accurate notification naming only who actually moved.
+   - *(Duel-time "move both participants" Techniques/Maneuvers are the exception — they must keep both duelists co-located; see `.cursor/rules/harpoon-swap-move-compatibility.mdc`.)*
+6. **Move Reactions & Notification Ordering** (e.g. `Reaction_01037`, `Reaction_01039`, `Reaction_01089`, `Reaction_01173`, `Reaction_02004`, `Reaction_02058`, `Reaction_03027b`, `Reaction_03049`)
+   - Filter `! $character->cannotMove()` when offering the Reaction or building mover buttons.
+   - In `performReaction()`, call `$game->theah->eventCheck($moveEvent)` **before** sending move notifications, paying Risk costs, or calling `$this->setUsed($game->theah, true)`.
+   - Never emit a `"moves to X"` notification before confirming the move passes `eventCheck()`.
+7. **Targeting-redirect safety inside `handleEvent()`**
+   - In `EventCharacterTargeted` / `EventActionTriggered` handlers, **never** call `$theah->eventCheck($moveEvent)` directly. Either guard with `if ($target->cannotMove())` (and still queue `EventActionResolved` if the action ends there) or let `$theah->queueEvent($moveEvent)` handle the `UserException` safely without crashing `runEvents()`.
+8. **Add a regression test**
+   - In the card's test suite under `tests/regression/` (or `Card_03066_Test.php`), add a case with `$character->addCondition(Game::SHACKLES_CONDITION)` verifying availability, non-move fallback (if multi-effect), and that no move event or false log is emitted.

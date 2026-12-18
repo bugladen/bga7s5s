@@ -369,12 +369,13 @@ trait FrameworkActionsTrait
         $cardId = $this->globals->get(GAME::CHOSEN_CARD);
         $card = $this->getCardObjectFromDb($cardId);       
 
+        $movedEvent = EventFactory::createCardMovingEvent($card->ControllerId, $card->Id, $card->Location, $location, $card->Location != Game::LOCATION_PLAYER_HOME);
+        $this->theah->eventCheck($movedEvent);
+
         $this->notifyAllPlayers("message", clienttranslate('${player_name} performed a Move Action.'), [
         "player_name" => $playerName,
         ]);
 
-        $movedEvent = EventFactory::createCardMovingEvent($card->ControllerId, $card->Id, $card->Location, $location, $card->Location != Game::LOCATION_PLAYER_HOME);
-        $this->theah->eventCheck($movedEvent);
         $this->theah->queueEvent($movedEvent);
 
         $actionResolvedEvent = EventFactory::createActionResolvedEvent($card->ControllerId);

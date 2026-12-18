@@ -40,7 +40,7 @@ class Action_05Gasp extends RiskCityAction implements IAbilityThatTargetsCharact
         $opposing = $theah->getOpposingCharactersAtLocation($performer->Location, $performer->ControllerId);
         return array_values(array_filter(
             $opposing,
-            fn(Character $character) => $character->Wounds > 0 && ! $character->hasTrait("Leader")
+            fn(Character $character) => $character->Wounds > 0 && ! $character->hasTrait("Leader") && ! $character->cannotMove()
         ));
     }
 
@@ -100,6 +100,11 @@ class Action_05Gasp extends RiskCityAction implements IAbilityThatTargetsCharact
             return [false, "Target must be a non-Leader."];
         }
 
+        if ($character->cannotMove())
+        {
+            return [false, sprintf("%s cannot move.", $character->Name)];
+        }
+
         return [true, ""];
     }
 
@@ -135,7 +140,6 @@ class Action_05Gasp extends RiskCityAction implements IAbilityThatTargetsCharact
                 $this->Id
             );
             $moveEvent->batchId = $event->batchId ?? $event->theah->game->getNextEventBatchId();
-            $event->theah->eventCheck($moveEvent);
             $event->theah->queueEvent($moveEvent);
 
             // ActionResolved stays unbatched (01160 convention) so a batch strip cannot eat it.

@@ -55,6 +55,11 @@ class Reaction_01037 extends CardReaction implements IAbilityThatTargetsCharacte
             return [false, $game->translate("Character is not engaged.")];
         }
 
+        if ($character->cannotMove())
+        {
+            return [false, sprintf($game->translate("%s cannot move."), $character->Name)];
+        }
+
         return [true, ""];
     }
 
@@ -73,11 +78,11 @@ class Reaction_01037 extends CardReaction implements IAbilityThatTargetsCharacte
         $owner = $this->getOwningCharacter($theah);
         $locations = $theah->getAdjacentCityLocations($owner->Location, false);
 
-        if ($challenger->Engaged && in_array($challenger->Location, $locations))
+        if ($challenger->Engaged && ! $challenger->cannotMove() && in_array($challenger->Location, $locations))
         {
             $array[] = $this->createButtonProperty($theah->game, sprintf($theah->game->translate('Move %s to %s'), $theah->game->translate($challenger->Name), $theah->game->translate($owner->Location)), "move-{$challenger->Id}");
         }
-        if ($defender->Engaged && in_array($defender->Location, $locations))
+        if ($defender->Engaged && ! $defender->cannotMove() && in_array($defender->Location, $locations))
         {
             $array[] = $this->createButtonProperty($theah->game, sprintf($theah->game->translate('Move %s to %s'), $theah->game->translate($defender->Name), $theah->game->translate($owner->Location)), "move-{$defender->Id}");
         }
@@ -100,6 +105,11 @@ class Reaction_01037 extends CardReaction implements IAbilityThatTargetsCharacte
             $owner = $this->getOwningCharacter($theah);
             $character = $theah->getCharacterById($event->targetId);
             if ($owner === null || $character === null)
+            {
+                return;
+            }
+
+            if ($character->cannotMove())
             {
                 return;
             }
@@ -140,7 +150,7 @@ class Reaction_01037 extends CardReaction implements IAbilityThatTargetsCharacte
 
             $challenger = $event->theah->getCharacterById($this->ChallengerId);
             $defender = $event->theah->getCharacterById($this->DefenderId);
-            if (($challenger->Engaged && in_array($challenger->Location, $locations)) || ($defender->Engaged && in_array($defender->Location, $locations)))
+            if (($challenger->Engaged && ! $challenger->cannotMove() && in_array($challenger->Location, $locations)) || ($defender->Engaged && ! $defender->cannotMove() && in_array($defender->Location, $locations)))
             {
                 $transitionEvent = EventFactory::createReactionTransitionEvent($owner->ControllerId, $owner->Id, $this->Id);
                 $event->theah->queueEvent($transitionEvent);

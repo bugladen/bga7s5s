@@ -67,7 +67,7 @@ class Action_04018 extends RiskAction implements IAbilityThatTargetsCharacters
             $performers,
             function (Character $performer) use ($theah) {
                 // WHY En Garde Action label: performer must already be ready — not an Engage cost.
-                if ($performer->Engaged)
+                if ($performer->Engaged || $performer->cannotMove())
                 {
                     return false;
                 }
@@ -192,6 +192,16 @@ class Action_04018 extends RiskAction implements IAbilityThatTargetsCharacters
             return;
         }
 
+        if ($performer->cannotMove())
+        {
+            $game->notify->all("message", clienttranslate('${character_inject_code} cannot move.'), [
+                "character_inject_code" => $performer->getInjectCode(),
+            ]);
+            $actionResolvedEvent = EventFactory::createActionResolvedEvent($performer->ControllerId);
+            $theah->queueEvent($actionResolvedEvent);
+            return;
+        }
+
         $destination = $target->Location;
         $batchId = $event->batchId ?? $game->getNextEventBatchId();
 
@@ -205,7 +215,6 @@ class Action_04018 extends RiskAction implements IAbilityThatTargetsCharacters
             $this->Id
         );
         $moveEvent->batchId = $batchId;
-        $theah->eventCheck($moveEvent);
         $theah->queueEvent($moveEvent);
 
         // WHY: ActionResolved (priority 8) before Transition (priority 9) — same as

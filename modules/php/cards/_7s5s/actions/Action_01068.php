@@ -43,7 +43,7 @@ class Action_01068 extends CharacterAction implements ISorcererAbility, IAbility
         }
 
         $characters = $theah->getCharactersAtLocation($leontine->Location);
-        $characters = array_filter($characters, fn($character) => $character->ControllerId == $playerId);
+        $characters = array_filter($characters, fn($character) => $character->ControllerId == $playerId && ! $character->cannotMove());
 
         if (count($characters) == 0)
         {
@@ -70,7 +70,7 @@ class Action_01068 extends CharacterAction implements ISorcererAbility, IAbility
             }
 
             $characters = $event->theah->getCharactersAtLocation($leontine->Location);
-            $characters = array_filter($characters, fn($character) => $character->ControllerId == $playerId);
+            $characters = array_filter($characters, fn($character) => $character->ControllerId == $playerId && ! $character->cannotMove());
     
             if (count($characters) == 0)
             {
@@ -90,7 +90,7 @@ class Action_01068 extends CharacterAction implements ISorcererAbility, IAbility
         {
             $leontine = $this->getOwningCharacter($game->theah);
             $characters = $game->theah->getCharactersAtLocation($leontine->Location);
-            $characters = array_values(array_filter($characters, fn($character) => $character->ControllerId == $leontine->ControllerId));
+            $characters = array_values(array_filter($characters, fn($character) => $character->ControllerId == $leontine->ControllerId && ! $character->cannotMove()));
     
             $args["characterIds"] = array_map(fn($character) => $character->Id, $characters);
         }
@@ -118,6 +118,11 @@ class Action_01068 extends CharacterAction implements ISorcererAbility, IAbility
         if ($character->Location != $leontine->Location)
         {
             return [false, $game->translate("Character is not at the same location as Léontine.")];
+        }
+
+        if ($character->cannotMove())
+        {
+            return [false, sprintf($game->translate("%s cannot move."), $character->Name)];
         }
         
         return [true, ""];
@@ -172,15 +177,16 @@ class Action_01068 extends CharacterAction implements ISorcererAbility, IAbility
             $characterId = $game->globals->get(Game::CHOSEN_CARD);
             $character = $game->theah->getCharacterById($characterId);
 
-            $sorcererEvent = EventFactory::createSorcererAbilityStartEvent($leontine->ControllerId, $leontine->Id, $this->Id, $leontine->Id, $character->Id, $leontine->Location);
-            $game->theah->queueEvent($sorcererEvent);
-
             $woundEvent = EventFactory::createCharacterBeingWoundedEvent($leontine->Id, $leontine->Id, 1, $leontine->getInjectCode(), $this->Id);
             $game->theah->eventCheck($woundEvent);
-            $game->theah->queueEvent($woundEvent);
 
             $moveEvent = EventFactory::createCardMovingEvent($character->ControllerId, $character->Id, $character->Location, $location->Name, $engage = false, $leontine->Id, $this->Id);
             $game->theah->eventCheck($moveEvent);
+
+            $sorcererEvent = EventFactory::createSorcererAbilityStartEvent($leontine->ControllerId, $leontine->Id, $this->Id, $leontine->Id, $character->Id, $leontine->Location);
+            $game->theah->queueEvent($sorcererEvent);
+
+            $game->theah->queueEvent($woundEvent);
             $game->theah->queueEvent($moveEvent);
 
             $sorcererEvent = EventFactory::createSorcererAbilityPlayedEvent($leontine->ControllerId, $leontine->Id, $this->Id, $leontine->Id, $character->Id, $leontine->Location);

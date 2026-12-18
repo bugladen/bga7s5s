@@ -49,7 +49,7 @@ class Action_02001 extends CharacterAction implements ISorcererAbility, IAbility
         }
 
         $characters = $theah->getCharactersInPlay();
-        $characters = array_filter($characters, fn($character) => $theah->cardInCity($character) && ! $character->hasTrait("Leader") && $character->isNotControlledByPlayer($playerId));
+        $characters = array_filter($characters, fn($character) => $theah->cardInCity($character) && ! $character->hasTrait("Leader") && $character->isNotControlledByPlayer($playerId) && ! $character->cannotMove());
 
         return count($characters) > 0;
     }
@@ -79,7 +79,7 @@ class Action_02001 extends CharacterAction implements ISorcererAbility, IAbility
             $args["discardedCardId"] = $cardId;
 
             $characters = $game->theah->getCharactersInPlay();
-            $characters = array_filter($characters, fn($character) => $game->theah->cardInCity($character) && ! $character->hasTrait("Leader") && $character->isNotControlledByPlayer($andriana->ControllerId));
+            $characters = array_filter($characters, fn($character) => $game->theah->cardInCity($character) && ! $character->hasTrait("Leader") && $character->isNotControlledByPlayer($andriana->ControllerId) && ! $character->cannotMove());
             $args["ids"] = array_map(fn($character) => $character->Id, array_values($characters));
         }
 
@@ -129,6 +129,11 @@ class Action_02001 extends CharacterAction implements ISorcererAbility, IAbility
         if ($character->hasTrait("Leader"))
         {
             return [false, $game->translate("Character is a Leader")];
+        }
+
+        if ($character->cannotMove())
+        {
+            return [false, sprintf($game->translate("%s cannot move."), $character->Name)];
         }
 
         return [true, ""];

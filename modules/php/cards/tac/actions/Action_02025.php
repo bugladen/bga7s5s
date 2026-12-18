@@ -65,6 +65,13 @@ class Action_02025 extends SchemeCityAction implements IAbilityThatTargetsCharac
             $opponents = array_filter($opponents, fn($c) => $c->Influence <= $diplomat->Influence);
             if (count($opponents) > 0)
             {
+                $loc = $theah->getCityLocation($diplomat->Location);
+                $hasRenown = $loc !== null && $loc->Renown > 0;
+                $anyMovableOpponent = count(array_filter($opponents, fn($c) => ! $c->cannotMove())) > 0;
+                if ($diplomat->cannotMove() && ! $anyMovableOpponent && ! $hasRenown)
+                {
+                    continue;
+                }
                 $adjacentLocations = $theah->getAdjacentCityLocations($diplomat->Location, $includeHome = false);
                 if (count($adjacentLocations) > 0)
                 {

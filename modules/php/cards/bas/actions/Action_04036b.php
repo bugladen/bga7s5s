@@ -35,7 +35,7 @@ class Action_04036b extends AttachmentAction
         }
 
         $owner = $this->getOwningCharacter($theah);
-        if ($owner === null || ! $theah->cardInCity($owner))
+        if ($owner === null || ! $theah->cardInCity($owner) || $owner->cannotMove())
         {
             return false;
         }

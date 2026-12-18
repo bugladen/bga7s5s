@@ -49,7 +49,7 @@ class Action_01085 extends RiskAction implements ISorcererAbility, IAbilityThatT
             $characters = $theah->getCharactersInPlayByPlayerId($playerId);
             foreach ($characters as $character)
             {
-                if ($character->Location != $sorcerer->Location)
+                if ($character->Location != $sorcerer->Location && ! $character->cannotMove())
                 {
                     return true;
                 }
@@ -61,10 +61,20 @@ class Action_01085 extends RiskAction implements ISorcererAbility, IAbilityThatT
 
     public function getPerformersForAction(int $playerId, Theah $theah): array
     {
-        $characters = $theah->getCharactersInPlayByPlayerId($playerId);
-        $characters = array_filter($characters, fn($character) => $character->HasTrait("Sorcerer"));
+        $allCharacters = $theah->getCharactersInPlayByPlayerId($playerId);
+        $sorcerers = array_filter($allCharacters, fn($character) => $character->HasTrait("Sorcerer"));
+        $performers = array_values(array_filter($sorcerers, function($sorcerer) use ($allCharacters) {
+            foreach ($allCharacters as $character)
+            {
+                if ($character->Location != $sorcerer->Location && ! $character->cannotMove())
+                {
+                    return true;
+                }
+            }
+            return false;
+        }));
 
-        return $characters;
+        return $performers;
     }
 
     public function handleEvent(Event $event)
@@ -87,7 +97,7 @@ class Action_01085 extends RiskAction implements ISorcererAbility, IAbilityThatT
         $performer = $game->theah->getCharacterById($performerId);
 
         $characters = $game->theah->getCharactersInPlayByPlayerId($playerId);
-        $characters = array_values(array_filter($characters, fn($character) => $character->Location != $performer->Location));
+        $characters = array_values(array_filter($characters, fn($character) => $character->Location != $performer->Location && ! $character->cannotMove()));
 
         $ids = array_map(fn($character) => $character->Id, $characters);
 
@@ -115,6 +125,11 @@ class Action_01085 extends RiskAction implements ISorcererAbility, IAbilityThatT
         if ($character->Location == $performer->Location)
         {
             return [false, $game->translate("Character is already at the performer's location")];
+        }
+
+        if ($character->cannotMove())
+        {
+            return [false, sprintf($game->translate("%s cannot move."), $character->Name)];
         }
 
         return [true, ""];
@@ -157,6 +172,12 @@ class Action_01085 extends RiskAction implements ISorcererAbility, IAbilityThatT
             }
 
 
+            $woundEvent = EventFactory::createCharacterBeingWoundedEvent($performer->Id, $porteTravel->Id, 1, $porteTravel->getInjectCode(), $this->Id);
+            $game->theah->eventCheck($woundEvent);
+
+            $moveEvent = EventFactory::createCardMovingEvent($performer->ControllerId, $target->Id, $target->Location, $performer->Location, $engage = false, $porteTravel->Id, $this->Id);
+            $game->theah->eventCheck($moveEvent);
+
             $game->notify->all("message", $game->translate('Porté Travel: ${player_name} has chosen to move ${character_inject_code} to ${performer_inject_code}\'s location.'), [
                 "player_name" => $game->getPlayerNameById($performer->ControllerId),
                 "character_inject_code" => $target->getInjectCode(),
@@ -168,16 +189,12 @@ class Action_01085 extends RiskAction implements ISorcererAbility, IAbilityThatT
             $game->updateCardObjectInDb($porteTravel);
             $game->theah->addCardToWorld($porteTravel);
 
-            $event = EventFactory::createCharacterBeingWoundedEvent($performer->Id, $porteTravel->Id, 1, $porteTravel->getInjectCode(), $this->Id);
-            $game->theah->eventCheck($event);
-            $game->theah->queueEvent($event);
+            $game->theah->queueEvent($woundEvent);
 
-            $event = EventFactory::createSorcererAbilityStartEvent($porteTravel->ControllerId, $porteTravel->Id, $this->Id, $performer->Id, $this->LastTargetId, $this->LastTargetLocation);
-            $game->theah->queueEvent($event);
+            $sorcererEvent = EventFactory::createSorcererAbilityStartEvent($porteTravel->ControllerId, $porteTravel->Id, $this->Id, $performer->Id, $this->LastTargetId, $this->LastTargetLocation);
+            $game->theah->queueEvent($sorcererEvent);
 
-            $event = EventFactory::createCardMovingEvent($performer->ControllerId, $target->Id, $target->Location, $performer->Location, $engage = false, $porteTravel->Id, $this->Id);
-            $game->theah->eventCheck($event);
-            $game->theah->queueEvent($event);
+            $game->theah->queueEvent($moveEvent);
             
             $transition = EventFactory::createTransitionEvent($performer->ControllerId, $porteTravel->Id, "01085", $this->Id);
             $game->theah->queueEvent($transition);

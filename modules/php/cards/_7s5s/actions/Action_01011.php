@@ -63,6 +63,11 @@ class Action_01011 extends CharacterAction
             return false;
         }
 
+        if ($servo->cannotMove())
+        {
+            return false;
+        }
+
         // WHY: Same list as args / act validation — includes ChallengeIssued legality.
         return count($this->getTargetCharacters($playerId, $theah)) > 0;
     }

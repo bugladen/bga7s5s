@@ -49,6 +49,7 @@ class Action_05Refuge extends RiskAction
         return array_values(array_filter(
             $performers,
             fn(Character $performer) => $performer->hasTrait("Academic", $owner)
+                && ! $performer->cannotMove()
                 && count($this->getValidDestinations($theah, $performer)) > 0
         ));
     }

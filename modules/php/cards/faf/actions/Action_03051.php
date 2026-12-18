@@ -46,6 +46,13 @@ class Action_03051 extends CharacterAction
             return false;
         }
 
+        // WHY: If Yepikhodov cannot move (Shackled), only allow if an engaged attachment
+        // at the Leader's location can still be En Garded ("do as much as possible").
+        if ($owner->cannotMove())
+        {
+            return count($this->getEngardeableAttachments($theah, $owner, $leader->Location)) > 0;
+        }
+
         // WHY no attachment gate: City Action has no cost (nothing before a •).
         // Effects apply left-to-right if applicable — move always; En Garde only
         // when an engaged attachment will be at the destination. Available with
@@ -170,12 +177,17 @@ class Action_03051 extends CharacterAction
     {
         $attachments = [];
 
-        foreach ($owner->Attachments as $attachmentId)
+        // WHY: Only include Yepikhodov's own attachments if he actually moves to $destination
+        // (or is already there). If Shackled, he does not arrive "there".
+        if (! $owner->cannotMove() || $owner->Location == $destination)
         {
-            $attachment = $theah->getAttachmentById($attachmentId);
-            if ($this->isEngardeable($attachment, $owner->ControllerId))
+            foreach ($owner->Attachments as $attachmentId)
             {
-                $attachments[] = $attachment;
+                $attachment = $theah->getAttachmentById($attachmentId);
+                if ($this->isEngardeable($attachment, $owner->ControllerId))
+                {
+                    $attachments[] = $attachment;
+                }
             }
         }
 

@@ -31,7 +31,11 @@ class Action_04032 extends CharacterAction implements IAbilityThatTargetsCharact
      */
     private function getValidTargets(Theah $theah, Character $giacinto): array
     {
-        return array_values($theah->getOpposingCharactersAtLocation($giacinto->Location, $giacinto->ControllerId));
+        $opposing = $theah->getOpposingCharactersAtLocation($giacinto->Location, $giacinto->ControllerId);
+        return array_values(array_filter(
+            $opposing,
+            fn(Character $c) => ! $giacinto->cannotMove() || ! $c->cannotMove()
+        ));
     }
 
     /**
@@ -439,40 +443,69 @@ class Action_04032 extends CharacterAction implements IAbilityThatTargetsCharact
 
             $batchId = $game->getNextEventBatchId();
 
-            $moveGiacinto = EventFactory::createCardMovingEvent(
-                $giacinto->ControllerId,
-                $giacinto->Id,
-                $giacinto->Location,
-                $location,
-                $engage = false,
-                $giacinto->Id,
-                $this->Id
-            );
-            $moveGiacinto->batchId = $batchId;
-            $game->theah->eventCheck($moveGiacinto);
-            $game->theah->queueEvent($moveGiacinto);
+            if (! $giacinto->cannotMove())
+            {
+                $moveGiacinto = EventFactory::createCardMovingEvent(
+                    $giacinto->ControllerId,
+                    $giacinto->Id,
+                    $giacinto->Location,
+                    $location,
+                    $engage = false,
+                    $giacinto->Id,
+                    $this->Id
+                );
+                $moveGiacinto->batchId = $batchId;
+                $game->theah->queueEvent($moveGiacinto);
+            }
 
-            $moveTarget = EventFactory::createCardMovingEvent(
-                $giacinto->ControllerId,
-                $target->Id,
-                $target->Location,
-                $location,
-                $engage = false,
-                $giacinto->Id,
-                $this->Id
-            );
-            $moveTarget->batchId = $batchId;
-            $game->theah->eventCheck($moveTarget);
-            $game->theah->queueEvent($moveTarget);
+            if (! $target->cannotMove())
+            {
+                $moveTarget = EventFactory::createCardMovingEvent(
+                    $giacinto->ControllerId,
+                    $target->Id,
+                    $target->Location,
+                    $location,
+                    $engage = false,
+                    $giacinto->Id,
+                    $this->Id
+                );
+                $moveTarget->batchId = $batchId;
+                $game->theah->queueEvent($moveTarget);
+            }
 
-            $game->notify->all("message", clienttranslate('${card_inject_code}: ${player_name} moves ${owner_inject_code} and ${target_inject_code} to ${location_name}.'), [
-                "i18n" => ["location_name"],
-                "card_inject_code" => $giacinto->getInjectCode(),
-                "player_name" => $game->getPlayerNameById($giacinto->ControllerId),
-                "owner_inject_code" => $giacinto->getInjectCode(),
-                "target_inject_code" => $target->getInjectCode(),
-                "location_name" => $location,
-            ]);
+            if (! $giacinto->cannotMove() && ! $target->cannotMove())
+            {
+                $game->notify->all("message", clienttranslate('${card_inject_code}: ${player_name} moves ${owner_inject_code} and ${target_inject_code} to ${location_name}.'), [
+                    "i18n" => ["location_name"],
+                    "card_inject_code" => $giacinto->getInjectCode(),
+                    "player_name" => $game->getPlayerNameById($giacinto->ControllerId),
+                    "owner_inject_code" => $giacinto->getInjectCode(),
+                    "target_inject_code" => $target->getInjectCode(),
+                    "location_name" => $location,
+                ]);
+            }
+            elseif (! $giacinto->cannotMove())
+            {
+                $game->notify->all("message", clienttranslate('${card_inject_code}: ${player_name} moves ${owner_inject_code} to ${location_name} (${target_inject_code} cannot move).'), [
+                    "i18n" => ["location_name"],
+                    "card_inject_code" => $giacinto->getInjectCode(),
+                    "player_name" => $game->getPlayerNameById($giacinto->ControllerId),
+                    "owner_inject_code" => $giacinto->getInjectCode(),
+                    "target_inject_code" => $target->getInjectCode(),
+                    "location_name" => $location,
+                ]);
+            }
+            elseif (! $target->cannotMove())
+            {
+                $game->notify->all("message", clienttranslate('${card_inject_code}: ${player_name} moves ${target_inject_code} to ${location_name} (${owner_inject_code} cannot move).'), [
+                    "i18n" => ["location_name"],
+                    "card_inject_code" => $giacinto->getInjectCode(),
+                    "player_name" => $game->getPlayerNameById($giacinto->ControllerId),
+                    "owner_inject_code" => $giacinto->getInjectCode(),
+                    "target_inject_code" => $target->getInjectCode(),
+                    "location_name" => $location,
+                ]);
+            }
 
             $actionResolvedEvent = EventFactory::createActionResolvedEvent($giacinto->ControllerId);
             $game->theah->queueEvent($actionResolvedEvent);

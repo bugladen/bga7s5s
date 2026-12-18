@@ -38,7 +38,7 @@ class Action_01092 extends CharacterAction implements IAbilityThatTargetsCharact
         }
 
         $opposingCharacters = $theah->getCharactersAtLocation($makepeace->Location);
-        $opposingCharacters = array_filter($opposingCharacters, fn($character) => $character->isNotControlledByPlayer($playerId) && $character->Engaged);
+        $opposingCharacters = array_filter($opposingCharacters, fn($character) => $character->isNotControlledByPlayer($playerId) && $character->Engaged && ! $character->cannotMove());
         $opposingCharacters = array_filter($opposingCharacters, fn($character) => $character->ModifiedInfluence <= $makepeace->ModifiedInfluence);
         
         return count($opposingCharacters) > 0;
@@ -83,7 +83,7 @@ class Action_01092 extends CharacterAction implements IAbilityThatTargetsCharact
             $args['performerId'] = $makepeace->Id;
 
             $opposingCharacters = $game->theah->getCharactersAtLocation($makepeace->Location);
-            $opposingCharacters = array_filter($opposingCharacters, fn($character) => $character->isNotControlledByPlayer($makepeace->ControllerId) && $character->Engaged);
+            $opposingCharacters = array_filter($opposingCharacters, fn($character) => $character->isNotControlledByPlayer($makepeace->ControllerId) && $character->Engaged && ! $character->cannotMove());
             $opposingCharacters = array_values(array_filter($opposingCharacters, fn($character) => $character->ModifiedInfluence <= $makepeace->ModifiedInfluence));
             $args['ids'] = array_map(fn($character) => $character->Id, $opposingCharacters);
         }
@@ -112,6 +112,11 @@ class Action_01092 extends CharacterAction implements IAbilityThatTargetsCharact
         if ($character->ModifiedInfluence > $makepeace->ModifiedInfluence)
         {
             return [false, $game->translate("Character has more Influence than Makepeace Botwighte")];
+        }
+
+        if ($character->cannotMove())
+        {
+            return [false, sprintf($game->translate("%s cannot move."), $character->Name)];
         }
 
         return [true, ""];

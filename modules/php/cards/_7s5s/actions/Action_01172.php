@@ -38,7 +38,7 @@ class Action_01172 extends RiskAction implements ISorcererAbility, IAbilityThatT
         foreach ($performers as $performer)
         {
             $characters = $theah->getCharactersInPlay();
-            $characters = array_filter($characters, fn($character) => $character->Location != $performer->Location);
+            $characters = array_filter($characters, fn($character) => $character->Location != $performer->Location && ! $character->cannotMove());
             if (count($characters) > 0)
             {
                 return true;
@@ -51,7 +51,15 @@ class Action_01172 extends RiskAction implements ISorcererAbility, IAbilityThatT
     {
         $owner = $this->getOwningCard($theah);
         $performers = $theah->getCharactersInCityByPlayerId($playerId);
-        $performers = array_values(array_filter($performers, fn($performer) => $performer->hasTrait('Sorcerer', $owner)));
+        $allCharacters = $theah->getCharactersInPlay();
+        $performers = array_values(array_filter($performers, function($performer) use ($owner, $allCharacters) {
+            if (! $performer->hasTrait('Sorcerer', $owner))
+            {
+                return false;
+            }
+            $targets = array_filter($allCharacters, fn($character) => $character->Location != $performer->Location && ! $character->cannotMove());
+            return count($targets) > 0;
+        }));
         return $performers;
     }
 
@@ -83,7 +91,7 @@ class Action_01172 extends RiskAction implements ISorcererAbility, IAbilityThatT
             $args["performerId"] = $performerId;
 
             $characters = $game->theah->getCharactersInPlay();
-            $characters = array_filter($characters, fn($character) => $character->Location != $performer->Location);
+            $characters = array_filter($characters, fn($character) => $character->Location != $performer->Location && ! $character->cannotMove());
             $args["ids"] = array_map(fn($character) => $character->Id, array_values($characters));
         }
         
@@ -103,6 +111,11 @@ class Action_01172 extends RiskAction implements ISorcererAbility, IAbilityThatT
         if ($character->Location == $performer->Location)
         {
             return [false, $game->translate("Target character is at the same location as the performer.")];
+        }
+
+        if ($character->cannotMove())
+        {
+            return [false, sprintf($game->translate("%s cannot move."), $character->Name)];
         }
 
         return [true, ""];

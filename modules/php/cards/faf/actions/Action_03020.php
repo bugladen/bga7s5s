@@ -56,6 +56,11 @@ class Action_03020 extends RiskAction implements IAbilityThatTargetsCharacters
             return [false, $game->translate("Target must be at your Leader's location.")];
         }
 
+        if ($character->cannotMove())
+        {
+            return [false, sprintf($game->translate("%s cannot move."), $character->Name)];
+        }
+
         return [true, ""];
     }
 
@@ -81,7 +86,6 @@ class Action_03020 extends RiskAction implements IAbilityThatTargetsCharacters
 
             $moveEvent = EventFactory::createCardMovingEvent($owner->ControllerId, $character->Id, $character->Location, Game::LOCATION_PLAYER_HOME, $engage = false, $owner->Id, $this->Id);
             $moveEvent->batchId = $event->batchId ?? $event->theah->game->getNextEventBatchId();
-            $event->theah->eventCheck($moveEvent);
             $event->theah->queueEvent($moveEvent);
 
             // ActionResolved stays unbatched (01160 convention) so a batch strip cannot eat it.
@@ -140,6 +144,6 @@ class Action_03020 extends RiskAction implements IAbilityThatTargetsCharacters
     private function getValidTargets(Theah $theah, Character $leader): array
     {
         $opposing = $theah->getOpposingCharactersAtLocation($leader->Location, $leader->ControllerId);
-        return array_values($opposing);
+        return array_values(array_filter($opposing, fn(Character $c) => ! $c->cannotMove()));
     }
 }

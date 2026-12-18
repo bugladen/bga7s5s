@@ -92,6 +92,7 @@ The Card class itself (the `_03cdNN extends CityCharacter` file) has no hook-man
 - `BgaUserException` is deprecated — throw `\Bga\GameFramework\UserException`.
 - PHP: PSR-12, 4-space indent, braces on their own line.
 - **Preserve line endings.** Leave CRLF files as CRLF. Do not introduce `\r\r\n` (editor shows a blank line between every real line — seen when writing Astrid files on Windows). Prefer editing in place with search/replace over rewriting whole files when possible.
+- **Shackles (`_03066`) move compatibility:** any City Character Action or Reaction that moves a character must follow `.cursor/rules/shackles-move-compatibility.mdc` (use `! $character->cannotMove()` for pure-move/group-move availability like `Action_03cd01`, never call `$theah->eventCheck($moveEvent)` directly inside `handleEvent()`, and let independent non-move effects like `Action_04cd04`'s uncontrol still resolve under "do as much as possible").
 - Namespaces:
   - Card class: `Bga\Games\SeventhSeaCityOfFiveSails\cards\<expansion>`
   - Action:     `...\cards\<expansion>\actions`

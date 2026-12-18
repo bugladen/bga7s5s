@@ -188,6 +188,8 @@ class Action_04015 extends SchemeAction
                 if ($character->Location !== $locationName)
                 {
                     // WHY: engage=false — printed text says Move only (no Engage).
+                    // Use queueEvent without direct eventCheck so a Shackled Dietrich drops
+                    // only their own move while the other Dietrich moves and both still heal.
                     $moveEvent = EventFactory::createCardMovingEvent(
                         $character->ControllerId,
                         $character->Id,
@@ -197,7 +199,6 @@ class Action_04015 extends SchemeAction
                         $owner->Id,
                         $this->Id
                     );
-                    $game->theah->eventCheck($moveEvent);
                     $game->theah->queueEvent($moveEvent);
                 }
 

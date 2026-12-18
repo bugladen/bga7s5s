@@ -44,9 +44,10 @@ class Action_03cd01 extends CharacterAction
             return false;
         }
 
-        // Must have another friendly character at the same location
+        // Must have another friendly character at the same location;
+        // if Penya cannot move (Shackled), at least one companion must be able to move.
         $characters = $theah->getCharactersAtLocationByPlayerId($owner->Location, $playerId);
-        $companions = array_filter($characters, fn($c) => $c->Id != $owner->Id);
+        $companions = array_filter($characters, fn($c) => $c->Id != $owner->Id && (! $owner->cannotMove() || ! $c->cannotMove()));
 
         return count($companions) > 0;
     }
@@ -74,7 +75,7 @@ class Action_03cd01 extends CharacterAction
             $args['performerId'] = $owner->Id;
 
             $characters = $game->theah->getCharactersAtLocationByPlayerId($owner->Location, $owner->ControllerId);
-            $companions = array_values(array_filter($characters, fn($c) => $c->Id != $owner->Id));
+            $companions = array_values(array_filter($characters, fn($c) => $c->Id != $owner->Id && (! $owner->cannotMove() || ! $c->cannotMove())));
             $args['ids'] = array_map(fn($c) => $c->Id, $companions);
         }
 
@@ -149,20 +150,49 @@ class Action_03cd01 extends CharacterAction
             $game->theah->queueEvent($engageEvent);
 
             // Move companion to location
-            $moveEvent = EventFactory::createCardMovingEvent($owner->ControllerId, $companion->Id, $companion->Location, $location, $engage = false, $owner->Id, $this->Id);
-            $game->theah->queueEvent($moveEvent);
+            if (! $companion->cannotMove())
+            {
+                $moveEvent = EventFactory::createCardMovingEvent($owner->ControllerId, $companion->Id, $companion->Location, $location, $engage = false, $owner->Id, $this->Id);
+                $game->theah->queueEvent($moveEvent);
+            }
 
             // Move Penya to location
-            $moveEvent = EventFactory::createCardMovingEvent($owner->ControllerId, $owner->Id, $owner->Location, $location, $engage = false, $owner->Id, $this->Id);
-            $game->theah->queueEvent($moveEvent);
+            if (! $owner->cannotMove())
+            {
+                $moveEvent = EventFactory::createCardMovingEvent($owner->ControllerId, $owner->Id, $owner->Location, $location, $engage = false, $owner->Id, $this->Id);
+                $game->theah->queueEvent($moveEvent);
+            }
 
-            $game->notify->all("message", clienttranslate('${player_name} moves ${performer_inject_code} and ${companion_inject_code} to ${location_name}.'), [
-                "i18n" => ["location_name"],
-                "player_name" => $game->getPlayerNameById($owner->ControllerId),
-                "performer_inject_code" => $owner->getInjectCode(),
-                "companion_inject_code" => $companion->getInjectCode(),
-                "location_name" => $location,
-            ]);
+            if (! $owner->cannotMove() && ! $companion->cannotMove())
+            {
+                $game->notify->all("message", clienttranslate('${player_name} moves ${performer_inject_code} and ${companion_inject_code} to ${location_name}.'), [
+                    "i18n" => ["location_name"],
+                    "player_name" => $game->getPlayerNameById($owner->ControllerId),
+                    "performer_inject_code" => $owner->getInjectCode(),
+                    "companion_inject_code" => $companion->getInjectCode(),
+                    "location_name" => $location,
+                ]);
+            }
+            elseif (! $companion->cannotMove())
+            {
+                $game->notify->all("message", clienttranslate('${player_name} moves ${companion_inject_code} to ${location_name} (${performer_inject_code} cannot move).'), [
+                    "i18n" => ["location_name"],
+                    "player_name" => $game->getPlayerNameById($owner->ControllerId),
+                    "performer_inject_code" => $owner->getInjectCode(),
+                    "companion_inject_code" => $companion->getInjectCode(),
+                    "location_name" => $location,
+                ]);
+            }
+            elseif (! $owner->cannotMove())
+            {
+                $game->notify->all("message", clienttranslate('${player_name} moves ${performer_inject_code} to ${location_name} (${companion_inject_code} cannot move).'), [
+                    "i18n" => ["location_name"],
+                    "player_name" => $game->getPlayerNameById($owner->ControllerId),
+                    "performer_inject_code" => $owner->getInjectCode(),
+                    "companion_inject_code" => $companion->getInjectCode(),
+                    "location_name" => $location,
+                ]);
+            }
 
             $actionResolvedEvent = EventFactory::createActionResolvedEvent($owner->ControllerId);
             $game->theah->queueEvent($actionResolvedEvent);

@@ -30,7 +30,7 @@ class Action_01123 extends CharacterAction implements IAbilityThatTargetsCharact
         }
 
         $owner = $this->getOwningCharacter($theah);
-        if ($owner->Engaged)
+        if ($owner->Engaged || $owner->cannotMove())
         {
             return false;
         }
