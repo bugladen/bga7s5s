@@ -17,6 +17,7 @@ use Bga\Games\SeventhSeaCityOfFiveSails\cards\cad\reactions\Reaction_05Wardogb;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventCardMoved;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventCharacterBeingWounded;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventPressureOccuring;
+use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventRangedAbilityPlayed;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventTransition;
 
 class Card_05Wardog_Test extends TestCase
@@ -192,6 +193,7 @@ class Card_05Wardog_Test extends TestCase
                 Assert::same($reaction->Id, $wounds[0]->abilityId, 'ability');
                 Assert::true($reaction->Used, 'used');
                 Assert::same(['done'], $world->game->gamestate->transitions, 'done');
+                Assert::count(1, $world->theah->queuedOfType(EventRangedAbilityPlayed::class), 'ranged ability played');
             },
 
             'pass does not spend the move reaction' => function () {
@@ -345,6 +347,8 @@ class Card_05Wardog_Test extends TestCase
                     'flag'
                 );
                 Assert::same(1, $world->game->globals->get(Game::WARDOG_PLAYER_ID), 'player');
+                Assert::same([1 => 1], $world->game->globals->get(Game::WARDOG_BONUSES), 'bonus map');
+                Assert::count(1, $world->theah->queuedOfType(EventRangedAbilityPlayed::class), 'ranged ability played');
             },
 
             'pass does not spend the pressure reaction' => function () {

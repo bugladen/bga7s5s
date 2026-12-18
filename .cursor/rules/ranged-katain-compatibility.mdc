@@ -1,0 +1,22 @@
+---
+description: Compatibility checklist so abilities on cards with the Ranged trait work when copied by Katain DeWinter (Reaction_02011)
+globs: ["**/cards/**/*.php"]
+alwaysApply: false
+---
+# Katain DeWinter (`Reaction_02011`) `Ranged` card compatibility
+
+Every **Action**, **Maneuver**, **Technique**, or **Reaction** printed on a card with the **`Ranged`** trait (`"Ranged"` in `$this->Traits`) can be copied by **Katain DeWinter** (`_02011` / `Reaction_02011`): *"Reaction: When Katain performs an ability on a Ranged card, discard a card • Copy the effects."*
+
+When adding or editing any ability on a card that has the **`Ranged`** trait, complete **all** of the following:
+
+1. **Implement `IRangedAbility` and emit `EventRangedAbilityPlayed`** — Add `implements IRangedAbility` to the Action/Maneuver/Technique/Reaction class and queue `EventFactory::createRangedAbilityPlayedEvent($owner->ControllerId, $owner->Id, $this->Id, $performerId, $targetId, $targetLocation)` on **every** non-preview resolution path (including engage-or-wound branches, already-engaged shortcuts, and Challenge vs Duel paths). Passing `performerId` = the performing `Character->Id` is required so `Reaction_02011` knows Katain performed it (never hardcode `$performers[0]` when multiple characters qualify — see `Reaction_04020`'s `choosePerformer` stage).
+2. **Register the ability in `Reaction_02011::performReaction()`** (`modules/php/cards/tac/reactions/Reaction_02011.php`) — `Reaction_02011` uses an explicit allow-list. Add an `if ($ability instanceof ...)` branch that instantiates a copy on Katain with `$copy->setOwnerId($katain->Id)` and `$copy->IsEffectsOnlyCopy = true`, and invokes the right copy dispatch (Action → `EventActionTriggered`, Maneuver → `EventResolveManeuver` + `EventDuelCalculateManeuverValues`, Technique → Duel or Challenge Resolve + Calculate/GenerateThreat, Reaction → `beginEffectsCopy(...)` / `applyEffectsCopy(...)`).
+3. **Skip left-of-`•` costs and do not assume `$owner` is an `Attachment`/`Risk`** — On Katain's copy, `$this->IsEffectsOnlyCopy` is `true` and `$this->getOwningCard($theah)` returns **Katain** (a `Character`), so `$this->getOwningAttachment($theah)` returns `null`.
+   - Skip left-of-`•` costs (Engage, Discard, Destroy, Wealth pay) when `$this->IsEffectsOnlyCopy` is `true` (see `Action_01156`, `Technique_01049`, `Technique_03064`, `Technique_04017`, `Maneuver_02054`).
+   - Guard attachment-only actions (`instanceof Attachment`) so Katain is never unequipped/destroyed or null-dereferenced (see `Action_01191`, `Technique_DestroyPlusOneThrust`, `Maneuver_02054`).
+   - If the *effect* right of `•` references "engage this card" (not a cost), pass `$originalAttachmentId` like `Action_01049`.
+4. **Guard zero-target soft-locks in `Reaction_02011::canCopyAbility()`** — Because Katain's copy resolves *after* the original ability, the first resolution may have moved or destroyed the last valid target. If the copied ability enters a picker with no Pass/Cancel escape or targets a specific character, add a precondition check in `Reaction_02011::canCopyAbility()` (and guard empty option lists in multi-stage Reactions like `Reaction_04020`).
+5. **Ensure repeatable effects actually stack and clean up cleanly** —
+   - **Pressure modifiers:** Do not rely on a single boolean `PRESSURE_TYPE` flag + single player ID global; store per-player counts in a map global (like `Game::VANTAGE_POINT_PENALTIES` and `Game::WARDOG_BONUSES`) so two applications stack to `+2`/`-2` or apply to two distinct opponents.
+   - **Duration / condition cleanup:** When two copies apply the same stat modifier + `Game::*_CONDITION` (like `Technique_03064` Harpoon), restore the stat per instance and only remove the shared condition stamp when no other active instance still targets that character (`Card::removeCondition` strips all matching stamps at once).
+6. **Add a regression test** in `tests/regression/tac/Reaction_02011_Test.php` (plus the card's own test file) covering `EventRangedAbilityPlayed` emission and Katain's effects-only copy path.

@@ -3,6 +3,7 @@
 namespace Bga\Games\SeventhSeaCityOfFiveSails\cards\cad\reactions;
 
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\Character;
+use Bga\Games\SeventhSeaCityOfFiveSails\cards\IRangedAbility;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\reactions\AttachmentReaction;
 use Bga\Games\SeventhSeaCityOfFiveSails\EventFactory;
 use Bga\Games\SeventhSeaCityOfFiveSails\Game;
@@ -10,7 +11,7 @@ use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\Event;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventPressureOccuring;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\Theah;
 
-class Reaction_05Wardogb extends AttachmentReaction
+class Reaction_05Wardogb extends AttachmentReaction implements IRangedAbility
 {
     private string $pressureLocation = '';
 
@@ -102,15 +103,21 @@ class Reaction_05Wardogb extends AttachmentReaction
 
         if ($reactionId === 'use' && $this->pressureLocation !== '')
         {
-            // WHY: Loyal / Meeting of the Minds — flag read later in pressureLocation() after reactions resolve.
-            $game->setGlobalFlag(Game::PRESSURE_TYPE, Game::WARDOG_PRESSURE_TYPE);
-            $game->globals->set(Game::WARDOG_PLAYER_ID, $owner->ControllerId);
+            $this->applyPressureBonus($game->theah, $this->pressureLocation);
 
-            $game->notify->all("message", '${reaction_inject_code}: ${player_name} adds +1 to their total for the pressure at ${location}.', [
-                "reaction_inject_code" => $owner->getInjectCode(),
-                "player_name" => $game->getPlayerNameById($owner->ControllerId),
-                "location" => $this->pressureLocation,
-            ]);
+            $owningCharacter = $this->getOwningCharacter($game->theah);
+            if ($owner !== null && $owningCharacter !== null)
+            {
+                $rangedEvent = EventFactory::createRangedAbilityPlayedEvent(
+                    $owner->ControllerId,
+                    $owner->Id,
+                    $this->Id,
+                    $owningCharacter->Id,
+                    0,
+                    $this->pressureLocation
+                );
+                $game->theah->queueEvent($rangedEvent);
+            }
 
             $this->setUsed($game->theah, true);
         }
@@ -122,5 +129,38 @@ class Reaction_05Wardogb extends AttachmentReaction
         }
 
         $game->gamestate->nextState("done");
+    }
+
+    /**
+     * Katain (Reaction_02011) effects-only copy entry: stack another +1 onto this pressure.
+     */
+    public function applyEffectsCopy(Theah $theah, string $pressureLocation): void
+    {
+        $this->applyPressureBonus($theah, $pressureLocation);
+        $this->setUsed($theah, true);
+    }
+
+    private function applyPressureBonus(Theah $theah, string $pressureLocation): void
+    {
+        $owner = $this->getOwningCard($theah);
+        if ($owner === null)
+        {
+            return;
+        }
+
+        $game = $theah->game;
+        // WHY: Loyal / Meeting of the Minds — flag read later in pressureLocation() after reactions resolve.
+        // WARDOG_BONUSES map allows Katain's copy to stack +1/+2 on the same pressure.
+        $game->setGlobalFlag(Game::PRESSURE_TYPE, Game::WARDOG_PRESSURE_TYPE);
+        $game->globals->set(Game::WARDOG_PLAYER_ID, $owner->ControllerId);
+        $bonuses = $game->globals->get(Game::WARDOG_BONUSES, []);
+        $bonuses[$owner->ControllerId] = ($bonuses[$owner->ControllerId] ?? 0) + 1;
+        $game->globals->set(Game::WARDOG_BONUSES, $bonuses);
+
+        $game->notify->all("message", '${reaction_inject_code}: ${player_name} adds +1 to their total for the pressure at ${location}.', [
+            "reaction_inject_code" => $owner->getInjectCode(),
+            "player_name" => $game->getPlayerNameById($owner->ControllerId),
+            "location" => $pressureLocation,
+        ]);
     }
 }

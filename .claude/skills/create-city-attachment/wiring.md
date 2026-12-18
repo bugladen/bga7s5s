@@ -25,6 +25,7 @@ When the attachment merely *reacts* to `EventAttachmentEquipped` (as `_03cd05` d
 - **"Engage this card"** → engage `$attachment->Id`. **"Engage the equipped performer"** → engage `$owner->Id`. Move effects after an attachment engage cost use `createCardMovingEvent(..., engage=false)`.
 - **"Sink this card"** on a CityAttachment → unequip → removeFromPlay → `createCardAddedToCityDeckEvent(..., false)`. Not city discard (destroy), not faction deck (FactionAttachment), not locker.
 - **"Destroy this card"** on a CityAttachment → unequip → `createCardAddedToCityDiscardPileEvent`.
+- **Katain DeWinter (`Reaction_02011`) for `Ranged` attachments:** if the CityAttachment has the **`Ranged`** trait, every ability on it must implement `IRangedAbility`, emit `EventRangedAbilityPlayed`, be added to `Reaction_02011`'s allow-list (and `canCopyAbility()` if it targets), and guard `Attachment`-only steps under `$this->IsEffectsOnlyCopy` (`Action_01191` shape). See `.cursor/rules/ranged-katain-compatibility.mdc`.
 - Namespaces:
   - Card class: `Bga\Games\SeventhSeaCityOfFiveSails\cards\<expansion>`
   - Action: `...\cards\<expansion>\actions`

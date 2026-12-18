@@ -197,6 +197,23 @@ class UtilitiesTrait_Pressure_Test extends TestCase
                 Assert::contains('Player Two:(1)', $totals, '-1 vantage');
             },
 
+            'VANTAGE_POINT_PENALTIES stacks -2 when copied onto the same opponent' => function () {
+                $host = $this->host();
+                $host->setGlobalFlag(Game::PRESSURE_TYPE, Game::VANTAGE_POINT_PRESSURE_TYPE);
+                $host->globals->set(Game::VANTAGE_POINT_PLAYER_ID, 2);
+                $host->globals->set(Game::VANTAGE_POINT_PENALTIES, [2 => 2]);
+                $a = $host->place(new GenericCharacter('A'), Game::LOCATION_CITY_DOCKS, 1);
+                $a->Influence = 2;
+                $a->resetCard();
+                $b = $host->place(new GenericCharacter('B'), Game::LOCATION_CITY_DOCKS, 2);
+                $b->Influence = 3;
+                $b->resetCard();
+
+                [$ok, $totals] = $this->pressure($host, 1, $a, Game::LOCATION_CITY_DOCKS);
+                Assert::true($ok, 'vantage -2 beats 3 vs 2');
+                Assert::contains('Player Two:(1)', $totals, '-2 vantage');
+            },
+
             'PACK_TACTICS adds PRESSURE_BONUS only on Influence' => function () {
                 $host = $this->host();
                 $host->setGlobalFlag(Game::PRESSURE_TYPE, Game::PACK_TACTICS_PRESSURE_TYPE);
@@ -354,6 +371,23 @@ class UtilitiesTrait_Pressure_Test extends TestCase
                 [$ok, $totals] = $this->pressure($host, 1, $a, Game::LOCATION_CITY_DOCKS);
                 Assert::true($ok, 'wardog tip');
                 Assert::contains('Player One:(2)', $totals, '+1 wardog');
+            },
+
+            'WARDOG_BONUSES stacks +2 when copied on the same pressure' => function () {
+                $host = $this->host();
+                $host->setGlobalFlag(Game::PRESSURE_TYPE, Game::WARDOG_PRESSURE_TYPE);
+                $host->globals->set(Game::WARDOG_PLAYER_ID, 1);
+                $host->globals->set(Game::WARDOG_BONUSES, [1 => 2]);
+                $a = $host->place(new GenericCharacter('A'), Game::LOCATION_CITY_DOCKS, 1);
+                $a->Influence = 1;
+                $a->resetCard();
+                $b = $host->place(new GenericCharacter('B'), Game::LOCATION_CITY_DOCKS, 2);
+                $b->Influence = 2;
+                $b->resetCard();
+
+                [$ok, $totals] = $this->pressure($host, 1, $a, Game::LOCATION_CITY_DOCKS);
+                Assert::true($ok, 'wardog +2 beats 2 vs 1');
+                Assert::contains('Player One:(3)', $totals, '+2 wardog');
             },
 
             'MEETING_OF_THE_MINDS counts Academics from a fresh location query' => function () {

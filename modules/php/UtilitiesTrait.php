@@ -899,13 +899,27 @@ trait UtilitiesTrait
             }
         }
 
-        //If Vantage Point Reaction was used, subtract 1 from the chosen opponent's total
+        //If Vantage Point Reaction was used, subtract 1 per application from each chosen opponent's total
         if ($this->isGlobalFlagSet(Game::PRESSURE_TYPE, Game::VANTAGE_POINT_PRESSURE_TYPE))
         {
-            $vantagePointPlayerId = $this->globals->get(Game::VANTAGE_POINT_PLAYER_ID, 0);
-            if ($vantagePointPlayerId && isset($playerInfluences[$vantagePointPlayerId]))
+            $penalties = $this->globals->get(Game::VANTAGE_POINT_PENALTIES, []);
+            if (is_array($penalties) && count($penalties) > 0)
             {
-                $playerInfluences[$vantagePointPlayerId]['influence'] -= 1;
+                foreach ($penalties as $vantagePlayerId => $penaltyCount)
+                {
+                    if (isset($playerInfluences[$vantagePlayerId]))
+                    {
+                        $playerInfluences[$vantagePlayerId]['influence'] -= (int) $penaltyCount;
+                    }
+                }
+            }
+            else
+            {
+                $vantagePointPlayerId = $this->globals->get(Game::VANTAGE_POINT_PLAYER_ID, 0);
+                if ($vantagePointPlayerId && isset($playerInfluences[$vantagePointPlayerId]))
+                {
+                    $playerInfluences[$vantagePointPlayerId]['influence'] -= 1;
+                }
             }
         }
 
@@ -931,13 +945,27 @@ trait UtilitiesTrait
             }
         }
 
-        // WHY: Wardog Covert Reaction — +1 to chosen player's total (Loyal shape; any pressure type).
+        // WHY: Wardog Covert Reaction — +1 per application to chosen player's total (Loyal shape; any pressure type).
         if ($this->isGlobalFlagSet(Game::PRESSURE_TYPE, Game::WARDOG_PRESSURE_TYPE))
         {
-            $wardogPlayerId = $this->globals->get(Game::WARDOG_PLAYER_ID, 0);
-            if ($wardogPlayerId && isset($playerInfluences[$wardogPlayerId]))
+            $bonuses = $this->globals->get(Game::WARDOG_BONUSES, []);
+            if (is_array($bonuses) && count($bonuses) > 0)
             {
-                $playerInfluences[$wardogPlayerId]['influence'] += 1;
+                foreach ($bonuses as $wardogPlayerId => $bonusCount)
+                {
+                    if (isset($playerInfluences[$wardogPlayerId]))
+                    {
+                        $playerInfluences[$wardogPlayerId]['influence'] += (int) $bonusCount;
+                    }
+                }
+            }
+            else
+            {
+                $wardogPlayerId = $this->globals->get(Game::WARDOG_PLAYER_ID, 0);
+                if ($wardogPlayerId && isset($playerInfluences[$wardogPlayerId]))
+                {
+                    $playerInfluences[$wardogPlayerId]['influence'] += 1;
+                }
             }
         }
 

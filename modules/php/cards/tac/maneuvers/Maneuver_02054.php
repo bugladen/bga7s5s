@@ -2,6 +2,8 @@
 
 namespace Bga\Games\SeventhSeaCityOfFiveSails\cards\tac\maneuvers;
 
+use Bga\Games\SeventhSeaCityOfFiveSails\cards\Attachment;
+use Bga\Games\SeventhSeaCityOfFiveSails\cards\IRangedAbility;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\maneuvers\Maneuver;
 use Bga\Games\SeventhSeaCityOfFiveSails\EventFactory;
 use Bga\Games\SeventhSeaCityOfFiveSails\Game;
@@ -9,7 +11,7 @@ use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\Event;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventResolveManeuver;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\Theah;
 
-class Maneuver_02054 extends Maneuver
+class Maneuver_02054 extends Maneuver implements IRangedAbility
 {
     public function __construct()
     {
@@ -50,21 +52,29 @@ class Maneuver_02054 extends Maneuver
 
         if ($event instanceof EventResolveManeuver && $event->maneuverId == $this->Id)
         {
-            $owner = $this->getOwningAttachment($event->theah);
+            $owner = $this->getOwningCard($event->theah);
             $actor = $event->theah->getDuelRoundActor();
 
-            $actualTargetId = $owner->getRequiredAttachTargetId($event->theah, $actor->Id);
-            $equipEvent = EventFactory::createAttachmentEquippedEvent(
-                $actor->ControllerId, $actualTargetId, $owner->Id,
-                $owner->WealthCost, 0, false, '', false, $owner->Id, $this->Id
-            );
-            $event->theah->queueEvent($equipEvent);
+            // WHY: Katain (Reaction_02011) hosts an IsEffectsOnlyCopy on the Character;
+            // only an Attachment owner can be equipped, while the Combat <= 1 draw still runs.
+            if (! $this->IsEffectsOnlyCopy && $owner instanceof Attachment)
+            {
+                $actualTargetId = $owner->getRequiredAttachTargetId($event->theah, $actor->Id);
+                $equipEvent = EventFactory::createAttachmentEquippedEvent(
+                    $actor->ControllerId, $actualTargetId, $owner->Id,
+                    $owner->WealthCost, 0, false, '', false, $owner->Id, $this->Id
+                );
+                $event->theah->queueEvent($equipEvent);
+            }
 
             if ($actor->ModifiedCombat <= 1)
             {
                 $drawEvent = EventFactory::createCardDrawnEvent($actor->ControllerId, $owner->getInjectCode());
                 $event->theah->queueEvent($drawEvent);
             }
+
+            $rangedAbilityPlayedEvent = EventFactory::createRangedAbilityPlayedEvent($owner->ControllerId, $owner->Id, $this->Id, $actor->Id);
+            $event->theah->queueEvent($rangedAbilityPlayedEvent);
         }
     }
 }

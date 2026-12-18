@@ -38,6 +38,8 @@ class Reaction_04020 extends RiskReaction implements IAbilityThatTargetsCharacte
 
         switch ($this->stage)
         {
+            case 'choosePerformer':
+                return $base . $theah->game->translate('${you} must choose a qualifying performer equipped with a Ranged Weapon: ');
             case 'chooseOpponent':
                 return $base . $theah->game->translate('${you} must choose a target opponent to apply -1 to their pressure total: ');
             case 'chooseCharacter':
@@ -58,6 +60,13 @@ class Reaction_04020 extends RiskReaction implements IAbilityThatTargetsCharacte
 
         switch ($this->stage)
         {
+            case 'choosePerformer':
+                foreach ($this->findQualifyingPerformers($theah, $owner->ControllerId, $this->pressureLocation) as $character)
+                {
+                    $array[] = $this->createButtonProperty($theah->game, $character->Name, "performer-{$character->Id}");
+                }
+                break;
+
             case 'chooseOpponent':
                 foreach ($this->getOpponentIdsAtLocation($theah, $owner->ControllerId, $this->pressureLocation) as $opponentId)
                 {
@@ -124,7 +133,9 @@ class Reaction_04020 extends RiskReaction implements IAbilityThatTargetsCharacte
 
             $this->stage = '';
             $this->pressureLocation = $event->location;
-            $this->performerId = $performers[0]->Id;
+            // WHY: Auto-pick when only 1 performer qualifies; if multiple qualify (e.g. Katain + another
+            // Ranged character), prompt in beginPostPayFlow so the player can choose Katain as performer.
+            $this->performerId = count($performers) === 1 ? $performers[0]->Id : 0;
             $this->targetOpponentId = 0;
             $this->targetCharacterId = 0;
             $owner->IsUpdated = true;
@@ -178,6 +189,30 @@ class Reaction_04020 extends RiskReaction implements IAbilityThatTargetsCharacte
                 $this->resetWithoutUse($owner);
             }
 
+            $game->gamestate->nextState('done');
+            return;
+        }
+
+        if ($this->stage === 'choosePerformer')
+        {
+            if (! str_starts_with($reactionId, 'performer-'))
+            {
+                throw new UserException($game->translate('Invalid choice.'));
+            }
+
+            $performerId = (int) substr($reactionId, strlen('performer-'));
+            $validIds = array_map(
+                fn(Character $c) => $c->Id,
+                $this->findQualifyingPerformers($game->theah, $owner->ControllerId, $this->pressureLocation)
+            );
+            if (! in_array($performerId, $validIds, true))
+            {
+                throw new UserException($game->translate('Invalid performer selection.'));
+            }
+
+            $this->performerId = $performerId;
+            $owner->IsUpdated = true;
+            $this->beginOpponentChoice($game->theah);
             $game->gamestate->nextState('done');
             return;
         }
@@ -343,7 +378,42 @@ class Reaction_04020 extends RiskReaction implements IAbilityThatTargetsCharacte
             'player_name' => $game->getPlayerNameById($owner->ControllerId),
         ]);
 
+        if ($this->performerId === 0)
+        {
+            $performers = $this->findQualifyingPerformers($theah, $owner->ControllerId, $this->pressureLocation);
+            if (count($performers) === 1)
+            {
+                $this->performerId = $performers[0]->Id;
+            }
+            elseif (count($performers) > 1)
+            {
+                $this->stage = 'choosePerformer';
+                $owner->IsUpdated = true;
+
+                $transition = EventFactory::createReactionTransitionEvent($owner->ControllerId, $owner->Id, $this->Id);
+                $theah->queueEvent($transition);
+                return;
+            }
+        }
+
+        $this->beginOpponentChoice($theah);
+    }
+
+    private function beginOpponentChoice(Theah $theah): void
+    {
+        $owner = $this->getOwningCard($theah);
+        if ($owner === null)
+        {
+            return;
+        }
+
         $opponentIds = $this->getOpponentIdsAtLocation($theah, $owner->ControllerId, $this->pressureLocation);
+        if (count($opponentIds) === 0)
+        {
+            $this->finalize($theah);
+            return;
+        }
+
         if (count($opponentIds) === 1)
         {
             $this->targetOpponentId = $opponentIds[0];
@@ -364,6 +434,12 @@ class Reaction_04020 extends RiskReaction implements IAbilityThatTargetsCharacte
         $owner = $this->getOwningCard($theah);
         if ($owner === null)
         {
+            return;
+        }
+
+        if (count($this->getTargetCharacters($theah, $owner->ControllerId, $this->pressureLocation)) === 0)
+        {
+            $this->finalize($theah);
             return;
         }
 
@@ -417,6 +493,11 @@ class Reaction_04020 extends RiskReaction implements IAbilityThatTargetsCharacte
         $game = $theah->game;
         $game->setGlobalFlag(Game::PRESSURE_TYPE, Game::VANTAGE_POINT_PRESSURE_TYPE);
         $game->globals->set(Game::VANTAGE_POINT_PLAYER_ID, $this->targetOpponentId);
+        // WHY: Stack per-opponent penalties so copied Vantage Point (Katain Reaction_02011)
+        // applies -2 to the same opponent or -1 to each of two different opponents.
+        $penalties = $game->globals->get(Game::VANTAGE_POINT_PENALTIES, []);
+        $penalties[$this->targetOpponentId] = ($penalties[$this->targetOpponentId] ?? 0) + 1;
+        $game->globals->set(Game::VANTAGE_POINT_PENALTIES, $penalties);
 
         $game->notify->all('message', clienttranslate('${reaction_inject_code}: ${opponent_name} applies -1 to their total for this Pressure.'), [
             'reaction_inject_code' => $owner->getInjectCode(),

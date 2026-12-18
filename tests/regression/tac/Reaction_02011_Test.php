@@ -10,14 +10,25 @@ use Bga\Games\SeventhSeaCityOfFiveSails\Tests\Harness\GenericCharacter;
 use Bga\Games\SeventhSeaCityOfFiveSails\Tests\Harness\TestCase;
 use Bga\Games\SeventhSeaCityOfFiveSails\Tests\Harness\TestWorld;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\_7s5s\_01049;
+use Bga\Games\SeventhSeaCityOfFiveSails\cards\_7s5s\_01055;
+use Bga\Games\SeventhSeaCityOfFiveSails\cards\_7s5s\_01156;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\_7s5s\actions\Action_01049;
+use Bga\Games\SeventhSeaCityOfFiveSails\cards\bas\_04020;
+use Bga\Games\SeventhSeaCityOfFiveSails\cards\cad\_05Wardog;
+use Bga\Games\SeventhSeaCityOfFiveSails\cards\faf\_03064;
+use Bga\Games\SeventhSeaCityOfFiveSails\cards\faf\techniques\Technique_03064;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\reactions\CardReaction;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\tac\_02011;
+use Bga\Games\SeventhSeaCityOfFiveSails\cards\tac\_02054;
+use Bga\Games\SeventhSeaCityOfFiveSails\cards\tac\maneuvers\Maneuver_02054;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\tac\reactions\Reaction_02011;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventActionTriggered;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventCardDiscardedFromHand;
+use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventCharacterBeingWounded;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventPlayerTurnEnd;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventRangedAbilityPlayed;
+use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventResolveManeuver;
+use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventResolveTechnique;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventTransition;
 use ReflectionProperty;
 
@@ -36,6 +47,7 @@ class Reaction_02011_Test extends TestCase
     private function scene(TestWorld $world): array
     {
         $katain = $world->placeCharacter(new _02011(), Game::LOCATION_CITY_DOCKS, 1);
+        $world->placeCharacter(new GenericCharacter('Foe'), Game::LOCATION_CITY_DOCKS, 2);
         $hand = $world->placeCharacter(new GenericCharacter('Hand'), Game::LOCATION_HAND, 1);
         $flint = $world->placeCard(new _01049(), Game::LOCATION_CITY_DOCKS, 1);
         $flint->AttachedToId = $katain->Id;
@@ -219,6 +231,119 @@ class Reaction_02011_Test extends TestCase
 
                 Assert::same([], $reaction->copiedActions, 'cleared tracking');
                 Assert::same([], $katain->getActions(), 'removed from host');
+            },
+
+            'does not offer targeting copy when no valid target remains (prevents soft-lock)' => function () {
+                // Action_01049: no opposing character at Katain's location
+                $world = new TestWorld();
+                $katain = $world->placeCharacter(new _02011(), Game::LOCATION_CITY_DOCKS, 1);
+                $world->placeCharacter(new GenericCharacter('Hand'), Game::LOCATION_HAND, 1);
+                $flint = $world->placeCard(new _01049(), Game::LOCATION_CITY_DOCKS, 1);
+                $flint->AttachedToId = $katain->Id;
+                $reaction = $katain->getReactions()[0];
+                $reaction->handleEvent($this->ranged($world, $katain->Id, $flint->Id, $flint->getActions()[0]->Id));
+                Assert::count(0, $world->theah->queuedOfType(EventTransition::class), '01049 zero targets');
+
+                // Action_01055: no opposing character at Katain's location
+                $lastWord = $world->placeCard(new _01055(), Game::LOCATION_HAND, 1);
+                $reaction->handleEvent($this->ranged($world, $katain->Id, $lastWord->Id, $lastWord->getActions()[0]->Id));
+                Assert::count(0, $world->theah->queuedOfType(EventTransition::class), '01055 zero targets');
+
+                // Action_01156: no opposing character at adjacent City locations
+                $musket = $world->placeCard(new _01156(), Game::LOCATION_CITY_DOCKS, 1);
+                $reaction->handleEvent($this->ranged($world, $katain->Id, $musket->Id, $musket->getActions()[0]->Id));
+                Assert::count(0, $world->theah->queuedOfType(EventTransition::class), '01156 zero targets');
+
+                // Reaction_04020: no opposing character at pressured location
+                $vantage = $world->placeCard(new _04020(), Game::LOCATION_HAND, 1);
+                $reaction->handleEvent($this->ranged($world, $katain->Id, $vantage->Id, $vantage->getReactions()[0]->Id, 0, Game::LOCATION_CITY_FORUM));
+                Assert::count(0, $world->theah->queuedOfType(EventTransition::class), '04020 zero targets');
+            },
+
+            'copies Maneuver_02054 (Concealed Flintlock) as effects-only Maneuver' => function () {
+                $world = new TestWorld();
+                [$katain, $reaction, , , $hand] = $this->scene($world);
+                $pistol = $world->placeCard(new _02054(), Game::LOCATION_CITY_DOCKS, 1);
+                $foe = $world->placeCharacter(new GenericCharacter('DuelFoe'), Game::LOCATION_CITY_DOCKS, 2);
+                $world->theah->duelActor = $katain;
+                $world->theah->duelOpponent = $foe;
+                $world->game->globals->set(Game::IN_DUEL, true);
+
+                $maneuver = $pistol->getManeuvers()[0];
+                $reaction->sourceId = $pistol->Id;
+                $reaction->sourceAbilityId = $maneuver->Id;
+                $reaction->performReaction($world->game, 0, $reaction->Id, 'copyRangedAbility-' . $hand->Id);
+
+                Assert::count(1, $reaction->copiedManeuvers, 'copied maneuver');
+                Assert::instanceOf(Maneuver_02054::class, $reaction->copiedManeuvers[0], 'Maneuver_02054');
+                Assert::true($reaction->copiedManeuvers[0]->IsEffectsOnlyCopy, 'effects only');
+                Assert::count(1, $world->theah->queuedOfType(EventResolveManeuver::class), 'resolve queued');
+            },
+
+            'copies Technique_03064 (Harpoon) as effects-only Technique' => function () {
+                $world = new TestWorld();
+                [$katain, $reaction, , , $hand] = $this->scene($world);
+                $harpoon = $world->placeCard(new _03064(), Game::LOCATION_CITY_DOCKS, 1);
+                $foe = $world->placeCharacter(new GenericCharacter('DuelFoe'), Game::LOCATION_CITY_DOCKS, 2);
+                $world->theah->duelActor = $katain;
+                $world->theah->duelOpponent = $foe;
+                $world->game->globals->set(Game::IN_DUEL, true);
+
+                $tech = $harpoon->getTechniques()[0];
+                $reaction->sourceId = $harpoon->Id;
+                $reaction->sourceAbilityId = $tech->Id;
+                $reaction->performReaction($world->game, 0, $reaction->Id, 'copyRangedAbility-' . $hand->Id);
+
+                Assert::count(1, $reaction->copiedTechniques, 'copied technique');
+                Assert::instanceOf(Technique_03064::class, $reaction->copiedTechniques[0], 'Technique_03064');
+                Assert::true($reaction->copiedTechniques[0]->IsEffectsOnlyCopy, 'effects only');
+                Assert::count(1, $world->theah->queuedOfType(EventResolveTechnique::class), 'resolve queued');
+            },
+
+            'copies Reaction_05Wardoga (wound mover again) and skips if enemy already destroyed' => function () {
+                $world = new TestWorld();
+                [$katain, $reaction, , , $hand] = $this->scene($world);
+                $rifle = $world->placeCard(new _05Wardog(), Game::LOCATION_CITY_DOCKS, 1);
+                $rifle->AttachedToId = $katain->Id;
+                $enemy = $world->placeCharacter(new GenericCharacter('Mover'), Game::LOCATION_CITY_FORUM, 2);
+                $wardoga = $rifle->getReactions()[0];
+
+                // Alive enemy -> offered and wounds again
+                $reaction->handleEvent($this->ranged($world, $katain->Id, $rifle->Id, $wardoga->Id, $enemy->Id, Game::LOCATION_CITY_FORUM));
+                Assert::count(1, $world->theah->queuedOfType(EventTransition::class), 'offered for living enemy');
+
+                $world->theah->takeQueuedEvents();
+                $reaction->performReaction($world->game, 0, $reaction->Id, 'copyRangedAbility-' . $hand->Id);
+                $wounds = $world->theah->queuedOfType(EventCharacterBeingWounded::class);
+                Assert::count(1, $wounds, 'copied wound');
+                Assert::same($enemy->Id, $wounds[0]->characterId, 'same enemy');
+
+                // Destroyed enemy -> not offered
+                $reaction->Used = false;
+                $world->theah->takeQueuedEvents();
+                $world->game->discardOrLockerByCardId[$enemy->Id] = true;
+                $reaction->handleEvent($this->ranged($world, $katain->Id, $rifle->Id, $wardoga->Id, $enemy->Id, Game::LOCATION_CITY_FORUM));
+                Assert::count(0, $world->theah->queuedOfType(EventTransition::class), 'not offered for destroyed enemy');
+            },
+
+            'copies Reaction_05Wardogb and stacks +2 in WARDOG_BONUSES' => function () {
+                $world = new TestWorld();
+                [$katain, $reaction, , , $hand] = $this->scene($world);
+                $rifle = $world->placeCard(new _05Wardog(), Game::LOCATION_CITY_DOCKS, 1);
+                $rifle->AttachedToId = $katain->Id;
+                $wardogb = $rifle->getReactions()[1];
+
+                // Simulate first +1 from the rifle itself
+                $world->game->setGlobalFlag(Game::PRESSURE_TYPE, Game::WARDOG_PRESSURE_TYPE);
+                $world->game->globals->set(Game::WARDOG_PLAYER_ID, 1);
+                $world->game->globals->set(Game::WARDOG_BONUSES, [1 => 1]);
+
+                $reaction->sourceId = $rifle->Id;
+                $reaction->sourceAbilityId = $wardogb->Id;
+                $reaction->sourceTargetLocation = Game::LOCATION_CITY_FORUM;
+                $reaction->performReaction($world->game, 0, $reaction->Id, 'copyRangedAbility-' . $hand->Id);
+
+                Assert::same([1 => 2], $world->game->globals->get(Game::WARDOG_BONUSES), 'stacked +2 bonus');
             },
         ];
     }

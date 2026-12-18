@@ -12,12 +12,17 @@ use Bga\Games\SeventhSeaCityOfFiveSails\cards\_7s5s\techniques\Technique_01049;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\_7s5s\techniques\Technique_01157;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\bas\reactions\Reaction_04020;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\bas\techniques\Technique_04017;
+use Bga\Games\SeventhSeaCityOfFiveSails\cards\cad\reactions\Reaction_05Wardoga;
+use Bga\Games\SeventhSeaCityOfFiveSails\cards\cad\reactions\Reaction_05Wardogb;
+use Bga\Games\SeventhSeaCityOfFiveSails\cards\Character;
+use Bga\Games\SeventhSeaCityOfFiveSails\cards\faf\techniques\Technique_03064;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\ICardAbility;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\IHasActions;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\IHasManeuvers;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\IHasReactions;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\IHasTechniques;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\reactions\CardReaction;
+use Bga\Games\SeventhSeaCityOfFiveSails\cards\tac\maneuvers\Maneuver_02054;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\tac\techniques\Technique_02054;
 use Bga\Games\SeventhSeaCityOfFiveSails\EventFactory;
 use Bga\Games\SeventhSeaCityOfFiveSails\Game;
@@ -81,7 +86,9 @@ class Reaction_02011 extends CardReaction
             if ($event->performerId == $katain->Id)
             {
                 $hand = $event->theah->getCardObjectsAtLocation(Game::LOCATION_HAND, $katain->ControllerId);
-                if (count($hand) > 0)
+                $source = $event->theah->getCardById($event->sourceId);
+                $ability = $source?->getAbilityById($event->abilityId);
+                if (count($hand) > 0 && $ability !== null && $this->canCopyAbility($event->theah, $katain, $ability, $event))
                 {
                     $this->sourceId = $event->sourceId;
                     $this->sourceAbilityId = $event->abilityId;
@@ -250,11 +257,30 @@ class Reaction_02011 extends CardReaction
                 if ($katain instanceof IHasActions) $katain->addAction($action, $game);
             }
 
-            //Concealed Flintlock
+            // Concealed Flintlock
+            if ($ability instanceof Maneuver_02054)
+            {
+                $copyManeuver = true;
+                $maneuver = new Maneuver_02054();
+                $maneuver->setOwnerId($katain->Id);
+                $maneuver->IsEffectsOnlyCopy = true;
+                if ($katain instanceof IHasManeuvers) $katain->addManeuver($maneuver, $game);
+            }
+
             if ($ability instanceof Technique_02054)
             {
                 $copyTechnique = true;
                 $technique = new Technique_02054();
+                $technique->setOwnerId($katain->Id);
+                $technique->IsEffectsOnlyCopy = true;
+                if ($katain instanceof IHasTechniques) $katain->addTechnique($technique, $game);
+            }
+
+            // Harpoon
+            if ($ability instanceof Technique_03064)
+            {
+                $copyTechnique = true;
+                $technique = new Technique_03064();
                 $technique->setOwnerId($katain->Id);
                 $technique->IsEffectsOnlyCopy = true;
                 if ($katain instanceof IHasTechniques) $katain->addTechnique($technique, $game);
@@ -278,6 +304,26 @@ class Reaction_02011 extends CardReaction
             {
                 $copyReaction = true;
                 $reaction = new Reaction_04020();
+                $reaction->setOwnerId($katain->Id);
+                $reaction->IsEffectsOnlyCopy = true;
+                if ($katain instanceof IHasReactions) $katain->addReaction($reaction, $game);
+            }
+
+            // Smuggled Long Rifle (Wardog) — wound enemy moving to adjacent City location
+            if ($ability instanceof Reaction_05Wardoga)
+            {
+                $copyReaction = true;
+                $reaction = new Reaction_05Wardoga();
+                $reaction->setOwnerId($katain->Id);
+                $reaction->IsEffectsOnlyCopy = true;
+                if ($katain instanceof IHasReactions) $katain->addReaction($reaction, $game);
+            }
+
+            // Smuggled Long Rifle (Wardog) — +1 to pressure total at adjacent City location
+            if ($ability instanceof Reaction_05Wardogb)
+            {
+                $copyReaction = true;
+                $reaction = new Reaction_05Wardogb();
                 $reaction->setOwnerId($katain->Id);
                 $reaction->IsEffectsOnlyCopy = true;
                 if ($katain instanceof IHasReactions) $katain->addReaction($reaction, $game);
@@ -379,12 +425,23 @@ class Reaction_02011 extends CardReaction
                 $this->announceReaction($game, $ability);
             }
 
-            if ($copyReaction && $reaction instanceof Reaction_04020)
+            if ($copyReaction && $reaction !== null)
             {
                 $this->copiedReactions[] = $reaction;
                 $katain->IsUpdated = true;
 
-                $reaction->beginEffectsCopy($game->theah, $this->sourceTargetLocation, $katain->Id);
+                if ($reaction instanceof Reaction_04020)
+                {
+                    $reaction->beginEffectsCopy($game->theah, $this->sourceTargetLocation, $katain->Id);
+                }
+                elseif ($reaction instanceof Reaction_05Wardoga)
+                {
+                    $reaction->applyEffectsCopy($game->theah, $this->sourceTargetId);
+                }
+                elseif ($reaction instanceof Reaction_05Wardogb)
+                {
+                    $reaction->applyEffectsCopy($game->theah, $this->sourceTargetLocation);
+                }
 
                 $this->setUsed($game->theah, true);
                 $this->announceReaction($game, $ability);
@@ -392,5 +449,84 @@ class Reaction_02011 extends CardReaction
         }
 
         $game->gamestate->nextState("done");
+    }
+
+    /**
+     * WHY: Targeting Actions/Reactions enter picker states with no Pass/Cancel escape.
+     * If the original resolution destroyed or moved the last valid target, offering a copy
+     * would soft-lock (or wound an already-destroyed enemy).
+     */
+    private function canCopyAbility(Theah $theah, Character $katain, ICardAbility $ability, EventRangedAbilityPlayed $event): bool
+    {
+        if ($ability instanceof Action_01049)
+        {
+            if (! $theah->cardInCity($katain))
+            {
+                return false;
+            }
+            $opposing = array_filter(
+                $theah->getCharactersAtLocation($katain->Location),
+                fn($c) => $c->isControlled() && $c->ControllerId != $katain->ControllerId
+            );
+            return count($opposing) > 0;
+        }
+
+        if ($ability instanceof Action_01055)
+        {
+            if (! $theah->cardInCity($katain))
+            {
+                return false;
+            }
+            $opposing = array_filter(
+                $theah->getCharactersAtLocation($katain->Location),
+                fn($c) => $c->isNotControlledByPlayer($katain->ControllerId)
+            );
+            return count($opposing) > 0;
+        }
+
+        if ($ability instanceof Action_01156)
+        {
+            if (! $theah->cardInCity($katain))
+            {
+                return false;
+            }
+            foreach ($theah->getAdjacentCityLocations($katain->Location, false) as $adjacentLocation)
+            {
+                $opposing = array_filter(
+                    $theah->getCharactersAtLocation($adjacentLocation),
+                    fn($c) => $c->isNotControlledByPlayer($katain->ControllerId)
+                );
+                if (count($opposing) > 0)
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        if ($ability instanceof Reaction_04020)
+        {
+            if ($event->targetLocation === '')
+            {
+                return false;
+            }
+            $opposing = array_filter(
+                $theah->getCharactersAtLocation($event->targetLocation),
+                fn($c) => $c->isControlled() && $c->ControllerId != $katain->ControllerId
+            );
+            return count($opposing) > 0;
+        }
+
+        if ($ability instanceof Reaction_05Wardoga)
+        {
+            if ($event->targetId <= 0)
+            {
+                return false;
+            }
+            $enemy = $theah->getCharacterById($event->targetId);
+            return $enemy !== null && ! $theah->game->characterIsInDiscardOrLocker($enemy);
+        }
+
+        return true;
     }
 }

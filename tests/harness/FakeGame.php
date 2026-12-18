@@ -335,6 +335,7 @@ class Game
     // WHY: Reaction_04020 ORs this onto PRESSURE_TYPE and stores the opponent. Must match Game.php (32768).
     final const VANTAGE_POINT_PRESSURE_TYPE = 32768;
     final const VANTAGE_POINT_PLAYER_ID = 'vantagePointPlayerId';
+    final const VANTAGE_POINT_PENALTIES = 'vantagePointPenalties';
     // WHY: Reaction_04035 ORs this onto PRESSURE_TYPE and stores the pressuring player. Must match Game.php (65536).
     final const MEETING_OF_THE_MINDS_PRESSURE_TYPE = 65536;
     final const MEETING_OF_THE_MINDS_PLAYER_ID = 'meetingOfTheMindsPlayerId';
@@ -348,6 +349,7 @@ class Game
     // WHY: Reaction_05Wardogb ORs this onto PRESSURE_TYPE. Must match Game.php (2097152).
     final const WARDOG_PRESSURE_TYPE = 2097152;
     final const WARDOG_PLAYER_ID = 'wardogPlayerId';
+    final const WARDOG_BONUSES = 'wardogBonuses';
     // WHY: Reaction_05Steward ORs this onto PRESSURE_TYPE. Must match Game.php (4194304).
     final const STEWARD_PRESSURE_TYPE = 4194304;
     // WHY: Measure of a Man — count only characters equipped with Attire.

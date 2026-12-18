@@ -4,6 +4,7 @@ namespace Bga\Games\SeventhSeaCityOfFiveSails\cards\cad\reactions;
 
 use Bga\GameFramework\UserException;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\Character;
+use Bga\Games\SeventhSeaCityOfFiveSails\cards\IRangedAbility;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\reactions\AttachmentReaction;
 use Bga\Games\SeventhSeaCityOfFiveSails\EventFactory;
 use Bga\Games\SeventhSeaCityOfFiveSails\Game;
@@ -11,7 +12,7 @@ use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\Event;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventCardMoved;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\Theah;
 
-class Reaction_05Wardoga extends AttachmentReaction
+class Reaction_05Wardoga extends AttachmentReaction implements IRangedAbility
 {
     // WHY: Blood Mark (and any multi-move) queues several EventCardMoved before the first
     // reaction UI runs. A single EnemyId was overwritten by the second mover, then cleared
@@ -155,6 +156,20 @@ class Reaction_05Wardoga extends AttachmentReaction
             );
             $game->theah->queueEvent($woundEvent);
 
+            $owningCharacter = $this->getOwningCharacter($game->theah);
+            if ($owningCharacter !== null)
+            {
+                $rangedEvent = EventFactory::createRangedAbilityPlayedEvent(
+                    $owner->ControllerId,
+                    $owner->Id,
+                    $this->Id,
+                    $owningCharacter->Id,
+                    $enemy->Id,
+                    $enemy->Location
+                );
+                $game->theah->queueEvent($rangedEvent);
+            }
+
             $game->theah->deleteTransitionEvents($this->Id);
             $this->setUsed($game->theah, true);
         }
@@ -171,6 +186,36 @@ class Reaction_05Wardoga extends AttachmentReaction
         }
 
         $game->gamestate->nextState("done");
+    }
+
+    /**
+     * Katain (Reaction_02011) effects-only copy entry: wound the same moving enemy.
+     */
+    public function applyEffectsCopy(Theah $theah, int $enemyId): void
+    {
+        $owner = $this->getOwningCard($theah);
+        $enemy = $this->woundableEnemy($theah, $enemyId);
+        if ($owner === null || $enemy === null)
+        {
+            return;
+        }
+
+        $game = $theah->game;
+        $game->notify->all("message", '${owner_inject_code}: ${player_name} wounds ${enemy_inject_code}.', [
+            "owner_inject_code" => $owner->getInjectCode(),
+            "player_name" => $game->getPlayerNameById($owner->ControllerId),
+            "enemy_inject_code" => $enemy->getInjectCode(),
+        ]);
+
+        $woundEvent = EventFactory::createCharacterBeingWoundedEvent(
+            $enemy->Id,
+            $owner->Id,
+            1,
+            $owner->getInjectCode(),
+            $this->Id
+        );
+        $theah->queueEvent($woundEvent);
+        $this->setUsed($theah, true);
     }
 
     private function currentEnemy(Theah $theah): ?Character

@@ -162,6 +162,43 @@ class Reaction_04020_Test extends TestCase
                 Assert::same(11, $wounds[0]->batchId, 'shared batch');
                 Assert::true($reaction->Used, 'finalized');
             },
+
+            'prompts choosePerformer when multiple En Garde Ranged performers qualify' => function () {
+                $world = new TestWorld();
+                $world->game->globals->set(Game::PLAYER_COUNT, 2);
+                $risk = $world->placeCard(new _04020(), Game::LOCATION_HAND, 1);
+                $first = $world->placeCharacter(new GenericCharacter('First'), Game::LOCATION_CITY_DOCKS, 1);
+                $bow1 = $world->placeCard(new _04017(), Game::LOCATION_CITY_DOCKS, 1);
+                $bow1->AttachedToId = $first->Id;
+                $first->Attachments = [$bow1->Id];
+                $second = $world->placeCharacter(new GenericCharacter('Katain'), Game::LOCATION_CITY_DOCKS, 1);
+                $bow2 = $world->placeCard(new _04017(), Game::LOCATION_CITY_DOCKS, 1);
+                $bow2->AttachedToId = $second->Id;
+                $second->Attachments = [$bow2->Id];
+                $foe = $world->placeCharacter(new GenericCharacter('Foe'), Game::LOCATION_CITY_FORUM, 2);
+                /** @var Reaction_04020 $reaction */
+                $reaction = $risk->getReactions()[0];
+
+                $pressure = new EventPressureOccuring();
+                $pressure->location = Game::LOCATION_CITY_FORUM;
+                $pressure->theah = $world->theah;
+                $reaction->handleEvent($pressure);
+                Assert::same(0, $reaction->performerId, 'not auto-picked when two qualify');
+
+                $world->theah->takeQueuedEvents();
+                $paid = new EventRiskReactionTriggered();
+                $paid->internalId = $reaction->Id;
+                $paid->theah = $world->theah;
+                $reaction->handleEvent($paid);
+                Assert::same('choosePerformer', $reaction->stage, 'prompts performer choice');
+
+                $buttons = array_column($reaction->getReactionButtonProperties($world->theah), 'reaction');
+                Assert::same(["performer-{$first->Id}", "performer-{$second->Id}"], $buttons, 'both performers offered');
+
+                $reaction->performReaction($world->game, 0, '', "performer-{$second->Id}");
+                Assert::same($second->Id, $reaction->performerId, 'chosen performer stored');
+                Assert::same([$foe->ControllerId => 1], $world->game->globals->get(Game::VANTAGE_POINT_PENALTIES), 'penalty map incremented');
+            },
         ];
     }
 }

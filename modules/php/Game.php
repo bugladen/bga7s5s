@@ -276,10 +276,16 @@ class Game extends \Bga\GameFramework\Table
     final const SOLOMONIA_ID = "solomoniaId";
     final const LOYAL_PLAYER_ID = "loyalPlayerId";
     final const VANTAGE_POINT_PLAYER_ID = "vantagePointPlayerId";
+    // WHY: Map of [playerId => count] so copied Vantage Point (Katain Reaction_02011)
+    // stacks -1/-2 on the same opponent and does not overwrite different opponents.
+    final const VANTAGE_POINT_PENALTIES = "vantagePointPenalties";
     final const MEETING_OF_THE_MINDS_PLAYER_ID = "meetingOfTheMindsPlayerId";
     final const VALERI_ID = "valeriId";
     final const OREL_ID = "orelId";
     final const WARDOG_PLAYER_ID = "wardogPlayerId";
+    // WHY: Map of [playerId => count] so copied Smuggled Long Rifle (Katain Reaction_02011)
+    // stacks +1/+2 on pressure totals.
+    final const WARDOG_BONUSES = "wardogBonuses";
     final const STEWARD_PLAYER_ID = "stewardPlayerId";
 
     //Player action global variables

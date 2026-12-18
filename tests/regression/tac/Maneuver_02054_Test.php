@@ -13,6 +13,7 @@ use Bga\Games\SeventhSeaCityOfFiveSails\cards\tac\_02054;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\tac\maneuvers\Maneuver_02054;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventAttachmentEquipping;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventCardDrawn;
+use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventRangedAbilityPlayed;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventResolveManeuver;
 
 class Maneuver_02054_Test extends TestCase
@@ -93,6 +94,23 @@ class Maneuver_02054_Test extends TestCase
                 Assert::count(1, $draw, 'draw');
                 Assert::same($actor->ControllerId, $draw[0]->playerId, 'drawer');
                 Assert::same($pistol->getInjectCode(), $draw[0]->reason, 'reason');
+                $ranged = $world->theah->queuedOfType(EventRangedAbilityPlayed::class);
+                Assert::count(1, $ranged, 'ranged ability played');
+                Assert::same($actor->Id, $ranged[0]->performerId, 'performer');
+            },
+
+            'effects-only copy on Character skips equip but still draws at Combat <= 1' => function () {
+                $world = new TestWorld();
+                [, , $actor] = $this->scene($world);
+                $actor->ModifiedCombat = 1;
+                $copy = new Maneuver_02054();
+                $copy->setOwnerId($actor->Id);
+                $copy->IsEffectsOnlyCopy = true;
+
+                $this->resolve($world, $copy);
+
+                Assert::count(0, $world->theah->queuedOfType(EventAttachmentEquipping::class), 'no equip on copy');
+                Assert::count(1, $world->theah->queuedOfType(EventCardDrawn::class), 'draw still fires');
             },
 
             'Combat 2 equips without a draw' => function () {

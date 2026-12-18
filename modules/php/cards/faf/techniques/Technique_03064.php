@@ -4,6 +4,8 @@ namespace Bga\Games\SeventhSeaCityOfFiveSails\cards\faf\techniques;
 
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\Card;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\Character;
+use Bga\Games\SeventhSeaCityOfFiveSails\cards\IHasTechniques;
+use Bga\Games\SeventhSeaCityOfFiveSails\cards\IRangedAbility;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\techniques\Technique;
 use Bga\Games\SeventhSeaCityOfFiveSails\EventFactory;
 use Bga\Games\SeventhSeaCityOfFiveSails\Game;
@@ -16,7 +18,7 @@ use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventResolveTechnique;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventTechniqueCanceled;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\Theah;
 
-class Technique_03064 extends Technique
+class Technique_03064 extends Technique implements IRangedAbility
 {
     public int $AffectedCharacterId = 0;
 
@@ -95,6 +97,20 @@ class Technique_03064 extends Technique
             }
 
             $this->applyHarpoon($event->theah, $adversary, $attachment);
+
+            $performer = $event->theah->getCharacterById($event->actorId) ?? $this->getOwningCharacter($event->theah);
+            if ($performer !== null)
+            {
+                $rangedAbilityPlayedEvent = EventFactory::createRangedAbilityPlayedEvent(
+                    $attachment->ControllerId,
+                    $attachment->Id,
+                    $this->Id,
+                    $performer->Id,
+                    $adversary->Id,
+                    $adversary->Location
+                );
+                $event->theah->queueEvent($rangedAbilityPlayedEvent);
+            }
         }
 
         // WHY: Dame of Swords copying Harpoon on an accepted Challenge applies the
@@ -109,6 +125,16 @@ class Technique_03064 extends Technique
                 if ($source !== null && $adversary !== null)
                 {
                     $this->applyHarpoon($event->theah, $adversary, $source);
+
+                    $rangedAbilityPlayedEvent = EventFactory::createRangedAbilityPlayedEvent(
+                        $source->ControllerId,
+                        $source->Id,
+                        $this->Id,
+                        $event->actorId,
+                        $adversary->Id,
+                        $adversary->Location
+                    );
+                    $event->theah->queueEvent($rangedAbilityPlayedEvent);
                 }
             }
         }
@@ -155,12 +181,17 @@ class Technique_03064 extends Technique
             return;
         }
 
-        $character = $theah->getCharacterById($this->AffectedCharacterId);
+        $targetId = $this->AffectedCharacterId;
+        $this->AffectedCharacterId = 0;
+
+        $character = $theah->getCharacterById($targetId);
         $attachment = $this->getOwningCard($theah);
 
-        if ($character !== null
-            && $character->hasCondition(Game::HARPOON_CONDITION)
-            && ! $theah->game->characterIsInDiscardOrLocker($character))
+        // WHY restore Finesse per instance without gating on hasCondition:
+        // When Katain (Reaction_02011) copies Harpoon, two Technique_03064 instances
+        // each subtract -1 Finesse. Card::removeCondition strips all matching stamps at
+        // once, so gating +1 Finesse on hasCondition would strand the second -1 permanently.
+        if ($character !== null && ! $theah->game->characterIsInDiscardOrLocker($character))
         {
             $reason = $attachment !== null ? $attachment->getInjectCode() : clienttranslate('Harpoon');
             $finesseEvent = EventFactory::createCharacterFinesseModifedEvent(
@@ -172,19 +203,43 @@ class Technique_03064 extends Technique
             );
             $theah->queueEvent($finesseEvent);
 
-            $character->removeCondition(Game::HARPOON_CONDITION);
-            $theah->game->updateCardObjectInDb($character);
+            if ($character->hasCondition(Game::HARPOON_CONDITION) && ! $this->hasOtherActiveHarpoonOn($theah, $targetId))
+            {
+                $character->removeCondition(Game::HARPOON_CONDITION);
+                $theah->game->updateCardObjectInDb($character);
 
-            $theah->game->notify->all("harpoonConditionEnded", clienttranslate('${character_inject_code} is no longer Harpooned.'), [
-                "character_inject_code" => $character->getInjectCode(),
-                "cardId" => $character->Id,
-            ]);
+                $theah->game->notify->all("harpoonConditionEnded", clienttranslate('${character_inject_code} is no longer Harpooned.'), [
+                    "character_inject_code" => $character->getInjectCode(),
+                    "cardId" => $character->Id,
+                ]);
+            }
         }
 
-        $this->AffectedCharacterId = 0;
         if ($attachment !== null)
         {
             $attachment->IsUpdated = true;
         }
+    }
+
+    private function hasOtherActiveHarpoonOn(Theah $theah, int $characterId): bool
+    {
+        foreach ($theah->getAllCards() as $card)
+        {
+            if (! ($card instanceof IHasTechniques))
+            {
+                continue;
+            }
+            foreach ($card->getTechniques() as $technique)
+            {
+                if ($technique instanceof Technique_03064
+                    && $technique !== $this
+                    && $technique->AffectedCharacterId === $characterId)
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 }

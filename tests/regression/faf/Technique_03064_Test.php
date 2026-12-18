@@ -15,6 +15,7 @@ use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventCharacterFinesseModife
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventDuelEnd;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventDuelNewRound;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventGenerateChallengeThreat;
+use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventRangedAbilityPlayed;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventResolveTechnique;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventTechniqueCanceled;
 
@@ -152,6 +153,48 @@ class Technique_03064_Test extends TestCase
 
                 Assert::count(0, $world2->theah->queuedOfType(EventCardEngaged::class), 'duel copy does not engage host');
                 Assert::true($foe2->hasCondition(Game::HARPOON_CONDITION), 'duel copy stamps condition');
+                Assert::count(1, $world2->theah->queuedOfType(EventRangedAbilityPlayed::class), 'ranged ability played');
+            },
+
+            'two stacked Harpoons (Katain copy) both restore Finesse on duel end' => function () {
+                $world = new TestWorld();
+                $actor = $world->placeCharacter(new GenericCharacter('Katain'), Game::LOCATION_CITY_DOCKS, 1);
+                $foe = $world->placeCharacter(new GenericCharacter('Foe'), Game::LOCATION_CITY_DOCKS, 2);
+                $harpoon = $world->placeCard(new _03064(), Game::LOCATION_CITY_DOCKS, 1);
+                $harpoon->AttachedToId = $actor->Id;
+                $actor->Attachments[] = $harpoon->Id;
+                $orig = $harpoon->getTechniques()[0];
+
+                $copy = new \Bga\Games\SeventhSeaCityOfFiveSails\cards\faf\techniques\Technique_03064();
+                $copy->setOwnerId($actor->Id);
+                $copy->IsEffectsOnlyCopy = true;
+                $actor->addTechnique($copy, $world->game, false);
+
+                $world->theah->duelActor = $actor;
+                $world->theah->duelOpponent = $foe;
+                $world->game->globals->set(Game::IN_DUEL, true);
+
+                foreach ([$orig, $copy] as $tech) {
+                    $resolve = new EventResolveTechnique();
+                    $resolve->theah = $world->theah;
+                    $resolve->techniqueId = $tech->Id;
+                    $resolve->playerId = 1;
+                    $resolve->actorId = $actor->Id;
+                    $resolve->adversaryId = $foe->Id;
+                    $resolve->inDuel = true;
+                    $tech->handleEvent($resolve);
+                }
+
+                $world->theah->takeQueuedEvents();
+                $end = new EventDuelEnd();
+                $end->theah = $world->theah;
+                $orig->handleEvent($end);
+                Assert::true($foe->hasCondition(Game::HARPOON_CONDITION), 'condition kept while copy still active');
+                $copy->handleEvent($end);
+                Assert::false($foe->hasCondition(Game::HARPOON_CONDITION), 'condition cleared after last copy');
+
+                $restores = $world->theah->queuedOfType(EventCharacterFinesseModifed::class);
+                Assert::count(2, $restores, 'both copies restore +1 Finesse');
             },
         ];
     }
