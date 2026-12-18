@@ -98,6 +98,15 @@ class Reaction_03016b_Test extends TestCase
                 Assert::false($reaction->Used, 'pass');
                 Assert::count(0, $world->theah->queuedOfType(EventCardMoving::class), 'no move');
             },
+
+            'Harpooned ally is excluded from eligible movers' => function () {
+                $world = new TestWorld();
+                [$ise, $reaction, $ally, $foe] = $this->scene($world);
+                $ally->addCondition(Game::HARPOON_CONDITION);
+
+                $reaction->handleEvent($this->arrived($world, $foe->Id, $ise->Location));
+                Assert::count(0, $world->theah->queuedEvents, 'harpooned ally skipped');
+            },
         ];
     }
 }

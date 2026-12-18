@@ -819,9 +819,18 @@ class Reaction_01014 extends CardReaction
 
                 if ($thugWasTargeted)
                 {
-                    $this->beginMoveHomePhase();
-                    $transitionEvent = EventFactory::createReactionTransitionEvent($owner->ControllerId, $owner->Id, $this->Id);
-                    $game->theah->queueEvent($transitionEvent);
+                    if (! $owner->hasCondition(Game::HARPOON_CONDITION)
+                        && ! $owner->hasCondition(Game::SHACKLES_CONDITION))
+                    {
+                        $this->beginMoveHomePhase();
+                        $transitionEvent = EventFactory::createReactionTransitionEvent($owner->ControllerId, $owner->Id, $this->Id);
+                        $game->theah->queueEvent($transitionEvent);
+                    }
+                    else
+                    {
+                        $this->clearPhaseFlags();
+                        $this->setUsed($game->theah, true);
+                    }
                 }
                 else
                 {

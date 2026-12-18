@@ -151,23 +151,40 @@ class Technique_03039 extends Technique
                 && $owner->Location != Game::LOCATION_PLAYER_HOME
             )
             {
-                $event->theah->game->notify->all("message", clienttranslate('${technique_inject_code}: ${player_name} moves ${character_inject_code} Home.'), [
-                    "technique_inject_code" => $owner->getInjectCode(),
-                    "player_name" => $event->theah->game->getPlayerNameById($owner->ControllerId),
-                    "character_inject_code" => $owner->getInjectCode(),
-                ]);
+                if ($owner->hasCondition(Game::HARPOON_CONDITION))
+                {
+                    $event->theah->game->notify->all("message", clienttranslate('${technique_inject_code}: ${character_inject_code} is Harpooned and cannot move Home.'), [
+                        "technique_inject_code" => $owner->getInjectCode(),
+                        "character_inject_code" => $owner->getInjectCode(),
+                    ]);
+                }
+                else if ($owner->hasCondition(Game::SHACKLES_CONDITION))
+                {
+                    $event->theah->game->notify->all("message", clienttranslate('${technique_inject_code}: ${character_inject_code} is Shackled and cannot move Home.'), [
+                        "technique_inject_code" => $owner->getInjectCode(),
+                        "character_inject_code" => $owner->getInjectCode(),
+                    ]);
+                }
+                else
+                {
+                    $event->theah->game->notify->all("message", clienttranslate('${technique_inject_code}: ${player_name} moves ${character_inject_code} Home.'), [
+                        "technique_inject_code" => $owner->getInjectCode(),
+                        "player_name" => $event->theah->game->getPlayerNameById($owner->ControllerId),
+                        "character_inject_code" => $owner->getInjectCode(),
+                    ]);
 
-                // WHY: engage=false — text says "move Íñigo Home" with no Engage printed (contrast _01053).
-                $moveEvent = EventFactory::createCardMovingEvent(
-                    $owner->ControllerId,
-                    $owner->Id,
-                    $owner->Location,
-                    Game::LOCATION_PLAYER_HOME,
-                    $engage = false,
-                    $owner->Id,
-                    $this->Id
-                );
-                $event->theah->queueEvent($moveEvent);
+                    // WHY: engage=false — text says "move Íñigo Home" with no Engage printed (contrast _01053).
+                    $moveEvent = EventFactory::createCardMovingEvent(
+                        $owner->ControllerId,
+                        $owner->Id,
+                        $owner->Location,
+                        Game::LOCATION_PLAYER_HOME,
+                        $engage = false,
+                        $owner->Id,
+                        $this->Id
+                    );
+                    $event->theah->queueEvent($moveEvent);
+                }
             }
         }
 

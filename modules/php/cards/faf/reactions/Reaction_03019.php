@@ -114,21 +114,40 @@ class Reaction_03019 extends AttachmentReaction
             $engageOwnerEvent = EventFactory::createCardEngagedEvent($owner->ControllerId, $owner->Id, $owner->Id, $this->Id);
             $game->theah->queueEvent($engageOwnerEvent);
 
-            $moveEvent = EventFactory::createCardMovingEvent($owner->ControllerId, $owningCharacter->Id, $owningCharacter->Location, $this->NewLocation, false, $owner->Id, $this->Id);
-            $game->theah->queueEvent($moveEvent);
+            $cannotMove = $owningCharacter->hasCondition(Game::HARPOON_CONDITION)
+                || $owningCharacter->hasCondition(Game::SHACKLES_CONDITION);
+
+            if (! $cannotMove)
+            {
+                $moveEvent = EventFactory::createCardMovingEvent($owner->ControllerId, $owningCharacter->Id, $owningCharacter->Location, $this->NewLocation, false, $owner->Id, $this->Id);
+                $game->theah->queueEvent($moveEvent);
+            }
 
             $engageOpposingEvent = EventFactory::createCardEngagedEvent($owner->ControllerId, $opposing->Id, $owner->Id, $this->Id);
             $game->theah->queueEvent($engageOpposingEvent);
 
-            $game->notify->all("message", clienttranslate('${reaction_inject_code}: ${player_name} engages ${owner_inject_code}, moves ${character_inject_code} to ${location_name}, and engages ${opposing_inject_code}.'), [
-                "i18n" => ["location_name"],
-                "reaction_inject_code" => $owner->getInjectCode(),
-                "owner_inject_code" => $owner->getInjectCode(),
-                "player_name" => $game->getPlayerNameById($owner->ControllerId),
-                "character_inject_code" => $owningCharacter->getInjectCode(),
-                "opposing_inject_code" => $opposing->getInjectCode(),
-                "location_name" => $game->translate($this->NewLocation),
-            ]);
+            if ($cannotMove)
+            {
+                $game->notify->all("message", clienttranslate('${reaction_inject_code}: ${player_name} engages ${owner_inject_code} and engages ${opposing_inject_code} (${character_inject_code} cannot move).'), [
+                    "reaction_inject_code" => $owner->getInjectCode(),
+                    "owner_inject_code" => $owner->getInjectCode(),
+                    "player_name" => $game->getPlayerNameById($owner->ControllerId),
+                    "character_inject_code" => $owningCharacter->getInjectCode(),
+                    "opposing_inject_code" => $opposing->getInjectCode(),
+                ]);
+            }
+            else
+            {
+                $game->notify->all("message", clienttranslate('${reaction_inject_code}: ${player_name} engages ${owner_inject_code}, moves ${character_inject_code} to ${location_name}, and engages ${opposing_inject_code}.'), [
+                    "i18n" => ["location_name"],
+                    "reaction_inject_code" => $owner->getInjectCode(),
+                    "owner_inject_code" => $owner->getInjectCode(),
+                    "player_name" => $game->getPlayerNameById($owner->ControllerId),
+                    "character_inject_code" => $owningCharacter->getInjectCode(),
+                    "opposing_inject_code" => $opposing->getInjectCode(),
+                    "location_name" => $game->translate($this->NewLocation),
+                ]);
+            }
 
             $this->setUsed($game->theah, true);
         }

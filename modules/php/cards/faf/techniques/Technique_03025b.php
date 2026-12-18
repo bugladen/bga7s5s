@@ -10,6 +10,7 @@ use Bga\Games\SeventhSeaCityOfFiveSails\States;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\Event;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventGenerateChallengeThreat;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventResolveTechnique;
+use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventTechniqueActivated;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\Theah;
 
 class Technique_03025b extends Technique
@@ -54,6 +55,45 @@ class Technique_03025b extends Technique
         }
 
         return true;
+    }
+
+    // WHY: Keep the technique button visible when either participant cannot move so
+    // the player can attempt it and see why it failed (Technique_01036 / Maneuver_01033
+    // shape). Without an activate-time gate, actFromTechniqueWithIds queues two separate
+    // moves: queueEvent drops only the Harpooned/Shackled participant and moves the
+    // other, splitting the duel across two locations.
+    public function eventCheck(Event $event)
+    {
+        parent::eventCheck($event);
+
+        if ($event instanceof EventTechniqueActivated && $event->techniqueId == $this->Id)
+        {
+            $inDuel = $event->theah->game->globals->get(Game::IN_DUEL, false);
+            $actor = $inDuel ? $event->theah->getDuelRoundActor() : $this->getOwningCharacter($event->theah);
+            $adversary = $inDuel ? $event->theah->getDuelRoundOpponent() : null;
+
+            foreach ([$actor, $adversary] as $participant)
+            {
+                if ($participant === null)
+                {
+                    continue;
+                }
+                if ($inDuel && $participant->hasCondition(Game::HARPOON_CONDITION))
+                {
+                    throw new UserException(sprintf(
+                        $event->theah->game->translate("%s is Harpooned and cannot move for the remainder of the duel."),
+                        $participant->Name
+                    ));
+                }
+                if ($participant->hasCondition(Game::SHACKLES_CONDITION))
+                {
+                    throw new UserException(sprintf(
+                        $event->theah->game->translate("%s is Shackled and cannot move."),
+                        $participant->Name
+                    ));
+                }
+            }
+        }
     }
 
     public function handleEvent(Event $event)
@@ -134,12 +174,6 @@ class Technique_03025b extends Technique
                 return;
             }
 
-            $game->notify->all("message", clienttranslate('${player_name} has chosen to move both participants to ${location_name}.'), [
-                "i18n" => ["location_name"],
-                "player_name" => $game->getPlayerNameById($actor->ControllerId),
-                "location_name" => $location,
-            ]);
-
             // WHY shared batchId: Cornered/UL deleteEventBatch at intercept strips both
             // halves before either converts to CardMoved. Adversary first so Cornered's
             // offer stacks before the actor sibling would drain.
@@ -155,7 +189,6 @@ class Technique_03025b extends Technique
                 $this->Id
             );
             $moveAdversary->batchId = $batchId;
-            $game->theah->queueEvent($moveAdversary);
 
             $moveActor = EventFactory::createCardMovingEvent(
                 $actor->ControllerId,
@@ -167,6 +200,19 @@ class Technique_03025b extends Technique
                 $this->Id
             );
             $moveActor->batchId = $batchId;
+
+            // WHY eventCheck both before queueing either: if one participant cannot move
+            // (Harpoon/Shackles), neither may move — otherwise the duel splits across locations.
+            $game->theah->eventCheck($moveAdversary);
+            $game->theah->eventCheck($moveActor);
+
+            $game->notify->all("message", clienttranslate('${player_name} has chosen to move both participants to ${location_name}.'), [
+                "i18n" => ["location_name"],
+                "player_name" => $game->getPlayerNameById($actor->ControllerId),
+                "location_name" => $location,
+            ]);
+
+            $game->theah->queueEvent($moveAdversary);
             $game->theah->queueEvent($moveActor);
 
             $game->gamestate->nextState();

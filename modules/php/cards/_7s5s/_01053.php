@@ -73,13 +73,30 @@ class _01053 extends Risk implements IHasReactions
 
             if (! $game->characterIsInDiscardOrLocker($actor) && ! $adversary->hasTrait("Sorcerer"))
             {
-                $game->notify->all("message", clienttranslate('${card_inject_code} activates: ${character_name} engages and is moved to Home.'), [
-                    "card_inject_code" => $this->getInjectCode(),
-                    "character_name" => $actor->Name,
-                ]);
-    
-                $moveEvent = EventFactory::createCardMovingEvent($actor->ControllerId, $actor->Id, $actor->Location, Game::LOCATION_PLAYER_HOME, $engage = true, $this->Id);
-                $event->theah->queueEvent($moveEvent);
+                if ($actor->hasCondition(Game::HARPOON_CONDITION))
+                {
+                    $game->notify->all("message", clienttranslate('${card_inject_code}: ${character_name} is Harpooned and cannot move Home.'), [
+                        "card_inject_code" => $this->getInjectCode(),
+                        "character_name" => $actor->Name,
+                    ]);
+                }
+                else if ($actor->hasCondition(Game::SHACKLES_CONDITION))
+                {
+                    $game->notify->all("message", clienttranslate('${card_inject_code}: ${character_name} is Shackled and cannot move Home.'), [
+                        "card_inject_code" => $this->getInjectCode(),
+                        "character_name" => $actor->Name,
+                    ]);
+                }
+                else
+                {
+                    $game->notify->all("message", clienttranslate('${card_inject_code} activates: ${character_name} engages and is moved to Home.'), [
+                        "card_inject_code" => $this->getInjectCode(),
+                        "character_name" => $actor->Name,
+                    ]);
+        
+                    $moveEvent = EventFactory::createCardMovingEvent($actor->ControllerId, $actor->Id, $actor->Location, Game::LOCATION_PLAYER_HOME, $engage = true, $this->Id);
+                    $event->theah->queueEvent($moveEvent);
+                }
             }
         }
     }

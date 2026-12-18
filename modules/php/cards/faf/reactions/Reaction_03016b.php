@@ -47,7 +47,13 @@ class Reaction_03016b extends CardReaction
     private function getEligibleMovers(Theah $theah, Character $owner): array
     {
         $characters = $theah->getCharactersInPlayByPlayerId($owner->ControllerId);
-        return array_values(array_filter($characters, fn($c) => $c->Id != $owner->Id && $c->Location != $owner->Location));
+        return array_values(array_filter(
+            $characters,
+            fn($c) => $c->Id != $owner->Id
+                && $c->Location != $owner->Location
+                && ! $c->hasCondition(Game::HARPOON_CONDITION)
+                && ! $c->hasCondition(Game::SHACKLES_CONDITION)
+        ));
     }
 
     public function handleEvent(Event $event)
@@ -99,6 +105,7 @@ class Reaction_03016b extends CardReaction
                     $owner->Id,
                     $this->Id
                 );
+                $game->theah->eventCheck($moveEvent);
                 $game->theah->queueEvent($moveEvent);
 
                 $game->notify->all("message", clienttranslate('${reaction_inject_code}: ${player_name} moves ${character_inject_code} to ${location_name}.'), [

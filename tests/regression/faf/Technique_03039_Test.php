@@ -145,6 +145,24 @@ class Technique_03039_Test extends TestCase
                 $technique->handleEvent($end);
                 Assert::count(0, $world->theah->queuedOfType(EventCardMoving::class), 'duel end cleared the move');
             },
+
+            'Harpooned Inigo skips Move Home at end of round without queueing move' => function () {
+                $world = new TestWorld();
+                [$inigo, $technique] = $this->scene($world);
+                $inigo->addCondition(Game::HARPOON_CONDITION);
+
+                $resolve = new EventResolveTechnique();
+                $resolve->theah = $world->theah;
+                $resolve->techniqueId = $technique->Id;
+                $technique->handleEvent($resolve);
+
+                $world->theah->queuedEvents = [];
+                $end = new EventDuelEndOfRound();
+                $end->theah = $world->theah;
+                $technique->handleEvent($end);
+
+                Assert::count(0, $world->theah->queuedOfType(EventCardMoving::class), 'no move queued when Harpooned');
+            },
         ];
     }
 }

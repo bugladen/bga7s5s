@@ -16,6 +16,7 @@ use Bga\Games\SeventhSeaCityOfFiveSails\cards\faf\techniques\Technique_03025b;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventCardMoving;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventGenerateChallengeThreat;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventResolveTechnique;
+use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventTechniqueActivated;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventTransition;
 
 class Technique_03025b_Test extends TestCase
@@ -151,6 +152,35 @@ class Technique_03025b_Test extends TestCase
                 Assert::same(Game::LOCATION_CITY_BAZAAR, $moves[0]->toLocation, 'destination');
                 Assert::same($moves[0]->batchId, $moves[1]->batchId, 'shared batch');
                 Assert::same([null], $world->game->gamestate->transitions, 'bare nextState');
+            },
+
+            'Harpoon on either participant blocks activation in a duel' => function () {
+                $world = new TestWorld();
+                [$angeline, $technique, $adversary] = $this->scene($world);
+                $world->game->globals->set(Game::IN_DUEL, true);
+
+                $activate = new EventTechniqueActivated();
+                $activate->theah = $world->theah;
+                $activate->techniqueId = $technique->Id;
+
+                $angeline->addCondition(Game::HARPOON_CONDITION);
+                $threwActor = false;
+                try {
+                    $technique->eventCheck($activate);
+                } catch (UserException $e) {
+                    $threwActor = true;
+                }
+                Assert::true($threwActor, 'blocked when actor is Harpooned');
+
+                $angeline->removeCondition(Game::HARPOON_CONDITION);
+                $adversary->addCondition(Game::HARPOON_CONDITION);
+                $threwAdversary = false;
+                try {
+                    $technique->eventCheck($activate);
+                } catch (UserException $e) {
+                    $threwAdversary = true;
+                }
+                Assert::true($threwAdversary, 'blocked when adversary is Harpooned');
             },
         ];
     }

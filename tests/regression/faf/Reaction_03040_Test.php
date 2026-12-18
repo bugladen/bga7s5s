@@ -79,6 +79,23 @@ class Reaction_03040_Test extends TestCase
                 $reaction->handleEvent($moved);
                 Assert::count(0, $world->theah->queuedOfType(EventTransition::class), 'not in the city');
             },
+
+            'does not offer when Soline is Harpooned' => function () {
+                $world = new TestWorld();
+                $soline = $world->placeCharacter(new _03040(), Game::LOCATION_CITY_DOCKS, 1);
+                $soline->addCondition(Game::HARPOON_CONDITION);
+                $ally = $world->placeCharacter(new GenericCharacter('Ally'), Game::LOCATION_CITY_DOCKS, 1);
+                /** @var Reaction_03040 $reaction */
+                $reaction = $soline->getReactions()[0];
+
+                $moved = new EventCardMoved();
+                $moved->theah = $world->theah;
+                $moved->cardId = $ally->Id;
+                $moved->toLocation = Game::LOCATION_CITY_DOCKS;
+                $reaction->handleEvent($moved);
+
+                Assert::count(0, $world->theah->queuedOfType(EventTransition::class), 'harpooned');
+            },
         ];
     }
 }

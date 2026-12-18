@@ -117,6 +117,16 @@ class Reaction_01066_Test extends TestCase
                 Assert::count(0, $world->theah->queuedEvents, 'used');
             },
 
+            'does not offer when Harpooned' => function () {
+                $world = new TestWorld();
+                [$horatio, $foe, $reaction] = $this->armed($world);
+                $horatio->addCondition(Game::HARPOON_CONDITION);
+
+                $reaction->handleEvent($this->moved($world, $foe->Id, Game::LOCATION_CITY_DOCKS, Game::LOCATION_CITY_FORUM));
+
+                Assert::count(0, $world->theah->queuedEvents, 'harpooned');
+            },
+
             'buttons offer Follow and Pass' => function () {
                 $world = new TestWorld();
                 [, , $reaction] = $this->armed($world);

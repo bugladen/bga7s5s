@@ -46,6 +46,8 @@ class Reaction_01066 extends CardReaction
             $owner = $this->getOwningCharacter($event->theah);
             $character = $event->theah->getCardById($event->cardId);
             if ($event->theah->cardInCity($owner) && 
+                ! $owner->hasCondition(Game::HARPOON_CONDITION) &&
+                ! $owner->hasCondition(Game::SHACKLES_CONDITION) &&
                 $character instanceof Character &&             
                 $character->ControllerId != $owner->ControllerId && 
                 $event->fromLocation == $owner->Location)
@@ -73,6 +75,9 @@ class Reaction_01066 extends CardReaction
             $owner = $this->getOwningCharacter($game->theah);
             $character = $game->theah->getCardById($this->FollowedCharacterId);
 
+            $event = EventFactory::createCardMovingEvent($owner->ControllerId, $owner->Id, $owner->Location, $this->FollowedCharacterLocation, $engage = false, $owner->Id, $this->Id);
+            $game->theah->eventCheck($event);
+
             $game->notify->all("message", clienttranslate('${reaction_inject_code}: ${player_name} used Reaction and followed ${character_inject_code} to ${location_name}.'), [
                 "reaction_inject_code" => $owner->getInjectCode(),
                 "player_name" => $game->getPlayerNameById($owner->ControllerId),
@@ -80,7 +85,6 @@ class Reaction_01066 extends CardReaction
                 "location_name" => $game->translate($this->FollowedCharacterLocation),
             ]);
 
-            $event = EventFactory::createCardMovingEvent($owner->ControllerId, $owner->Id, $owner->Location, $this->FollowedCharacterLocation, $engage = false, $owner->Id, $this->Id);
             $game->theah->queueEvent($event);
 
             $this->setUsed($game->theah, true);

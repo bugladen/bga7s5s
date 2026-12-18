@@ -171,4 +171,5 @@ The card class itself (`_NNNNN extends Character` / `extends Leader`) has no hoo
   - State:      `Bga\Games\SeventhSeaCityOfFiveSails\States\<expansion>`
 - **"Opposing"** means BOTH different controller AND same location. Never roll your own `ControllerId !=` filter.
 - **`TraitNames::$TraitsJson`** (`modules/php/TraitNames.php`) is the canonical Trait list for "Name a Trait" pickers. Add new Traits in alphabetical order when a card introduces one (e.g. Protégé on `_04001`).
+- **Harpoon (`_03064`) / Shackles (`_03066`) swap & move compatibility:** any Character Technique or duel-reachable Reaction that swaps a duel participant or moves a character must follow `.cursor/rules/harpoon-swap-move-compatibility.mdc` (activate-time `eventCheck` on pure swaps/moves; check **both** participants and `eventCheck()` both moves before queueing either on "move both" Techniques like `Technique_03025b`; filter Harpooned/Shackled movers + `eventCheck()` before `setUsed` on pure-move Reactions; preserve non-move effects without false move logs on multi-effect abilities like `Technique_03039`).
 

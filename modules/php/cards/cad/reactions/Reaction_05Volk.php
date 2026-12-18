@@ -63,6 +63,11 @@ class Reaction_05Volk extends CardReaction
             return;
         }
 
+        if ($owner->hasCondition(Game::HARPOON_CONDITION) || $owner->hasCondition(Game::SHACKLES_CONDITION))
+        {
+            return;
+        }
+
         $character = $event->theah->getCardById($event->cardId);
         if (! ($character instanceof Character))
         {
@@ -112,12 +117,6 @@ class Reaction_05Volk extends CardReaction
                 && $destination != $owner->Location
                 && $game->theah->locationInCity($destination))
             {
-                $game->notify->all("message", '${reaction_inject_code}: ${player_name} used Reaction and followed to ${location_name}.', [
-                    "reaction_inject_code" => $owner->getInjectCode(),
-                    "player_name" => $game->getPlayerNameById($owner->ControllerId),
-                    "location_name" => $destination,
-                ]);
-
                 $moveEvent = EventFactory::createCardMovingEvent(
                     $owner->ControllerId,
                     $owner->Id,
@@ -127,6 +126,14 @@ class Reaction_05Volk extends CardReaction
                     $owner->Id,
                     $this->Id
                 );
+                $game->theah->eventCheck($moveEvent);
+
+                $game->notify->all("message", '${reaction_inject_code}: ${player_name} used Reaction and followed to ${location_name}.', [
+                    "reaction_inject_code" => $owner->getInjectCode(),
+                    "player_name" => $game->getPlayerNameById($owner->ControllerId),
+                    "location_name" => $destination,
+                ]);
+
                 $game->theah->queueEvent($moveEvent);
 
                 $this->setUsed($game->theah, true);

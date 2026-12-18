@@ -63,10 +63,22 @@ class _01169 extends Risk
 
             if (! $game->characterIsInDiscardOrLocker($actor))
             {
-                $game->notify->all("message", clienttranslate('${card_inject_code} activates: ${character_name} is wounded and is moved to Home.'), [
-                    "card_inject_code" => $this->getInjectCode(),
-                    "character_name" => $actor->Name,
-                ]);
+                $cannotMove = $actor->hasCondition(Game::HARPOON_CONDITION) || $actor->hasCondition(Game::SHACKLES_CONDITION);
+
+                if ($cannotMove)
+                {
+                    $game->notify->all("message", clienttranslate('${card_inject_code} activates: ${character_name} is wounded (cannot move Home).'), [
+                        "card_inject_code" => $this->getInjectCode(),
+                        "character_name" => $actor->Name,
+                    ]);
+                }
+                else
+                {
+                    $game->notify->all("message", clienttranslate('${card_inject_code} activates: ${character_name} is wounded and is moved to Home.'), [
+                        "card_inject_code" => $this->getInjectCode(),
+                        "character_name" => $actor->Name,
+                    ]);
+                }
     
                 // WHY: abilityId = card Id (Joern / Stranahan). Forced on the Risk class.
                 $woundEvent = EventFactory::createCharacterBeingWoundedEvent(
@@ -78,12 +90,15 @@ class _01169 extends Risk
                 );
                 $event->theah->queueEvent($woundEvent);
 
-                // WHY: LOW_PRIORITY so the MEDIUM wound → destroy chain drains first. Same-priority
-                // FIFO let CardMoving/CardMoved run before CharacterDestroyed; a lethal wound then
-                // briefly parked the corpse at Home, and Friends at Court (_01080) snapshot that.
-                $moveEvent = EventFactory::createCardMovingEvent($actor->ControllerId, $actor->Id, $actor->Location, Game::LOCATION_PLAYER_HOME, true, $this->Id);
-                $moveEvent->priority = Event::LOW_PRIORITY;
-                $event->theah->queueEvent($moveEvent);
+                if (! $cannotMove)
+                {
+                    // WHY: LOW_PRIORITY so the MEDIUM wound → destroy chain drains first. Same-priority
+                    // FIFO let CardMoving/CardMoved run before CharacterDestroyed; a lethal wound then
+                    // briefly parked the corpse at Home, and Friends at Court (_01080) snapshot that.
+                    $moveEvent = EventFactory::createCardMovingEvent($actor->ControllerId, $actor->Id, $actor->Location, Game::LOCATION_PLAYER_HOME, true, $this->Id);
+                    $moveEvent->priority = Event::LOW_PRIORITY;
+                    $event->theah->queueEvent($moveEvent);
+                }
             }
         }
 

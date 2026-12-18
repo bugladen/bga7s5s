@@ -71,6 +71,7 @@ class Reaction_03040 extends CardReaction
         $owner = $this->getOwningCharacter($event->theah);
         if ($owner === null) return;
         if (! $event->theah->cardInCity($owner)) return;
+        if ($owner->hasCondition(Game::HARPOON_CONDITION) || $owner->hasCondition(Game::SHACKLES_CONDITION)) return;
         if ($event->cardId == $owner->Id) return;
         if ($event->toLocation != $owner->Location) return;
 
@@ -108,6 +109,7 @@ class Reaction_03040 extends CardReaction
                     $soline->Id,
                     $this->Id
                 );
+                $game->theah->eventCheck($moveEvent);
                 $game->theah->queueEvent($moveEvent);
 
                 $game->notify->all("message", clienttranslate('${reaction_inject_code}: ${player_name} used Reaction and moved to ${location_name}.'), [

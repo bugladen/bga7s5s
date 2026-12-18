@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Bga\Games\SeventhSeaCityOfFiveSails\Tests\Regression;
 
+use Bga\GameFramework\UserException;
 use Bga\Games\SeventhSeaCityOfFiveSails\Game;
 use Bga\Games\SeventhSeaCityOfFiveSails\States;
 use Bga\Games\SeventhSeaCityOfFiveSails\Tests\Harness\Assert;
@@ -14,6 +15,7 @@ use Bga\Games\SeventhSeaCityOfFiveSails\cards\_7s5s\_01133;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\_7s5s\maneuvers\Maneuver_01133;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\ISorcererAbility;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventCardMoving;
+use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventManeuverActivated;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventResolveManeuver;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventSorcererAbilityPlayed;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventSorcererAbilityStart;
@@ -128,6 +130,35 @@ class Maneuver_01133_Test extends TestCase
                     $threw = true;
                 }
                 Assert::true($threw, 'rejected');
+            },
+
+            'Harpoon on either participant blocks activation in a duel' => function () {
+                $world = new TestWorld();
+                [, $maneuver, $actor, $foe] = $this->duel($world);
+                $world->game->globals->set(Game::IN_DUEL, true);
+
+                $activate = new EventManeuverActivated();
+                $activate->theah = $world->theah;
+                $activate->maneuverId = $maneuver->Id;
+
+                $actor->addCondition(Game::HARPOON_CONDITION);
+                $threwActor = false;
+                try {
+                    $maneuver->eventCheck($activate);
+                } catch (UserException $e) {
+                    $threwActor = true;
+                }
+                Assert::true($threwActor, 'blocked when actor is Harpooned');
+
+                $actor->removeCondition(Game::HARPOON_CONDITION);
+                $foe->addCondition(Game::HARPOON_CONDITION);
+                $threwFoe = false;
+                try {
+                    $maneuver->eventCheck($activate);
+                } catch (UserException $e) {
+                    $threwFoe = true;
+                }
+                Assert::true($threwFoe, 'blocked when adversary is Harpooned');
             },
         ];
     }

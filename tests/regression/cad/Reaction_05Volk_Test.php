@@ -140,6 +140,16 @@ class Reaction_05Volk_Test extends TestCase
 
                 Assert::count(0, $world->theah->queuedEvents, 'used');
             },
+
+            'does not offer when Harpooned' => function () {
+                $world = new TestWorld();
+                [$volk, $foe, $reaction] = $this->armedAt($world, Game::LOCATION_CITY_DOCKS);
+                $volk->addCondition(Game::HARPOON_CONDITION);
+
+                $reaction->handleEvent($this->moved($world, $foe->Id, Game::LOCATION_CITY_DOCKS, Game::LOCATION_CITY_FORUM));
+
+                Assert::count(0, $world->theah->queuedEvents, 'harpooned');
+            },
         ];
     }
 }
