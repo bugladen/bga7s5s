@@ -653,6 +653,9 @@ class States
             // State id stays under RESOLVE_TECHNIQUE_* naming; hub is GENERATE_THREAT.
             const HIGH_DRAMA_CHALLENGE_ACTION_RESOLVE_TECHNIQUE_02055 = 45502055;
             const HIGH_DRAMA_CHALLENGE_ACTION_RESOLVE_TECHNIQUE_03013 = 45503013;
+            // WHY: Angeline relocation copied by Dame of Swords on an accepted Challenge —
+            // queued from EventGenerateChallengeThreat + CHALLENGE_ACCEPTED (hub is GENERATE_THREAT).
+            const HIGH_DRAMA_CHALLENGE_ACTION_RESOLVE_TECHNIQUE_03025B = 45503025;
             const HIGH_DRAMA_CHALLENGE_ACTION_RESOLVE_TECHNIQUE_04001 = 45504001;
                 const HIGH_DRAMA_CHALLENGE_ACTION_RESOLVE_TECHNIQUE_04001_2 = 455040012;
             const HIGH_DRAMA_CHALLENGE_ACTION_RESOLVE_TECHNIQUE_01010 = 45501010;

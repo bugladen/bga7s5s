@@ -14,6 +14,7 @@ use Bga\Games\SeventhSeaCityOfFiveSails\Tests\Harness\TestWorld;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\faf\_03025;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\faf\techniques\Technique_03025b;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventCardMoving;
+use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventGenerateChallengeThreat;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventResolveTechnique;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventTransition;
 
@@ -88,6 +89,67 @@ class Technique_03025b_Test extends TestCase
                 Assert::false($moves[1]->engage, 'she unengaged');
                 Assert::true($moves[0]->batchId !== null, 'adversary batched');
                 Assert::same($moves[0]->batchId, $moves[1]->batchId, 'same batch');
+                Assert::same([null], $world->game->gamestate->transitions, 'bare nextState');
+            },
+
+            // WHY: Dame of Swords (_02055) can copy 03025b on an accepted Challenge
+            // (inDuel=false). Resolve must not queue a transition on 4550; instead
+            // EventGenerateChallengeThreat + CHALLENGE_ACCEPTED queues "03025b" on
+            // GENERATE_THREAT_EVENTS (4580), and actFromTechniqueWithIds uses CHOSEN_TARGET.
+            'challenge copy defers picker to accepted GenerateChallengeThreat and moves via CHOSEN_TARGET' => function () {
+                $world = new TestWorld();
+                $angeline = $world->placeCharacter(new _03025(), Game::LOCATION_CITY_DOCKS, 1);
+                $adversary = $world->placeCharacter(new GenericCharacter('Adversary'), Game::LOCATION_CITY_DOCKS, 2);
+                $world->game->globals->set(Game::IN_DUEL, false);
+                $world->game->globals->set(Game::CHOSEN_TARGET, $adversary->Id);
+                /** @var Technique_03025b $technique */
+                $technique = $angeline->getTechniques()[1];
+
+                // EventResolveTechnique with inDuel=false must not queue a transition
+                $resolve = new EventResolveTechnique();
+                $resolve->theah = $world->theah;
+                $resolve->techniqueId = $technique->Id;
+                $resolve->playerId = 1;
+                $resolve->inDuel = false;
+                $technique->handleEvent($resolve);
+                Assert::count(0, $world->theah->queuedOfType(EventTransition::class), 'no transition on challenge resolve');
+
+                // Preview or unaccepted GenerateChallengeThreat must not queue a transition
+                $world->game->globals->set(Game::CHALLENGE_ACCEPTED, false);
+                $threat = new EventGenerateChallengeThreat();
+                $threat->theah = $world->theah;
+                $threat->techniqueId = $technique->Id;
+                $threat->preview = false;
+                $technique->handleEvent($threat);
+                Assert::count(0, $world->theah->queuedOfType(EventTransition::class), 'no transition when not accepted');
+
+                $world->game->globals->set(Game::CHALLENGE_ACCEPTED, true);
+                $threat->preview = true;
+                $technique->handleEvent($threat);
+                Assert::count(0, $world->theah->queuedOfType(EventTransition::class), 'no transition on preview');
+
+                // Accepted, non-preview GenerateChallengeThreat queues "03025b"
+                $threat->preview = false;
+                $technique->handleEvent($threat);
+                $transitions = $world->theah->queuedOfType(EventTransition::class);
+                Assert::count(1, $transitions, 'picker queued on accepted challenge');
+                Assert::same('03025b', $transitions[0]->transition, 'transition key');
+
+                $args = $technique->getArgsFromTechnique($world->game, States::HIGH_DRAMA_CHALLENGE_ACTION_RESOLVE_TECHNIQUE_03025B, 'x');
+                Assert::true(in_array(Game::LOCATION_CITY_FORUM, $args['locationIds'], true), 'challenge args include city locations');
+
+                $technique->actFromTechniqueWithIds(
+                    $world->game,
+                    States::HIGH_DRAMA_CHALLENGE_ACTION_RESOLVE_TECHNIQUE_03025B,
+                    'x',
+                    [Game::LOCATION_CITY_BAZAAR]
+                );
+                $moves = $world->theah->queuedOfType(EventCardMoving::class);
+                Assert::count(2, $moves, 'both participants moved');
+                Assert::same($adversary->Id, $moves[0]->cardId, 'CHOSEN_TARGET first');
+                Assert::same($angeline->Id, $moves[1]->cardId, 'then actor');
+                Assert::same(Game::LOCATION_CITY_BAZAAR, $moves[0]->toLocation, 'destination');
+                Assert::same($moves[0]->batchId, $moves[1]->batchId, 'shared batch');
                 Assert::same([null], $world->game->gamestate->transitions, 'bare nextState');
             },
         ];

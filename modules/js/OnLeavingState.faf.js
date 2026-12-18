@@ -592,6 +592,14 @@
                 }
             },
 
+            'highDramaChallengeActionResolveTechnique_03025b': () => {
+                if (this.isCurrentPlayerActive()) {
+                    this.resetCityLocations();
+                    this.selectedCityLocations = [];
+                    this.numberOfCityLocationsSelectable = 0;
+                }
+            },
+
             'duelChooseTechnique_03025b': () => {
                 if (this.isCurrentPlayerActive()) {
                     this.resetCityLocations();

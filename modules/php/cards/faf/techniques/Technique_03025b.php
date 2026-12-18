@@ -8,6 +8,7 @@ use Bga\Games\SeventhSeaCityOfFiveSails\EventFactory;
 use Bga\Games\SeventhSeaCityOfFiveSails\Game;
 use Bga\Games\SeventhSeaCityOfFiveSails\States;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\Event;
+use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventGenerateChallengeThreat;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventResolveTechnique;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\Theah;
 
@@ -63,10 +64,32 @@ class Technique_03025b extends Technique
 
         if ($event instanceof EventResolveTechnique && $event->techniqueId == $this->Id)
         {
-            $owner = $this->getOwningCharacter($event->theah);
-            $transitionEvent = EventFactory::createTransitionEvent($event->playerId, $owner->Id, "03025b", $this->Id);
-            $event->theah->queueEvent($transitionEvent);
-            $this->setUsed($event->theah, true);
+            // WHY: Dame of Swords can copy 03025b on a Challenge (inDuel=false).
+            // Defer challenge-time picker to EventGenerateChallengeThreat + CHALLENGE_ACCEPTED
+            // so the transition routes through GENERATE_THREAT_EVENTS (4580), not 4550.
+            if ($event->inDuel)
+            {
+                $owner = $this->getOwningCharacter($event->theah);
+                $transitionEvent = EventFactory::createTransitionEvent($event->playerId, $owner->Id, "03025b", $this->Id);
+                $event->theah->queueEvent($transitionEvent);
+                $this->setUsed($event->theah, true);
+            }
+        }
+
+        if ($event instanceof EventGenerateChallengeThreat && $event->techniqueId == $this->Id)
+        {
+            if (! $event->preview && $event->theah->game->globals->get(Game::CHALLENGE_ACCEPTED, false))
+            {
+                $owner = $this->getOwningCharacter($event->theah);
+                $adversaryId = (int) $event->theah->game->globals->get(Game::CHOSEN_TARGET, 0);
+                $adversary = $adversaryId > 0 ? $event->theah->getCharacterById($adversaryId) : null;
+                if ($owner !== null && $adversary !== null && ! $event->theah->game->characterIsInDiscardOrLocker($adversary))
+                {
+                    $transitionEvent = EventFactory::createTransitionEvent($owner->ControllerId, $owner->Id, "03025b", $this->Id);
+                    $event->theah->queueEvent($transitionEvent);
+                    $this->setUsed($event->theah, true);
+                }
+            }
         }
     }
 
@@ -74,7 +97,8 @@ class Technique_03025b extends Technique
     {
         $args = parent::getArgsFromTechnique($game, $state, $stateName);
 
-        if ($state == States::DUEL_CHOOSE_TECHNIQUE_03025B)
+        if ($state == States::DUEL_CHOOSE_TECHNIQUE_03025B
+            || $state == States::HIGH_DRAMA_CHALLENGE_ACTION_RESOLVE_TECHNIQUE_03025B)
         {
             $args["locationIds"] = array_keys($game->theah->getCityLocations());
         }
@@ -86,7 +110,8 @@ class Technique_03025b extends Technique
     {
         parent::actFromTechniqueWithIds($game, $state, $stateName, $ids);
 
-        if ($state == States::DUEL_CHOOSE_TECHNIQUE_03025B)
+        if ($state == States::DUEL_CHOOSE_TECHNIQUE_03025B
+            || $state == States::HIGH_DRAMA_CHALLENGE_ACTION_RESOLVE_TECHNIQUE_03025B)
         {
             $location = $ids[0];
             if (! array_key_exists($location, $game->theah->getCityLocations()))
@@ -94,9 +119,20 @@ class Technique_03025b extends Technique
                 throw new UserException($game->translate('Invalid location.'));
             }
 
-            $actor = $game->theah->getDuelRoundActor();
-            $adversaryId = $game->theah->getDuelOpponentId($actor->Id);
-            $adversary = $game->theah->getCharacterById($adversaryId);
+            $inDuel = $state == States::DUEL_CHOOSE_TECHNIQUE_03025B;
+            $actor = $inDuel
+                ? $game->theah->getDuelRoundActor()
+                : $this->getOwningCharacter($game->theah);
+            $adversaryId = $inDuel
+                ? ($actor !== null ? $game->theah->getDuelOpponentId($actor->Id) : 0)
+                : (int) $game->globals->get(Game::CHOSEN_TARGET, 0);
+            $adversary = $adversaryId > 0 ? $game->theah->getCharacterById($adversaryId) : null;
+
+            if ($actor === null || $adversary === null)
+            {
+                $game->gamestate->nextState();
+                return;
+            }
 
             $game->notify->all("message", clienttranslate('${player_name} has chosen to move both participants to ${location_name}.'), [
                 "i18n" => ["location_name"],

@@ -1771,6 +1771,9 @@ $machinestates = [
                     // (queued from EventGenerateChallengeThreat when CHALLENGE_ACCEPTED).
                     // Pre-Accept RESOLVE_TECHNIQUE_EVENTS would prompt/sink even on Refuse.
                     "02055" => States::HIGH_DRAMA_CHALLENGE_ACTION_RESOLVE_TECHNIQUE_02055,
+                    // WHY: Angeline relocation copied by Dame of Swords on an accepted Challenge —
+                    // queued from EventGenerateChallengeThreat + CHALLENGE_ACCEPTED.
+                    "03025b" => States::HIGH_DRAMA_CHALLENGE_ACTION_RESOLVE_TECHNIQUE_03025B,
                     // WHY: Benci look/sink/reorder — only after Accept/Intervene
                     // (queued from EventGenerateChallengeThreat when CHALLENGE_ACCEPTED).
                     // Pre-Accept RESOLVE_TECHNIQUE_EVENTS would peek even on Refuse.
