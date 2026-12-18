@@ -40,12 +40,6 @@ class Action_01072 extends CardAction
             $leaders = array_filter($leaders, fn($leader) => $leader->hasTrait("Leader", $owner) && ! $leader->Engaged && $leader->canPressure(Game::STAT_INFLUENCE));
             return count($leaders) > 0;
         }
-        else
-        {
-            //Regression: Remove once all games have started after release date
-            $leader = $theah->getLeaderByPlayerId($playerId);
-            return ! $leader->Engaged && $theah->cardInCity($leader);
-        }
     }
 
     public function getPerformersForAction(int $playerId, Theah $theah): array
@@ -68,11 +62,6 @@ class Action_01072 extends CardAction
             {
                 $leaderId = $game->globals->get(Game::CHOSEN_PERFORMER);
                 $leader = $event->theah->getCharacterById($leaderId);
-            }
-            else
-            {
-                //Regression: Remove once all games have started after release date
-                $leader = $event->theah->getLeaderByPlayerId($event->playerId);
             }
 
             $scheme = $this->getOwningCard($event->theah);
