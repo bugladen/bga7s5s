@@ -23,8 +23,9 @@ class State_highDramaChallengeActionResolveTechnique_04033 extends GameState
             // WHY: Challenge only offers Thrust — Parry has no effect before duel Calculate.
             descriptionMyTurn: clienttranslate('Iago Carlos de Soldano') . clienttranslate(': ${you} must choose +1 Thrust: '),
             transitions: [
-                // WHY: Back to resolve hub — choice must complete before Accept/GenerateThreat.
-                "" => States::HIGH_DRAMA_CHALLENGE_ACTION_RESOLVE_TECHNIQUE_EVENTS,
+                // WHY: Direct Challenge returns to resolve hub; Dame copy post-Accept returns to generateThreat hub.
+                "resolve" => States::HIGH_DRAMA_CHALLENGE_ACTION_RESOLVE_TECHNIQUE_EVENTS,
+                "generateThreat" => States::HIGH_DRAMA_CHALLENGE_ACTION_GENERATE_THREAT_EVENTS,
             ],
         );
     }

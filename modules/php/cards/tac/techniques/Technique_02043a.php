@@ -85,7 +85,8 @@ class Technique_02043a extends Technique
             }
         }
 
-        if ($event instanceof EventResolveTechnique && $event->techniqueId == $this->Id)
+        // WHY: Duel-only Resolve — copies a combat card's maneuver effects, which needs a duel round.
+        if ($event instanceof EventResolveTechnique && $event->techniqueId == $this->Id && $event->inDuel)
         {
             $owner = $this->getOwningCharacter($event->theah);
             if ($owner === null)

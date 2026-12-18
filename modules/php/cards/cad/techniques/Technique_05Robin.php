@@ -6,6 +6,7 @@ use Bga\Games\SeventhSeaCityOfFiveSails\cards\techniques\Technique;
 use Bga\Games\SeventhSeaCityOfFiveSails\Game;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\Event;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventDuelCalculateTechniqueValues;
+use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventGenerateChallengeThreat;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\Theah;
 
 class Technique_05Robin extends Technique
@@ -58,6 +59,19 @@ class Technique_05Robin extends Technique
         parent::handleEvent($event);
 
         // EventTechniqueCanceled handler not needed
+
+        // WHY: Dame of Swords copy on a Challenge. Thrust shows up as threat on a Challenge.
+        if ($event instanceof EventGenerateChallengeThreat && $event->techniqueId == $this->Id
+            && ! $event->theah->game->globals->get(Game::IN_DUEL, false))
+        {
+            $attachment = $this->getOwningCard($event->theah);
+            $event->adversaryThreat += 1;
+            $event->explanations[] = sprintf(
+                "%s: Technique [%s] adds 1 Threat.",
+                $attachment !== null ? $attachment->getInjectCode() : $this->Name,
+                $this->Name
+            );
+        }
 
         if ($event instanceof EventDuelCalculateTechniqueValues && $event->techniqueId == $this->Id)
         {

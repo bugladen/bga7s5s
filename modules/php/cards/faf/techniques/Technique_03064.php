@@ -8,7 +8,10 @@ use Bga\Games\SeventhSeaCityOfFiveSails\cards\techniques\Technique;
 use Bga\Games\SeventhSeaCityOfFiveSails\EventFactory;
 use Bga\Games\SeventhSeaCityOfFiveSails\Game;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\Event;
+use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventChallengeRejected;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventDuelEnd;
+use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventDuelNewRound;
+use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventGenerateChallengeThreat;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventResolveTechnique;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventTechniqueCanceled;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\Theah;
@@ -59,9 +62,17 @@ class Technique_03064 extends Technique
 
     public function handleEvent(Event $event)
     {
+        // WHY: Temporary copy (Dame of Swords) must stay attached until EventDuelEnd
+        // when Harpoon is active — Technique::handleEvent removes temporary copies on
+        // the controller's EventDuelNewRound, which would strand -1 Finesse & HARPOON_CONDITION.
+        if ($event instanceof EventDuelNewRound && $this->IsTemporaryCopy && $this->AffectedCharacterId > 0)
+        {
+            return;
+        }
+
         parent::handleEvent($event);
 
-        if ($event instanceof EventResolveTechnique && $event->techniqueId == $this->Id)
+        if ($event instanceof EventResolveTechnique && $event->techniqueId == $this->Id && $event->inDuel)
         {
             $attachment = $this->getOwningCard($event->theah);
             $adversary = $event->theah->getDuelRoundOpponent();
@@ -70,15 +81,36 @@ class Technique_03064 extends Technique
                 return;
             }
 
-            $engageEvent = EventFactory::createCardEngagedEvent(
-                $event->playerId,
-                $attachment->Id,
-                $attachment->Id,
-                $this->Id
-            );
-            $event->theah->queueEvent($engageEvent);
+            // WHY: "Engage this card" is the cost left of •. Dame/effects-only copies
+            // live on the host Character and skip the cost.
+            if (! $this->IsTemporaryCopy && ! $this->IsEffectsOnlyCopy)
+            {
+                $engageEvent = EventFactory::createCardEngagedEvent(
+                    $event->playerId,
+                    $attachment->Id,
+                    $attachment->Id,
+                    $this->Id
+                );
+                $event->theah->queueEvent($engageEvent);
+            }
 
             $this->applyHarpoon($event->theah, $adversary, $attachment);
+        }
+
+        // WHY: Dame of Swords copying Harpoon on an accepted Challenge applies the
+        // Harpoon effect post-Accept at 4580 (skipping Gambling + Engage cost) so
+        // the adversary enters the duel with -1 Finesse, no swap, and no move.
+        if ($event instanceof EventGenerateChallengeThreat && $event->techniqueId == $this->Id)
+        {
+            if (! $event->preview && $event->theah->game->globals->get(Game::CHALLENGE_ACCEPTED, false))
+            {
+                $source = $this->getOwningCard($event->theah);
+                $adversary = $event->theah->getCharacterById($event->adversaryId);
+                if ($source !== null && $adversary !== null)
+                {
+                    $this->applyHarpoon($event->theah, $adversary, $source);
+                }
+            }
         }
 
         if ($event instanceof EventTechniqueCanceled && $event->techniqueId == $this->Id)
@@ -86,7 +118,8 @@ class Technique_03064 extends Technique
             $this->clearHarpoon($event->theah);
         }
 
-        if ($event instanceof EventDuelEnd && $this->AffectedCharacterId > 0)
+        if (($event instanceof EventDuelEnd || $event instanceof EventChallengeRejected)
+            && $this->AffectedCharacterId > 0)
         {
             $this->clearHarpoon($event->theah);
         }

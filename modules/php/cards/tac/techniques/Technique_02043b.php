@@ -8,6 +8,7 @@ use Bga\Games\SeventhSeaCityOfFiveSails\EventFactory;
 use Bga\Games\SeventhSeaCityOfFiveSails\Game;
 use Bga\Games\SeventhSeaCityOfFiveSails\States;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\Event;
+use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventGenerateChallengeThreat;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventResolveTechnique;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\Theah;
 
@@ -26,14 +27,13 @@ class Technique_02043b extends Technique
             return false;
         }
 
-        $inDuel = $theah->game->globals->get(Game::IN_DUEL, false);
-        if (! $inDuel)
-        {
-            return false;
-        }
+        // WHY: Usable both on Challenge and in Duel whenever your discard has a Flourish.
+        return $this->hasFlourishesInDiscard($theah, $playerId);
+    }
 
-        $flourishes = $this->getFlourishesInDiscard($theah, $playerId);
-        return count($flourishes) > 0;
+    public function hasFlourishesInDiscard(Theah $theah, int $playerId): bool
+    {
+        return count($this->getFlourishesInDiscard($theah, $playerId)) > 0;
     }
 
     public function handleEvent(Event $event)
@@ -42,11 +42,29 @@ class Technique_02043b extends Technique
 
         // EventTechniqueCanceled handler not needed
 
-        if ($event instanceof EventResolveTechnique && $event->techniqueId == $this->Id)
+        if ($event instanceof EventResolveTechnique && $event->techniqueId == $this->Id && $event->inDuel)
         {
             $owner = $this->getOwningCard($event->theah);
-            $transitionEvent = EventFactory::createTechniqueTransitionEvent($owner->ControllerId, $owner->Id, "02043b", $this->Id);
-            $event->theah->queueEvent($transitionEvent);
+            if ($owner !== null && $this->hasFlourishesInDiscard($event->theah, $owner->ControllerId))
+            {
+                $transitionEvent = EventFactory::createTechniqueTransitionEvent($owner->ControllerId, $owner->Id, "02043b", $this->Id);
+                $event->theah->queueEvent($transitionEvent);
+            }
+        }
+
+        // WHY: On a Challenge (direct or copied by Dame of Swords), placing a Flourish
+        // on top of the deck is an effect — defer until Accept/Intervene at 4580.
+        if ($event instanceof EventGenerateChallengeThreat && $event->techniqueId == $this->Id)
+        {
+            if (! $event->preview && $event->theah->game->globals->get(Game::CHALLENGE_ACCEPTED, false))
+            {
+                $owner = $this->getOwningCard($event->theah);
+                if ($owner !== null && $this->hasFlourishesInDiscard($event->theah, $owner->ControllerId))
+                {
+                    $transitionEvent = EventFactory::createTechniqueTransitionEvent($owner->ControllerId, $owner->Id, "02043b", $this->Id);
+                    $event->theah->queueEvent($transitionEvent);
+                }
+            }
         }
     }
 
@@ -54,7 +72,8 @@ class Technique_02043b extends Technique
     {
         $args = parent::getArgsFromTechnique($game, $state, $stateName);
 
-        if ($state == States::DUEL_CHOOSE_TECHNIQUE_02043b)
+        if ($state == States::DUEL_CHOOSE_TECHNIQUE_02043b
+            || $state == States::HIGH_DRAMA_CHALLENGE_ACTION_RESOLVE_TECHNIQUE_02043b)
         {
             $owner = $this->getOwningCharacter($game->theah);
             $flourishes = $this->getFlourishesInDiscard($game->theah, $owner->ControllerId);
@@ -68,7 +87,8 @@ class Technique_02043b extends Technique
     {
         parent::actFromTechniqueWithId($game, $state, $stateName, $id);
 
-        if ($state == States::DUEL_CHOOSE_TECHNIQUE_02043b)
+        if ($state == States::DUEL_CHOOSE_TECHNIQUE_02043b
+            || $state == States::HIGH_DRAMA_CHALLENGE_ACTION_RESOLVE_TECHNIQUE_02043b)
         {
             $owner = $this->getOwningCharacter($game->theah);
             $flourishes = $this->getFlourishesInDiscard($game->theah, $owner->ControllerId);

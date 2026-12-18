@@ -78,7 +78,8 @@ class Technique_05Cooper41 extends Technique
 
         // EventTechniqueCanceled handler not needed
 
-        if ($event instanceof EventResolveTechnique && $event->techniqueId == $this->Id)
+        // WHY: Duel-only transition — Dame of Swords copies on Challenge run with inDuel=false at 4580.
+        if ($event instanceof EventResolveTechnique && $event->techniqueId == $this->Id && $event->inDuel)
         {
             $owner = $this->getOwningCard($event->theah);
             // WHY: createTechniqueTransitionEvent (HIGHEST_PRIORITY) so the Red Hand

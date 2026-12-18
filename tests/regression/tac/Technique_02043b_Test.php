@@ -16,6 +16,7 @@ use Bga\Games\SeventhSeaCityOfFiveSails\cards\tac\techniques\Technique_02043b;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\techniques\Technique;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventCardAddedToFactionDeck;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventCardRemovedFromPlayerDiscardPile;
+use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventGenerateChallengeThreat;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventResolveTechnique;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventTransition;
 
@@ -46,20 +47,21 @@ class Technique_02043b_Test extends TestCase
             },
 
             'state constant registered' => function () {
-                Assert::same(521020432, States::DUEL_CHOOSE_TECHNIQUE_02043b, 'chooser');
+                Assert::same(521020432, States::DUEL_CHOOSE_TECHNIQUE_02043b, 'duel chooser');
+                Assert::same(455020432, States::HIGH_DRAMA_CHALLENGE_ACTION_RESOLVE_TECHNIQUE_02043b, 'challenge chooser');
             },
 
-            'available in a duel when a Flourish is in your discard' => function () {
+            'available in a duel and on a challenge when a Flourish is in your discard' => function () {
                 $world = new TestWorld();
                 [, $technique] = $this->scene($world);
                 Assert::false($technique->isAvailableToPlayer(1, $world->theah), 'empty discard');
 
                 $flourish = $world->placeCard(new _02041(), $world->game->getPlayerDiscardDeckName(1), 1);
                 Assert::true($flourish->hasTrait('Flourish'), 'trait');
-                Assert::true($technique->isAvailableToPlayer(1, $world->theah), 'has flourish');
+                Assert::true($technique->isAvailableToPlayer(1, $world->theah), 'has flourish in duel');
 
                 $world->game->globals->set(Game::IN_DUEL, false);
-                Assert::false($technique->isAvailableToPlayer(1, $world->theah), 'outside duel');
+                Assert::true($technique->isAvailableToPlayer(1, $world->theah), 'has flourish on challenge');
             },
 
             'a non-Flourish in discard does not make the technique available' => function () {
@@ -70,9 +72,10 @@ class Technique_02043b_Test extends TestCase
                 Assert::false($technique->isAvailableToPlayer(1, $world->theah), 'no flourish');
             },
 
-            'resolve opens the discard chooser' => function () {
+            'resolve opens the discard chooser when a Flourish is in discard' => function () {
                 $world = new TestWorld();
                 [$twins, $technique] = $this->scene($world);
+                $world->placeCard(new _02041(), $world->game->getPlayerDiscardDeckName(1), 1);
 
                 $event = new EventResolveTechnique();
                 $event->techniqueId = $technique->Id;
@@ -84,6 +87,66 @@ class Technique_02043b_Test extends TestCase
                 Assert::same('02043b', $transitions[0]->transition, 'name');
                 Assert::same($twins->Id, $transitions[0]->sourceId, 'source');
                 Assert::same($technique->Id, $transitions[0]->internalId, 'id');
+            },
+
+            'challenge opens the discard chooser post-Accept only, and places the chosen Flourish on top' => function () {
+                $world = new TestWorld();
+                [$twins, $technique] = $this->scene($world);
+                $world->game->globals->set(Game::IN_DUEL, false);
+                $flourish = $world->placeCard(new _02041(), $world->game->getPlayerDiscardDeckName(1), 1);
+
+                // Pre-Accept resolve does not open chooser
+                $resolve = new EventResolveTechnique();
+                $resolve->techniqueId = $technique->Id;
+                $resolve->inDuel = false;
+                $resolve->theah = $world->theah;
+                $technique->handleEvent($resolve);
+                Assert::count(0, $world->theah->queuedOfType(EventTransition::class), 'pre-accept');
+
+                // Refuse and preview do not open chooser
+                $world->game->globals->set(Game::CHALLENGE_ACCEPTED, false);
+                $refuse = new EventGenerateChallengeThreat();
+                $refuse->techniqueId = $technique->Id;
+                $refuse->preview = false;
+                $refuse->theah = $world->theah;
+                $technique->handleEvent($refuse);
+                Assert::count(0, $world->theah->queuedOfType(EventTransition::class), 'refuse');
+
+                $world->game->globals->set(Game::CHALLENGE_ACCEPTED, true);
+                $preview = new EventGenerateChallengeThreat();
+                $preview->techniqueId = $technique->Id;
+                $preview->preview = true;
+                $preview->theah = $world->theah;
+                $technique->handleEvent($preview);
+                Assert::count(0, $world->theah->queuedOfType(EventTransition::class), 'preview');
+
+                // Post-Accept non-preview opens chooser at 4580
+                $accept = new EventGenerateChallengeThreat();
+                $accept->techniqueId = $technique->Id;
+                $accept->preview = false;
+                $accept->theah = $world->theah;
+                $technique->handleEvent($accept);
+                $transitions = $world->theah->queuedOfType(EventTransition::class);
+                Assert::count(1, $transitions, 'post-accept chooser');
+                Assert::same('02043b', $transitions[0]->transition, 'transition');
+
+                $args = $technique->getArgsFromTechnique(
+                    $world->game,
+                    States::HIGH_DRAMA_CHALLENGE_ACTION_RESOLVE_TECHNIQUE_02043b,
+                    'highDramaChallengeActionResolveTechnique_02043b'
+                );
+                Assert::count(1, $args['cards'], 'challenge args list flourish');
+                Assert::same($flourish->Id, $args['cards'][0]['id'], 'flourish id');
+
+                $technique->actFromTechniqueWithId(
+                    $world->game,
+                    States::HIGH_DRAMA_CHALLENGE_ACTION_RESOLVE_TECHNIQUE_02043b,
+                    'highDramaChallengeActionResolveTechnique_02043b',
+                    $flourish->Id
+                );
+                Assert::count(1, $world->theah->queuedOfType(EventCardRemovedFromPlayerDiscardPile::class), 'removed');
+                Assert::count(1, $world->theah->queuedOfType(EventCardAddedToFactionDeck::class), 'added to top');
+                Assert::same([null], $world->game->gamestate->transitions, 'returns to 4580');
             },
 
             'args list Flourishes in your discard' => function () {

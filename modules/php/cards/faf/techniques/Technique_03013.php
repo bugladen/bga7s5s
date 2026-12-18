@@ -186,7 +186,15 @@ class Technique_03013 extends Technique
                 $game->updateCardObjectInDb($target);
             }
 
-            $game->gamestate->nextState();
+            if ($state == States::HIGH_DRAMA_CHALLENGE_ACTION_RESOLVE_TECHNIQUE_03013)
+            {
+                $next = $game->globals->get(Game::CHALLENGE_ACCEPTED, false) ? "generateThreat" : "resolve";
+                $game->gamestate->nextState($next);
+            }
+            else
+            {
+                $game->gamestate->nextState();
+            }
         }
     }
 }

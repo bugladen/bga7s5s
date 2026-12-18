@@ -254,7 +254,15 @@ class Technique_04033 extends Technique
                 ]);
             }
 
-            $game->gamestate->nextState();
+            if ($state == States::HIGH_DRAMA_CHALLENGE_ACTION_RESOLVE_TECHNIQUE_04033)
+            {
+                $next = $game->globals->get(Game::CHALLENGE_ACCEPTED, false) ? "generateThreat" : "resolve";
+                $game->gamestate->nextState($next);
+            }
+            else
+            {
+                $game->gamestate->nextState();
+            }
             return;
         }
 

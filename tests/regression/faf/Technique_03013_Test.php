@@ -103,7 +103,7 @@ class Technique_03013_Test extends TestCase
                 $swapped = $world->theah->queuedOfType(EventChallengerSwapped::class)[0];
                 Assert::same($daniella->Id, $swapped->oldChallengerId, 'old');
                 Assert::same($hunter->Id, $swapped->newChallengerId, 'new');
-                Assert::same([null], $world->game->gamestate->transitions, 'bare nextState');
+                Assert::same(['resolve'], $world->game->gamestate->transitions, 'resolve nextState');
 
                 $threat = new EventGenerateChallengeThreat();
                 $threat->theah = $world->theah;

@@ -29,21 +29,21 @@ class Technique_04013 extends Technique
             return false;
         }
 
-        if (! $theah->game->globals->get(Game::IN_DUEL, false))
-        {
-            return false;
-        }
-
         $owner = $this->getOwningCharacter($theah);
         if ($owner === null || $playerId != $owner->ControllerId)
         {
             return false;
         }
 
-        $actor = $theah->getDuelRoundActor();
-        if ($actor === null || $actor->Id !== $owner->Id)
+        // WHY: Challenge activation has no duel round actor — only gate actor==owner
+        // when IN_DUEL (05GaryFlipped / 04033 shape).
+        if ($theah->game->globals->get(Game::IN_DUEL, false))
         {
-            return false;
+            $actor = $theah->getDuelRoundActor();
+            if ($actor === null || $actor->Id !== $owner->Id)
+            {
+                return false;
+            }
         }
 
         return count($this->getDestroyableAttachments($theah, $owner)) > 0;
@@ -55,7 +55,13 @@ class Technique_04013 extends Technique
 
         // EventTechniqueCanceled handler not needed
 
-        if ($event instanceof EventResolveTechnique && $event->techniqueId == $this->Id)
+        // WHY: "Destroy an attachment equipped to Tomas" is the cost left of •.
+        // Direct use pays it in Resolve (duel at 5200 or challenge pre-Accept at 4550);
+        // Dame/effects-only copies skip the cost and still get +2 Thrust / +2 Threat.
+        if ($event instanceof EventResolveTechnique
+            && $event->techniqueId == $this->Id
+            && ! $this->IsTemporaryCopy
+            && ! $this->IsEffectsOnlyCopy)
         {
             $owner = $this->getOwningCard($event->theah);
             $transitionEvent = EventFactory::createTechniqueTransitionEvent($owner->ControllerId, $owner->Id, "04013", $this->Id);
@@ -94,7 +100,8 @@ class Technique_04013 extends Technique
     {
         $args = parent::getArgsFromTechnique($game, $state, $stateName);
 
-        if ($state == States::DUEL_CHOOSE_TECHNIQUE_04013)
+        if ($state == States::DUEL_CHOOSE_TECHNIQUE_04013
+            || $state == States::HIGH_DRAMA_CHALLENGE_ACTION_RESOLVE_TECHNIQUE_04013)
         {
             $owner = $this->getOwningCharacter($game->theah);
             $attachments = $owner !== null ? $this->getDestroyableAttachments($game->theah, $owner) : [];
@@ -111,7 +118,8 @@ class Technique_04013 extends Technique
     {
         parent::actFromTechniqueWithId($game, $state, $stateName, $id);
 
-        if ($state == States::DUEL_CHOOSE_TECHNIQUE_04013)
+        if ($state == States::DUEL_CHOOSE_TECHNIQUE_04013
+            || $state == States::HIGH_DRAMA_CHALLENGE_ACTION_RESOLVE_TECHNIQUE_04013)
         {
             $owner = $this->getOwningCharacter($game->theah);
             if ($owner === null || ! in_array($id, $owner->Attachments))

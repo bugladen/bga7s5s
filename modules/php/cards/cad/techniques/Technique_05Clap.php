@@ -74,23 +74,28 @@ class Technique_05Clap extends Technique
 
         if ($event instanceof EventResolveTechnique && $event->techniqueId == $this->Id)
         {
-            $attachment = $this->getOwningAttachment($event->theah);
             $owner = $this->getOwningCharacter($event->theah);
-            if ($attachment === null || $owner === null || ! $attachment->isAttached())
+            $source = $this->IsTemporaryCopy ? $owner : $this->getOwningAttachment($event->theah);
+            if ($source === null || $owner === null || (! $this->IsTemporaryCopy && ! $source->isAttached()))
             {
                 return;
             }
 
             // WHY: Cost left of • — wound equipped character always, even on challenge
             // Resolve before Accept (cost must be paid; GaryFlipped destroy-cost shape).
-            $selfWound = EventFactory::createCharacterBeingWoundedEvent(
-                $owner->Id,
-                $attachment->Id,
-                1,
-                $attachment->getInjectCode(),
-                $this->Id
-            );
-            $event->theah->queueEvent($selfWound);
+            // WHY skip self-wound on IsTemporaryCopy: Dame of Swords copies effects only,
+            // not costs left of • (and OwnerId is the character, not the attachment).
+            if (! $this->IsTemporaryCopy)
+            {
+                $selfWound = EventFactory::createCharacterBeingWoundedEvent(
+                    $owner->Id,
+                    $source->Id,
+                    1,
+                    $source->getInjectCode(),
+                    $this->Id
+                );
+                $event->theah->queueEvent($selfWound);
+            }
 
             // WHY: Effect right of • — adversary wound in duel fires immediately.
             // Challenge path defers to EventGenerateChallengeThreat (Accept-gated below).
@@ -101,9 +106,9 @@ class Technique_05Clap extends Technique
                 {
                     $adversaryWound = EventFactory::createCharacterBeingWoundedEvent(
                         $adversary->Id,
-                        $attachment->Id,
+                        $source->Id,
                         1,
-                        $attachment->getInjectCode(),
+                        $source->getInjectCode(),
                         $this->Id
                     );
                     $event->theah->queueEvent($adversaryWound);
@@ -119,8 +124,10 @@ class Technique_05Clap extends Technique
             if (! $event->preview
                 && $event->theah->game->globals->get(Game::CHALLENGE_ACCEPTED, false))
             {
-                $attachment = $this->getOwningAttachment($event->theah);
-                if ($attachment !== null)
+                $source = $this->IsTemporaryCopy
+                    ? $this->getOwningCharacter($event->theah)
+                    : $this->getOwningAttachment($event->theah);
+                if ($source !== null)
                 {
                     $adversaryId = $event->adversaryId;
                     if (! $adversaryId)
@@ -132,9 +139,9 @@ class Technique_05Clap extends Technique
                     {
                         $adversaryWound = EventFactory::createCharacterBeingWoundedEvent(
                             $adversaryId,
-                            $attachment->Id,
+                            $source->Id,
                             1,
-                            $attachment->getInjectCode(),
+                            $source->getInjectCode(),
                             $this->Id
                         );
                         $event->theah->queueEvent($adversaryWound);

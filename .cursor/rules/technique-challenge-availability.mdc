@@ -37,8 +37,9 @@ These override Group 2 when present:
 | Reason | Examples |
 |---|---|
 | **Gambling Technique** | Needs `DUEL_GAMBLED` / in-duel gamble |
-| Combat-card value cost left of `•` | −1 Thrust / −1 Riposte / −2 Thrust mins, "combat card is a Sorcery" |
-| Card text forbids challenge timing | e.g. Bastien: "Issuing a challenge is not a round of a duel" |
+| Reduces Parry, Thrust, or Riposte as a cost (left of `•`) | Any −Parry / −Thrust / −Riposte left of `•` (`01050`, `01093`, `01101`, `03039`) — **cannot be used on a challenge** (directly or via Dame) |
+| Combat-card-only condition | "combat card is a Sorcery", "After performing a Maneuver" (`02003`, `02043a`, `03004`) |
+| Card text forbids challenge timing | e.g. Bastien: "Issuing a challenge is not a round of a duel", "at the end of your round" (`01036`, `01063`, `01096`, `04016`) |
 | Pure Parry/Riposte with no challenge payoff **and** no deferred/Accept-gated effect | Challenge offer is useless; prefer duel-only unless there is a real challenge effect |
 
 Parry/Riposte-only **with** a deferred or Accept-gated adversary effect (discard, arm next round, etc.) still follows Group 1/2 for the adversary word; Parry itself stays `EventDuelCalculateTechniqueValues`-only.
@@ -50,8 +51,26 @@ Parry/Riposte-only **with** a deferred or Accept-gated adversary effect (discard
 3. Interactive choosers — challenge `GameState` under `HIGH_DRAMA_CHALLENGE_ACTION_GENERATE_THREAT_EVENTS` (or Resolve hub only when pre-Accept cost is intentional); `States.php` + `states.inc.php` + JS `OnUpdateActionButtons` / `OnEnteringState`.
 4. Regression — assert available with `IN_DUEL=false` + `CHOSEN_TARGET` set; assert Refuse does not queue Accept-gated effects.
 
+## Dame of Swords (`Technique_02055`) compatibility checklist
+
+Every new `Technique` can be copied by **Dame of Swords** (`_02055`) in a Duel **and** on an accepted Challenge (cloned onto the host `Character` with `$copy->IsTemporaryCopy = true`, skipping `isAvailableToPlayer`). On a Challenge, Dame runs post-Accept at state `4580` (`HIGH_DRAMA_CHALLENGE_ACTION_GENERATE_THREAT_EVENTS`) and queues:
+1. `EventTechniqueActivated` (`copied = true`)
+2. `EventResolveTechnique` (`inDuel = false`, `adversaryId = CHOSEN_TARGET`)
+3. `EventGenerateChallengeThreat` (`skipBaseStatThreat = true`, seeded totals) — **no** `EventDuelCalculateTechniqueValues`.
+
+Check all of the following when writing a new Technique:
+
+1. **Skip costs left of `•` on copies** — Dame copies **effects only** (never prerequisites like Gambling or costs left of `•` like Engage, self-wound, unequip, or destroy attachment). Guard cost execution with `if (! $this->IsTemporaryCopy && ! $this->IsEffectsOnlyCopy)` (`Technique_03064`, `Technique_04013`, `Technique_05Clap`, `Technique_05Pocketknife`).
+2. **Enforce effect conditions inside the handler** — Because copies bypass `isAvailableToPlayer`, printed effect conditions ("if the adversary is wounded / Sorcerer / Thug / only enemy at location") must be checked inside `EventGenerateChallengeThreat` and `EventDuelCalculateTechniqueValues`, not only in `isAvailableToPlayer` (`Technique_01066`, `Technique_02023`, `Technique_03002`, `Technique_03018`).
+3. **Wire Challenge effects in `EventGenerateChallengeThreat`** — `+Thrust` becomes `$event->adversaryThreat += N`; Accept-only effects (wounds, Lethal, conditions, pickers) must check `! $event->preview && $event->theah->game->globals->get(Game::CHALLENGE_ACCEPTED, false)` and register their Challenge state on `4580` (`Technique_02043b`, `Technique_03025b`, `Technique_03064`).
+4. **Never crash at `4580` on `EventResolveTechnique`** — Gate duel-only transitions on `$event->inDuel`, and never call `getDuelRoundOpponent()` / `getDuelOpponentId()` when `! $event->inDuel` (use `$event->adversaryId` / `Game::CHOSEN_TARGET`). If a state is shared between `4550` (direct) and `4580` (Dame copy), route `nextState` via `CHALLENGE_ACCEPTED ? "generateThreat" : "resolve"` (`01067`, `03013`, `04033`, `05GaryFlipped`).
+5. **Attachment techniques copied onto a `Character`** — When `$this->IsTemporaryCopy` is true, `$this->getOwningCard()` is the host `Character` (not an `Attachment`) and `$this->getOwningAttachment()` returns `null`. Use `$this->IsTemporaryCopy ? $owner : $this->getOwningAttachment($theah)` and never unequip/engage the host (`Technique_05Clap`, `Technique_05Pocketknife`, `Technique_03064`).
+6. **Effects lasting "for the remainder of the duel"** — `Technique::handleEvent` strips temporary copies on the controller's `EventDuelNewRound`. If a copied technique owns a duel-long cleanup in `EventDuelEnd`, return early on `EventDuelNewRound` while active when `$this->IsTemporaryCopy` so `EventDuelEnd` still clears it (`Technique_03064`).
+7. **Update Dame's Challenge filter** — If the new technique cannot be used on a Challenge (reduces Parry/Thrust/Riposte as a cost left of `•`, "at the end of your round", combat-card-only, Parry/Riposte-only, or duel-only interaction), add its `ClassId` to `Technique_02055::CHALLENGE_EXCLUDED_TECHNIQUES`.
+
 ## References
 
-- Journal: `.cursor/journal/2026-12-15-06-adversary-technique-inventory.md`
+- Journal: `.cursor/journal/2026-12-15-06-adversary-technique-inventory.md`, `.cursor/journal/2026-12-18-02-dame-copy-gaps-p1-p2.md`
 - Canon challenge shapes: `Technique_04017`, `Technique_02026a/b`, `Technique_01090`, `Technique_01186`, `Technique_01204`
+- Dame copy shapes: `Technique_02043b`, `Technique_03025b`, `Technique_03064`, `Technique_04013`, `Technique_05Clap`, `Technique_05Pocketknife`
 - Group 1 examples: `Technique_02023`, `Technique_05Bogeyman`, `Technique_03018`

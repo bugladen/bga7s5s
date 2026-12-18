@@ -64,7 +64,8 @@ class Technique_05DabneyUS01 extends Technique
     {
         parent::handleEvent($event);
 
-        if ($event instanceof EventResolveTechnique && $event->techniqueId == $this->Id)
+        // WHY: Duel-only transition — Dame of Swords copies on Challenge run with inDuel=false at 4580.
+        if ($event instanceof EventResolveTechnique && $event->techniqueId == $this->Id && $event->inDuel)
         {
             $owner = $this->getOwningCharacter($event->theah);
             if ($owner === null)

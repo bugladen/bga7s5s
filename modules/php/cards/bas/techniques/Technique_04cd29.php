@@ -7,6 +7,7 @@ use Bga\Games\SeventhSeaCityOfFiveSails\EventFactory;
 use Bga\Games\SeventhSeaCityOfFiveSails\Game;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\Event;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventDuelCalculateTechniqueValues;
+use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventGenerateChallengeThreat;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\Theah;
 
 class Technique_04cd29 extends Technique
@@ -62,6 +63,26 @@ class Technique_04cd29 extends Technique
         parent::handleEvent($event);
 
         // EventTechniqueCanceled handler not needed
+
+        // WHY: Dame of Swords copy on a Challenge. The wound is an effect, so it waits for Accept
+        // (Refuse must not wound). Copies do not set Used, since the copy is sunk anyway.
+        if ($event instanceof EventGenerateChallengeThreat && $event->techniqueId == $this->Id
+            && ! $event->preview && ! $event->theah->game->globals->get(Game::IN_DUEL, false)
+            && $event->theah->game->globals->get(Game::CHALLENGE_ACCEPTED, false))
+        {
+            $owner = $this->getOwningCharacter($event->theah);
+            $adversary = $event->adversaryId ? $event->theah->getCharacterById($event->adversaryId) : null;
+            if ($owner !== null && $adversary !== null && $adversary->ModifiedFinesse < $owner->ModifiedFinesse)
+            {
+                $event->theah->queueEvent(EventFactory::createCharacterBeingWoundedEvent(
+                    $adversary->Id,
+                    $owner->Id,
+                    1,
+                    $owner->getInjectCode(),
+                    $this->Id
+                ));
+            }
+        }
 
         if ($event instanceof EventDuelCalculateTechniqueValues && $event->techniqueId == $this->Id)
         {

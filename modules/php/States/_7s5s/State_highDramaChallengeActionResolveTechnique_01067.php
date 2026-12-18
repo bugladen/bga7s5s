@@ -22,7 +22,8 @@ class State_highDramaChallengeActionResolveTechnique_01067 extends GameState
             description: clienttranslate('${actplayer} is choosing options to perform an Action.'),
             descriptionMyTurn: clienttranslate('Jean Urbain') . clienttranslate(': ${you} must choose +1 Thrust or +1 Riposte:'),
             transitions: [
-                "" => States::HIGH_DRAMA_CHALLENGE_ACTION_RESOLVE_TECHNIQUE_EVENTS,
+                "resolve" => States::HIGH_DRAMA_CHALLENGE_ACTION_RESOLVE_TECHNIQUE_EVENTS,
+                "generateThreat" => States::HIGH_DRAMA_CHALLENGE_ACTION_GENERATE_THREAT_EVENTS,
             ],
             updateGameProgression: false,
             initialPrivate: null,
@@ -42,7 +43,7 @@ class State_highDramaChallengeActionResolveTechnique_01067 extends GameState
 
     public function zombie(int $playerId): void
     {
-        // WHY: Sole "" transition — bare nextState() (empty-transition rule).
-        $this->game->gamestate->nextState();
+        $next = $this->game->globals->get(Game::CHALLENGE_ACCEPTED, false) ? "generateThreat" : "resolve";
+        $this->game->gamestate->nextState($next);
     }
 }

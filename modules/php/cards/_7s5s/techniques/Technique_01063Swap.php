@@ -65,14 +65,19 @@ class Technique_01063Swap extends Technique
     {
         parent::handleEvent($event);
 
-        if ($event instanceof EventResolveTechnique && $event->techniqueId == $this->Id)
+        // WHY: Direct Challenge use (inDuel=false, "01063" registered on the Challenge hub) still
+        // picks. A Dame of Swords copy has no picker on a Challenge, so skip it for copies there.
+        if ($event instanceof EventResolveTechnique && $event->techniqueId == $this->Id
+            && (! $this->IsTemporaryCopy || $event->inDuel))
         {
             $owner = $this->getOwningCharacter($event->theah);
             $transition = EventFactory::createTechniqueTransitionEvent($owner->ControllerId, $owner->Id, "01063", $this->Id);
             $event->theah->queueEvent($transition);
         }
 
-        if ($event instanceof EventGenerateChallengeThreat && $event->techniqueId == $this->Id)
+        // WHY: Copies never swap. The clone inherits the original's swapId, which is only set by the
+        // direct Challenge picker, so a copy would redirect the challenger to a stale character.
+        if ($event instanceof EventGenerateChallengeThreat && $event->techniqueId == $this->Id && ! $this->IsTemporaryCopy)
         {
             //If not in a duel, this will only happen during a duel challenge, so player is the challenger
             $game = $event->theah->game;

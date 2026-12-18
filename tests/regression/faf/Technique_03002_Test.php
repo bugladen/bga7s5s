@@ -70,16 +70,22 @@ class Technique_03002_Test extends TestCase
 
             // WHY: The wound check is availability only. Calculate still grants Lethal
             // when this technique id matches, even if the adversary was healed since.
-            'calculate grants Lethal to the adversary side' => function () {
+            // WHY: "If the adversary is wounded, Gain Lethal" is an effect condition. Dame of Swords
+            // copies skip isAvailableToPlayer, so the Calculate branch must check it too.
+            'calculate grants Lethal to the adversary side only when the adversary is wounded' => function () {
                 $world = new TestWorld();
                 [$aja, $technique, $adversary] = $this->scene($world);
-                $adversary->Wounds = 0;
                 $event = new EventDuelCalculateTechniqueValues();
                 $event->techniqueId = $technique->Id;
                 $event->actorId = $aja->Id;
                 $event->theah = $world->theah;
-                $technique->handleEvent($event);
 
+                $adversary->Wounds = 0;
+                $technique->handleEvent($event);
+                Assert::count(0, $world->theah->queuedOfType(EventThreatModified::class), 'unwounded: no lethal');
+
+                $adversary->Wounds = 1;
+                $technique->handleEvent($event);
                 $lethal = $world->theah->queuedOfType(EventThreatModified::class);
                 Assert::count(1, $lethal, 'lethal');
                 Assert::same(null, $lethal[0]->challengerThreatIsLethal, 'actor side unchanged');

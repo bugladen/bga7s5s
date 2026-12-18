@@ -50,7 +50,9 @@ class Technique_02011 extends Technique
     {
         parent::handleEvent($event);
 
-        if ($event instanceof EventResolveTechnique && $event->techniqueId == $this->Id)
+        // WHY: Duel-only Resolve — "02011" is only registered on the duel hub, and its only
+        // effect is +1 Parry, which does nothing on a Challenge.
+        if ($event instanceof EventResolveTechnique && $event->techniqueId == $this->Id && $event->inDuel)
         {
             $owner = $this->getOwningCard($event->theah);
             $transitionEvent = EventFactory::createTransitionEvent($owner->ControllerId, $owner->Id, "02011", $this->Id);
@@ -63,6 +65,8 @@ class Technique_02011 extends Technique
             $event->parry += 1;
             $event->explanations[] = sprintf($event->theah->game->translate("%s: Technique [%s] adds +1 Parry."), $owner->getInjectCode(), $this->Name);
         }
+
+        // EventTechniqueCanceled handler not needed
     }
 
     public function getArgsFromTechnique(Game $game, int $state, string $stateName): array

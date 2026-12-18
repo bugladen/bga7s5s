@@ -69,7 +69,9 @@ class Technique_01036 extends Technique
     { 
         parent::handleEvent($event); 
 
-        if ($event instanceof EventResolveTechnique && $event->techniqueId == $this->Id)
+        // WHY: Duel-only Resolve. "01036" is only registered on the duel hub, so a Dame of Swords
+        // copy on a Challenge (inDuel=false) must not queue it. Challenge copy is a known no-op.
+        if ($event instanceof EventResolveTechnique && $event->techniqueId == $this->Id && $event->inDuel)
         {
             $owner = $this->getOwningCharacter($event->theah);
             $transitionEvent = EventFactory::createTransitionEvent($event->playerId, $owner->Id, "01036", $this->Id);

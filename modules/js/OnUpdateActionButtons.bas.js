@@ -506,6 +506,12 @@
                 });
             },
 
+            'highDramaChallengeActionResolveTechnique_04013': () => {
+                args.args.attachments.forEach((attachment) => {
+                    this.addActionButton(`actChooseAttachment-${attachment.id}`, attachment.name, () => this.bgaPerformAction('actFromCardWithId', {id: attachment.id}));
+                });
+            },
+
             'duelChooseTechnique_04021': () => {
                 args.args.techniques.forEach((technique) => {
                     this.addActionButton(`actChooseTechnique-${technique.id}`, technique.name, () => this.bgaPerformAction('actFromCardWithIds', {ids: JSON.stringify([technique.id])}));

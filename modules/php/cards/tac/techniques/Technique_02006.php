@@ -51,7 +51,8 @@ class Technique_02006 extends Technique
 
         // EventTechniqueCanceled handler not needed
 
-        if ($event instanceof EventResolveTechnique && $event->techniqueId == $this->Id)
+        // WHY: Duel-only Resolve — "02006" (wound picker) is only registered on the duel hub.
+        if ($event instanceof EventResolveTechnique && $event->techniqueId == $this->Id && $event->inDuel)
         {
             $owner = $this->getOwningCard($event->theah);
             $transition = EventFactory::createTechniqueTransitionEvent($owner->ControllerId, $owner->Id, "02006", $this->Id);

@@ -5,6 +5,7 @@ namespace Bga\Games\SeventhSeaCityOfFiveSails\cards\_7s5s\techniques;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\techniques\Technique;
 use Bga\Games\SeventhSeaCityOfFiveSails\EventFactory;
 use Bga\Games\SeventhSeaCityOfFiveSails\Game;
+use Bga\Games\SeventhSeaCityOfFiveSails\States;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\Event;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventDuelCalculateTechniqueValues;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventDuelEnd;
@@ -101,6 +102,14 @@ class Technique_01067 extends Technique
         $jean = $this->getOwningCharacter($game->theah);
         $jean->IsUpdated = true;
 
-        $game->gamestate->nextState();
+        if ($state == States::HIGH_DRAMA_CHALLENGE_ACTION_RESOLVE_TECHNIQUE_01067)
+        {
+            $next = $game->globals->get(Game::CHALLENGE_ACCEPTED, false) ? "generateThreat" : "resolve";
+            $game->gamestate->nextState($next);
+        }
+        else
+        {
+            $game->gamestate->nextState();
+        }
     }
 }

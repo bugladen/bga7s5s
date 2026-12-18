@@ -8,6 +8,7 @@ use Bga\Games\SeventhSeaCityOfFiveSails\Game;
 use Bga\Games\SeventhSeaCityOfFiveSails\States;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\Event;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventDuelCalculateTechniqueValues;
+use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventGenerateChallengeThreat;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventDuelEnd;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventResolveTechnique;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventTechniqueCanceled;
@@ -67,7 +68,8 @@ class Technique_05Bogeyman extends Technique
     {
         parent::handleEvent($event);
 
-        if ($event instanceof EventResolveTechnique && $event->techniqueId == $this->Id)
+        // WHY: Duel-only transition — Dame of Swords copies on Challenge run with inDuel=false at 4580.
+        if ($event instanceof EventResolveTechnique && $event->techniqueId == $this->Id && $event->inDuel)
         {
             $owner = $this->getOwningCharacter($event->theah);
             if ($owner === null)
@@ -89,6 +91,21 @@ class Technique_05Bogeyman extends Technique
             $event->theah->queueEvent($transition);
 
             $this->setUsed($event->theah, true);
+        }
+
+        // WHY: Dame of Swords copy on a Challenge. The Thrust/Riposte picker is duel-only and Riposte
+        // does nothing on a Challenge, so the copy takes +1 Thrust (as threat). Its "wounded" clause
+        // is before the colon (a cost), and copies do not take costs.
+        if ($event instanceof EventGenerateChallengeThreat && $event->techniqueId == $this->Id
+            && $this->IsTemporaryCopy && ! $event->theah->game->globals->get(Game::IN_DUEL, false))
+        {
+            $owner = $this->getOwningCharacter($event->theah);
+            $event->adversaryThreat += 1;
+            $event->explanations[] = sprintf(
+                "%s: Technique [%s] adds +1 Threat.",
+                $owner !== null ? $owner->getInjectCode() : $this->Name,
+                $this->Name
+            );
         }
 
         if ($event instanceof EventDuelCalculateTechniqueValues && $event->techniqueId == $this->Id)

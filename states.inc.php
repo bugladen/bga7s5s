@@ -1656,6 +1656,9 @@ $machinestates = [
                     "01063" => States::HIGH_DRAMA_CHALLENGE_ACTION_RESOLVE_TECHNIQUE_01063,
                     "01067" => States::HIGH_DRAMA_CHALLENGE_ACTION_RESOLVE_TECHNIQUE_01067,
                     "03013" => States::HIGH_DRAMA_CHALLENGE_ACTION_RESOLVE_TECHNIQUE_03013,
+                    // WHY: Tomas destroy-attachment cost — paid at Resolve before Accept
+                    // (cost left of •; 05GaryFlipped shape). Dame copies skip the cost.
+                    "04013" => States::HIGH_DRAMA_CHALLENGE_ACTION_RESOLVE_TECHNIQUE_04013,
                     // WHY: Iago Thrust/Parry choice before Accept — UseThrust must be set
                     // before GENERATE_THREAT reads it (01067 shape).
                     "04033" => States::HIGH_DRAMA_CHALLENGE_ACTION_RESOLVE_TECHNIQUE_04033,
@@ -1759,6 +1762,9 @@ $machinestates = [
                     // WHY: Sarafina sink picker — only after Accept/Intervene
                     // (queued from EventGenerateChallengeThreat when CHALLENGE_ACCEPTED).
                     "01010" => States::HIGH_DRAMA_CHALLENGE_ACTION_RESOLVE_TECHNIQUE_01010,
+                    // WHY: Mirror 4550 Challenge technique pickers on 4580 so Dame of Swords
+                    // copying them post-Accept does not throw an impossible transition.
+                    "01067" => States::HIGH_DRAMA_CHALLENGE_ACTION_RESOLVE_TECHNIQUE_01067,
                     // WHY: Lorenzo / Croc de Lion interactive effects deferred until
                     // Accept/Intervene (queued from EventGenerateChallengeThreat + CHALLENGE_ACCEPTED).
                     "01090" => States::HIGH_DRAMA_CHALLENGE_ACTION_RESOLVE_TECHNIQUE_01090,
@@ -1767,10 +1773,14 @@ $machinestates = [
                     "02054" => States::HIGH_DRAMA_CHALLENGE_ACTION_RESOLVE_TECHNIQUE_02054,
                     "02026a" => States::HIGH_DRAMA_CHALLENGE_ACTION_RESOLVE_TECHNIQUE_02026a,
                     "02026b" => States::HIGH_DRAMA_CHALLENGE_ACTION_RESOLVE_TECHNIQUE_02026b,
+                    // WHY: Miyato and Ota Flourish from discard — effect only runs after
+                    // Accept/Intervene (queued from EventGenerateChallengeThreat + CHALLENGE_ACCEPTED).
+                    "02043b" => States::HIGH_DRAMA_CHALLENGE_ACTION_RESOLVE_TECHNIQUE_02043b,
                     // WHY: Dame of Swords copy/sink — only after Accept/Intervene
                     // (queued from EventGenerateChallengeThreat when CHALLENGE_ACCEPTED).
                     // Pre-Accept RESOLVE_TECHNIQUE_EVENTS would prompt/sink even on Refuse.
                     "02055" => States::HIGH_DRAMA_CHALLENGE_ACTION_RESOLVE_TECHNIQUE_02055,
+                    "03013" => States::HIGH_DRAMA_CHALLENGE_ACTION_RESOLVE_TECHNIQUE_03013,
                     // WHY: Angeline relocation copied by Dame of Swords on an accepted Challenge —
                     // queued from EventGenerateChallengeThreat + CHALLENGE_ACCEPTED.
                     "03025b" => States::HIGH_DRAMA_CHALLENGE_ACTION_RESOLVE_TECHNIQUE_03025B,
@@ -1783,6 +1793,8 @@ $machinestates = [
                     // WHY: Jägerarmbrust adversary discard — only after Accept/Intervene
                     // (queued from EventGenerateChallengeThreat when CHALLENGE_ACCEPTED).
                     "04017" => States::HIGH_DRAMA_CHALLENGE_ACTION_RESOLVE_TECHNIQUE_04017,
+                    "04033" => States::HIGH_DRAMA_CHALLENGE_ACTION_RESOLVE_TECHNIQUE_04033,
+                    "05GaryFlipped" => States::HIGH_DRAMA_CHALLENGE_ACTION_RESOLVE_TECHNIQUE_05GARYFLIPPED,
                     // WHY: Patricia Moustakas discard cost + random adversary discard —
                     // only after Accept/Intervene (04017 shape).
                     "05Serenissima" => States::HIGH_DRAMA_CHALLENGE_ACTION_RESOLVE_TECHNIQUE_05SERENISSIMA,

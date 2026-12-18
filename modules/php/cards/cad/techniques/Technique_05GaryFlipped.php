@@ -161,7 +161,15 @@ class Technique_05GaryFlipped extends Technique
                 $game->theah->queueEvent($healEvent);
             }
 
-            $game->gamestate->nextState();
+            if ($state == States::HIGH_DRAMA_CHALLENGE_ACTION_RESOLVE_TECHNIQUE_05GARYFLIPPED)
+            {
+                $next = $game->globals->get(Game::CHALLENGE_ACCEPTED, false) ? "generateThreat" : "resolve";
+                $game->gamestate->nextState($next);
+            }
+            else
+            {
+                $game->gamestate->nextState();
+            }
         }
     }
 

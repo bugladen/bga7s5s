@@ -17,6 +17,58 @@ use Bga\Games\SeventhSeaCityOfFiveSails\theah\Theah;
 
 class Technique_02055 extends Technique
 {
+    /**
+     * Techniques that cannot be copied by Dame of Swords on a Challenge:
+     * - Reduces Parry, Thrust, or Riposte as a cost (left of •) — rule: cannot be used on a Challenge.
+     * - "At the end of your round", combat-card-only, or does not affect the defending character's state.
+     * - Parry / Riposte only (no Challenge effect).
+     */
+    private const CHALLENGE_EXCLUDED_TECHNIQUES = [
+        // Cost reduces Parry, Thrust, or Riposte (left of •)
+        'Technique_01050',
+        'Technique_01093',
+        'Technique_01101',
+        'Technique_03039',
+
+        // "At the end of your round", combat-card-only, or duel-only interaction
+        'Technique_01036',
+        'Technique_01063',
+        'Technique_01063Swap',
+        'Technique_01096',
+        'Technique_02003',
+        'Technique_02006',
+        'Technique_02012',
+        'Technique_02043a',
+        'Technique_03004',
+        'Technique_03043',
+        'Technique_03051',
+        'Technique_03052',
+        'Technique_04016',
+        'Technique_04021a',
+
+        // Parry / Riposte only (no Challenge effect)
+        'Technique_PlusOneParry',
+        'Technique_PlusOneRiposte',
+        'Technique_01047',
+        'Technique_01196',
+        'Technique_02011',
+        'Technique_02021',
+        'Technique_02034',
+        'Technique_02056',
+        'Technique_03025a',
+        'Technique_03049',
+        'Technique_03050',
+        'Technique_04026',
+        'Technique_04054b',
+        'Technique_04055a',
+        'Technique_04055b',
+        'Technique_05Cooper',
+        'Technique_05Cooper41',
+        'Technique_05Corncob',
+        'Technique_05DabneyUS01',
+        'Technique_05Excalibur',
+    ];
+
     public function __construct()
     {
         parent::__construct();
@@ -80,16 +132,19 @@ class Technique_02055 extends Technique
             return [];
         }
 
+        $inDuel = (bool) $theah->game->globals->get(Game::IN_DUEL, false);
         $techniquesArray = [];
 
         // WHY not isAvailableToPlayer: Dame copies effects only — source costs /
         // prerequisites (e.g. Kaspar Technique_03014 needing Eisenfaust) do not
         // gate what can be copied. Same shape as Technique_03051.
+        // On a Challenge, filter out techniques that cannot be used on a Challenge
+        // (cost reduces R/P/T, end-of-round / combat-card-only, Parry/Riposte-only).
         if ($actor instanceof IHasTechniques)
         {
             foreach ($actor->getTechniques() as $t)
             {
-                if ($this->isCopyableTechnique($t))
+                if ($this->isCopyableTechnique($t, $inDuel, $theah, $actor))
                 {
                     $techniquesArray[] = $t;
                 }
@@ -103,7 +158,7 @@ class Technique_02055 extends Technique
             {
                 foreach ($attachment->getTechniques() as $t)
                 {
-                    if ($this->isCopyableTechnique($t))
+                    if ($this->isCopyableTechnique($t, $inDuel, $theah, $actor))
                     {
                         $techniquesArray[] = $t;
                     }
@@ -114,7 +169,7 @@ class Technique_02055 extends Technique
         return $techniquesArray;
     }
 
-    private function isCopyableTechnique(Technique $technique): bool
+    private function isCopyableTechnique(Technique $technique, bool $inDuel, Theah $theah, Character $actor): bool
     {
         if ($technique->Id === $this->Id || $technique->ClassId === 'Technique_02055')
         {
@@ -124,6 +179,22 @@ class Technique_02055 extends Technique
         if ($technique->IsTemporaryCopy)
         {
             return false;
+        }
+
+        if (! $inDuel)
+        {
+            if (in_array($technique->ClassId, self::CHALLENGE_EXCLUDED_TECHNIQUES, true))
+            {
+                return false;
+            }
+
+            // WHY: 02043b's printed effect requires choosing a Flourish in discard;
+            // hide it on Challenge when none exists so Dame isn't offered as a no-op sink.
+            if ($technique instanceof Technique_02043b
+                && ! $technique->hasFlourishesInDiscard($theah, $actor->ControllerId))
+            {
+                return false;
+            }
         }
 
         return true;

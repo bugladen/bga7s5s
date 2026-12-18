@@ -98,7 +98,8 @@ class Technique_04021a extends Technique
     {
         parent::handleEvent($event);
 
-        if ($event instanceof EventResolveTechnique && $event->techniqueId == $this->Id)
+        // WHY: Duel-only transition — Dame of Swords copies on Challenge run with inDuel=false at 4580.
+        if ($event instanceof EventResolveTechnique && $event->techniqueId == $this->Id && $event->inDuel)
         {
             $owner = $this->getOwningCard($event->theah);
             $transition = EventFactory::createTechniqueTransitionEvent($owner->ControllerId, $owner->Id, "04021", $this->Id);

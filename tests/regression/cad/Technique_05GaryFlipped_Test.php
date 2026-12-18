@@ -100,7 +100,7 @@ class Technique_05GaryFlipped_Test extends TestCase
                 Assert::same($gear->Id, $world->theah->queuedOfType(EventAttachmentUnequipped::class)[0]->attachmentId, 'unequipped');
                 Assert::true($world->theah->queuedOfType(EventCardDiscardedFromPlay::class)[0]->asEffect, 'discard effect');
                 Assert::same(1, $world->theah->queuedOfType(EventCharacterBeingHealed::class)[0]->wounds, 'heal');
-                Assert::same(null, $world->game->gamestate->transitions[0], 'bare next state');
+                Assert::same('resolve', $world->game->gamestate->transitions[0], 'resolve next state');
 
                 $threw = false;
                 try {

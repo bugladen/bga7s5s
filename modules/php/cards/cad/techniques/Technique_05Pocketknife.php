@@ -129,9 +129,9 @@ class Technique_05Pocketknife extends Technique
      */
     private function duelResolveEffect(Theah $theah, int $adversaryId = 0): void
     {
-        $attachment = $this->getOwningAttachment($theah);
         $owner = $this->getOwningCharacter($theah);
-        if ($attachment === null || $owner === null || ! $attachment->isAttached())
+        $source = $this->IsTemporaryCopy ? $owner : $this->getOwningAttachment($theah);
+        if ($source === null || $owner === null || (! $this->IsTemporaryCopy && ! $source->isAttached()))
         {
             return;
         }
@@ -139,7 +139,12 @@ class Technique_05Pocketknife extends Technique
         // WHY: Dame/Lodestone sink chain, but onTop=true (printed "on top of your deck").
         // createTechniqueTransitionEvent is HIGHEST_PRIORITY, so the adversary discard
         // picker runs while still equipped (sourceId hydration), then unequip drains.
-        $this->queueUnequipToTopOfDeck($theah, $attachment, $owner->Id);
+        // WHY skip unequip on IsTemporaryCopy: Dame of Swords copies onto the Character
+        // and already sinks herself — must not unequip/deck the Character.
+        if (! $this->IsTemporaryCopy)
+        {
+            $this->queueUnequipToTopOfDeck($theah, $source, $owner->Id);
+        }
 
         $adversary = $this->getAdversary($theah, $adversaryId);
         if ($adversary === null)
@@ -150,12 +155,12 @@ class Technique_05Pocketknife extends Technique
         $hand = $theah->getCardObjectsAtLocation(Game::LOCATION_HAND, $adversary->ControllerId);
         if (count($hand) > 0)
         {
-            // WHY: sourceId = attachment — FrameworkActionsTrait hydrates source and
-            // getTechniqueById; character sourceId would hide an attachment-hosted technique.
+            // WHY: sourceId = attachment normally (character when copied by Dame) —
+            // FrameworkActionsTrait hydrates source and getTechniqueById.
             // Challenge path transitions from GENERATE_THREAT_EVENTS (Accept/Intervene hub).
             $transition = EventFactory::createTechniqueTransitionEvent(
                 $adversary->ControllerId,
-                $attachment->Id,
+                $source->Id,
                 "05Pocketknife",
                 $this->Id
             );
@@ -165,7 +170,7 @@ class Technique_05Pocketknife extends Technique
         {
             // WHY: Checklist 9 — empty hand must not dead-end the duel.
             $theah->game->notify->all("message", '${technique_inject_code}: ${player_name} has no cards to discard.', [
-                "technique_inject_code" => $attachment->getInjectCode(),
+                "technique_inject_code" => $source->getInjectCode(),
                 "player_name" => $theah->game->getPlayerNameById($adversary->ControllerId),
             ]);
         }

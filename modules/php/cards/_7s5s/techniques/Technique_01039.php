@@ -55,7 +55,9 @@ class Technique_01039 extends Technique
         {
             $philip = $this->getOwningCharacter($event->theah);
 
-            $adversaryId = $event->theah->getDuelOpponentId($philip->Id);
+            // WHY: A Dame of Swords copy resolves on a Challenge with inDuel=false, so there is no
+            // duel opponent to look up. The Resolve event already carries the chosen adversary.
+            $adversaryId = $event->inDuel ? $event->theah->getDuelOpponentId($philip->Id) : $event->adversaryId;
             $adversary = $event->theah->getCharacterById($adversaryId);
 
             $mercenaries = $event->theah->getCharactersAtLocation($philip->Location);
@@ -67,5 +69,7 @@ class Technique_01039 extends Technique
                 $event->theah->queueEvent($woundEvent);
             }
         }
+
+        // EventTechniqueCanceled handler not needed
     }
 }

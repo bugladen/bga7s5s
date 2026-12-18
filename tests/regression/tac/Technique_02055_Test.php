@@ -11,6 +11,13 @@ use Bga\Games\SeventhSeaCityOfFiveSails\Tests\Harness\GenericCharacter;
 use Bga\Games\SeventhSeaCityOfFiveSails\Tests\Harness\TestCase;
 use Bga\Games\SeventhSeaCityOfFiveSails\Tests\Harness\TestWorld;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\_7s5s\_01010;
+use Bga\Games\SeventhSeaCityOfFiveSails\cards\_7s5s\_01036;
+use Bga\Games\SeventhSeaCityOfFiveSails\cards\_7s5s\_01050;
+use Bga\Games\SeventhSeaCityOfFiveSails\cards\_7s5s\_01101;
+use Bga\Games\SeventhSeaCityOfFiveSails\cards\bas\_04013;
+use Bga\Games\SeventhSeaCityOfFiveSails\cards\faf\_03064;
+use Bga\Games\SeventhSeaCityOfFiveSails\cards\tac\_02041;
+use Bga\Games\SeventhSeaCityOfFiveSails\cards\tac\_02043;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\tac\_02055;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\tac\_02056;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\tac\techniques\Technique_02055;
@@ -112,14 +119,86 @@ class Technique_02055_Test extends TestCase
                     $gauche->getTechniques()[0]->Id,
                 ], $ids, 'Sarafina and Main Gauche');
 
-                // WHY: Challenge args share the same list via getParticipant(host).
+                // WHY: Challenge args filter out duel-only / Parry-Riposte-only techniques
+                // (Main Gauche 02056 is Parry/Riposte-only), keeping Sarafina (01010).
                 $world->game->globals->set(Game::IN_DUEL, false);
                 $challengeArgs = $technique->getArgsFromTechnique(
                     $world->game,
                     States::HIGH_DRAMA_CHALLENGE_ACTION_RESOLVE_TECHNIQUE_02055,
                     'highDramaChallengeActionResolveTechnique_02055'
                 );
-                Assert::same($ids, array_column($challengeArgs['techniques'], 'id'), 'challenge list');
+                Assert::same([$actor->getTechniques()[0]->Id], array_column($challengeArgs['techniques'], 'id'), 'challenge list filters Main Gauche');
+            },
+
+            'challenge filtering excludes R/P/T-cost, end-of-round, and Parry/Riposte techniques, and includes 02043b (with Flourish), 03064, 04013' => function () {
+                // Host with only R/P/T-cost attachments (01050 -1 Thrust, 01101 -1 Parry) -> Dame unavailable on Challenge, available in Duel
+                $world = new TestWorld();
+                $host = $world->placeCharacter(new GenericCharacter('Host'), Game::LOCATION_CITY_DOCKS, 1);
+                $dame = $world->placeCard(new _02055(), Game::LOCATION_CITY_DOCKS, 1);
+                $dame->AttachedToId = $host->Id;
+                $host->addAttachment($world->theah, $dame);
+                $att01050 = $world->placeCard(new _01050(), Game::LOCATION_CITY_DOCKS, 1);
+                $att01050->AttachedToId = $host->Id;
+                $host->addAttachment($world->theah, $att01050);
+                $gallegos = $world->placeCard(new _01101(), Game::LOCATION_CITY_DOCKS, 1);
+                $gallegos->AttachedToId = $host->Id;
+                $host->addAttachment($world->theah, $gallegos);
+                $world->theah->duelActor = $host;
+                /** @var Technique_02055 $dameTech */
+                $dameTech = $dame->getTechniques()[0];
+
+                $world->game->globals->set(Game::IN_DUEL, false);
+                Assert::false($dameTech->isAvailableToPlayer(1, $world->theah), '01050 (-1 Thrust cost) and 01101 (-1 Parry cost) excluded on Challenge');
+                $world->game->globals->set(Game::IN_DUEL, true);
+                Assert::true($dameTech->isAvailableToPlayer(1, $world->theah), 'still copyable in Duel');
+
+                // End-of-round (01036) excluded on Challenge
+                $world2 = new TestWorld();
+                $host2 = $world2->placeCharacter(new _01036(), Game::LOCATION_CITY_DOCKS, 1);
+                $dame2 = $world2->placeCard(new _02055(), Game::LOCATION_CITY_DOCKS, 1);
+                $dame2->AttachedToId = $host2->Id;
+                $host2->addAttachment($world2->theah, $dame2);
+                $world2->game->globals->set(Game::IN_DUEL, false);
+                Assert::false($dame2->getTechniques()[0]->isAvailableToPlayer(1, $world2->theah), '01036 end-of-round excluded on Challenge');
+
+                // Miyato & Ota (02043): 02043a excluded on Challenge; 02043b included ONLY when Flourish is in discard
+                $world3 = new TestWorld();
+                $twins = $world3->placeCharacter(new _02043(), Game::LOCATION_CITY_DOCKS, 1);
+                $dame3 = $world3->placeCard(new _02055(), Game::LOCATION_CITY_DOCKS, 1);
+                $dame3->AttachedToId = $twins->Id;
+                $twins->addAttachment($world3->theah, $dame3);
+                $world3->game->globals->set(Game::IN_DUEL, false);
+                Assert::false($dame3->getTechniques()[0]->isAvailableToPlayer(1, $world3->theah), '02043a excluded and 02043b hidden with no Flourish in discard');
+
+                $world3->placeCard(new _02041(), $world3->game->getPlayerDiscardDeckName(1), 1);
+                Assert::true($dame3->getTechniques()[0]->isAvailableToPlayer(1, $world3->theah), '02043b available on Challenge when Flourish in discard');
+                $args3 = $dame3->getTechniques()[0]->getArgsFromTechnique(
+                    $world3->game,
+                    States::HIGH_DRAMA_CHALLENGE_ACTION_RESOLVE_TECHNIQUE_02055,
+                    'highDramaChallengeActionResolveTechnique_02055'
+                );
+                Assert::same([$twins->getTechniques()[1]->Id], array_column($args3['techniques'], 'id'), 'only 02043b listed, not 02043a');
+
+                // Tomas (04013) + Harpoon (03064) are both included on Challenge
+                $world4 = new TestWorld();
+                $tomas = $world4->placeCharacter(new _04013(), Game::LOCATION_CITY_DOCKS, 1);
+                $dame4 = $world4->placeCard(new _02055(), Game::LOCATION_CITY_DOCKS, 1);
+                $dame4->AttachedToId = $tomas->Id;
+                $tomas->addAttachment($world4->theah, $dame4);
+                $harpoon = $world4->placeCard(new _03064(), Game::LOCATION_CITY_DOCKS, 1);
+                $harpoon->AttachedToId = $tomas->Id;
+                $tomas->addAttachment($world4->theah, $harpoon);
+                $world4->game->globals->set(Game::IN_DUEL, false);
+                $args4 = $dame4->getTechniques()[0]->getArgsFromTechnique(
+                    $world4->game,
+                    States::HIGH_DRAMA_CHALLENGE_ACTION_RESOLVE_TECHNIQUE_02055,
+                    'highDramaChallengeActionResolveTechnique_02055'
+                );
+                Assert::same(
+                    [$tomas->getTechniques()[0]->Id, $harpoon->getTechniques()[0]->Id],
+                    array_column($args4['techniques'], 'id'),
+                    '04013 and 03064 both copyable on Challenge'
+                );
             },
 
             // WHY: Faction decks are omitted from buildCity, so a sunk Dame never sees DuelEnd.

@@ -40,7 +40,9 @@ class Technique_01093 extends Technique
 
         // EventTechniqueCanceled handler not needed
 
-        if ($event instanceof EventResolveTechnique && $event->techniqueId == $this->Id)
+        // WHY: Duel-only Resolve — the adversary discard picker is only registered on the duel hub,
+        // and getDuelRoundOpponent() is null on a Challenge copy (inDuel=false).
+        if ($event instanceof EventResolveTechnique && $event->techniqueId == $this->Id && $event->inDuel)
         {
             $owner = $this->getOwningCard($event->theah);
             $adversary = $event->theah->getDuelRoundOpponent();
