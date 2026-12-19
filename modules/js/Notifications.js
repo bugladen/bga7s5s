@@ -676,6 +676,8 @@ return declare('seventhseacityoffivesails.notifications', null, {
 
         //Destroy the placeholder
         dojo.destroy(placeholderId);
+
+        this.syncDuelLineActorIfPresent(performer);
     },
 
     notif_attachmentUnequipped: function( notif )
@@ -769,6 +771,8 @@ return declare('seventhseacityoffivesails.notifications', null, {
                 }
             });
         }
+
+        this.syncDuelLineActorIfPresent(character);
 
         // WHY: Equip stripped a host who still listed this attachment (unequip was
         // swallowed, e.g. Syrneth Hand). Stats and the attached-card list must update,
@@ -1179,7 +1183,10 @@ return declare('seventhseacityoffivesails.notifications', null, {
 
         if (animateEngage) {
             card.engaged = args.engage;
+            this.syncDuelLineCardEngaged(args.cardId, true);
             await this.animateEngageOnCard(card);
+        } else if (!!args.engage !== wasEngaged) {
+            this.syncDuelLineCardEngaged(args.cardId, !!args.engage);
         }
     },
 
@@ -1235,6 +1242,7 @@ return declare('seventhseacityoffivesails.notifications', null, {
         const cardElement = $(`${card.divId}_image`);
         dojo.addClass(cardElement, '_7sfs-engaged');
         // CSS transition on ._7sfs-card handles the smooth rotation animation
+        this.syncDuelLineCardEngaged(args.cardId, true);
     },
 
     notif_cardEngarded: function( notif )
@@ -1253,6 +1261,7 @@ return declare('seventhseacityoffivesails.notifications', null, {
         const cardElement = $(`${card.divId}_image`);
         dojo.removeClass(cardElement, '_7sfs-engaged');
         // CSS transition on ._7sfs-card handles the smooth rotation animation
+        this.syncDuelLineCardEngaged(args.cardId, false);
     },
 
     notif_cardMustered: async function (notif)
@@ -2988,7 +2997,13 @@ return declare('seventhseacityoffivesails.notifications', null, {
         this.displayDuelTable(
             args.challengeStat,
             args.challengerName || challenger?.name,
-            args.defenderName || defender?.name
+            args.defenderName || defender?.name,
+            {
+                challengerId: args.challengerId,
+                defenderId: args.defenderId,
+                challengerThreat: args.challengerThreat ?? 0,
+                defenderThreat: args.defenderThreat ?? 0,
+            }
         );
         this.placeFactionHandForDuel();
     },
@@ -3028,6 +3043,23 @@ return declare('seventhseacityoffivesails.notifications', null, {
         debug( notif );
 
         const args = notif.args;
+        if (this.isDynamicDuelDisplay())
+        {
+            const side = dojo.hasClass('dl_lane_challenger', '_7sfs-dl-lane-active') ? 'challenger' : 'defender';
+            this.renderDuelLineActor(side, args.actor);
+
+            const cName = $('dl_name_challenger')?.textContent;
+            const dName = $('dl_name_defender')?.textContent;
+            const participantsEl = $('duel_participants');
+            if (participantsEl && cName && dName) {
+                participantsEl.innerHTML = dojo.string.substitute(
+                    _("A Duel betwixt ${challenger} and ${defender}"),
+                    { challenger: cName, defender: dName }
+                );
+            }
+            return;
+        }
+
         let divId = `duel_round_${args.round}_actor`
         dojo.empty(divId);
         const actorDivId = `duel_${args.round}_${args.actor.id}`;
@@ -3063,7 +3095,7 @@ return declare('seventhseacityoffivesails.notifications', null, {
             return;
         }
 
-        if (element.innerHTML == 'Not Chosen')
+        if (element.innerHTML == 'Not Chosen' || element.innerHTML == _('None'))
         {
             element.innerHTML = '';
         }
@@ -3087,6 +3119,24 @@ return declare('seventhseacityoffivesails.notifications', null, {
         debug( notif );
 
         const args = notif.args;
+        if (this.isDynamicDuelDisplay())
+        {
+            const notesEl = $(`dl_round_${args.round}_notes`);
+            const notesSection = $(`dl_round_${args.round}_notes_section`);
+            if (notesEl)
+            {
+                if (! notesEl.innerHTML.includes(args.note))
+                {
+                    notesEl.innerHTML += `<div class="_7sfs-dl-note-item">${args.note}</div>`;
+                }
+                if (notesSection)
+                {
+                    notesSection.style.display = '';
+                }
+            }
+            return;
+        }
+
         const element = $(`duel_round_${args.round}_${args.mode}`);
         if (! element)
         {
@@ -3119,7 +3169,7 @@ return declare('seventhseacityoffivesails.notifications', null, {
             {
                 const combatCard = args.combatCard;
                 const divId = `duel_round_${args.round}_combat`;
-                if ($(divId).innerHTML == 'Not Chosen')
+                if ($(divId).innerHTML == 'Not Chosen' || $(divId).innerHTML == _('No Card'))
                 {
                     $(divId).innerHTML = '';
                 }
@@ -3162,7 +3212,7 @@ return declare('seventhseacityoffivesails.notifications', null, {
             var element = $(`duel_round_${args.round}_${args.mode}`);
             if (element)
             {
-                if (element.innerHTML == 'Not Chosen')
+                if (element.innerHTML == 'Not Chosen' || element.innerHTML == _('None'))
                 {
                     element.innerHTML = '';
                 }
@@ -3268,6 +3318,16 @@ return declare('seventhseacityoffivesails.notifications', null, {
 
         dojo.removeClass(`duel_round_${args.round}_${args.mode}`, '_7sfs-ability-not-chosen');
         dojo.removeClass(`duel_round_${args.round}_${args.mode}_stats`, '_7sfs-ability-not-chosen');
+
+        if (this.isDynamicDuelDisplay())
+        {
+            this.updateDuelLineAnchorThreats(
+                args.endingChallengerThreatAfter,
+                args.endingDefenderThreatAfter,
+                args.challengerThreatIsLethal,
+                args.defenderThreatIsLethal
+            );
+        }
     },
 
     notif_updateRoundThreats: function( notif )
@@ -3281,7 +3341,7 @@ return declare('seventhseacityoffivesails.notifications', null, {
         // rebuild ending from starting). Keep the starting column in sync with the DB.
         // WHY lethal on starting too: same pool flag as ending; innerHTML wipe above
         // would otherwise drop the skull from Starting Threat Pool.
-        if (args.starting_challenger_threat !== undefined)
+        if (args.starting_challenger_threat !== undefined && $(`duel_round_${args.round}_starting_challenger_threat`))
         {
             $(`duel_round_${args.round}_starting_challenger_threat`).innerHTML = args.starting_challenger_threat;
             if (args.starting_challenger_threat > 0)
@@ -3292,7 +3352,7 @@ return declare('seventhseacityoffivesails.notifications', null, {
                 $(`duel_round_${args.round}_starting_challenger_threat`).innerHTML += '<span class="_7sfs-lethal">&#9760;</span>';
         }
 
-        if (args.starting_defender_threat !== undefined)
+        if (args.starting_defender_threat !== undefined && $(`duel_round_${args.round}_starting_defender_threat`))
         {
             $(`duel_round_${args.round}_starting_defender_threat`).innerHTML = args.starting_defender_threat;
             if (args.starting_defender_threat > 0)
@@ -3322,6 +3382,16 @@ return declare('seventhseacityoffivesails.notifications', null, {
             $(`duel_round_${args.round}_ending_defender_threat`).innerHTML += '<span class="_7sfs-lethal">&#9760;</span>';
         
         $(`duel_round_${args.round}_wounds`).innerHTML = args.wounds;
+
+        if (this.isDynamicDuelDisplay())
+        {
+            this.updateDuelLineAnchorThreats(
+                args.challenger_threat,
+                args.defender_threat,
+                args.challengerThreatIsLethal,
+                args.defenderThreatIsLethal
+            );
+        }
     },
 
     notif_challengeRejected: function( notif )
@@ -3361,6 +3431,7 @@ return declare('seventhseacityoffivesails.notifications', null, {
         const args = notif.args;
 
         this.inDuel = false;
+        this._duelPanelCollapsed = false;
         dojo.destroy('duel_wrapper');
         this.clearChallengeParticipantChips(args.challengerId, args.defenderId);
         this.gamedatas.challengingPlayerId = null;

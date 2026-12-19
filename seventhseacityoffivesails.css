@@ -348,6 +348,7 @@ html[data-theme="dark"] ._7sfs-deck-picker-custom-textarea {
 
 
 #city-wrapper {
+    position: relative;
     display: flex;
     justify-content: center;
     padding: 0 20px;
@@ -3824,4 +3825,617 @@ html[data-theme="dark"] ._7sfs-log_tooltip {
 
 html[data-theme="dark"] ._7sfs-hand {
     background-color: transparent !important;
+}
+
+/* ============================================================================
+   Dueling Line Overlay Panel (User Preference 130 = 2)
+   Floating parchment/wood overlay modeled on Doomtown's collapsible shootout
+   panel, with two horizontal character dueling lines building round-by-round.
+   ============================================================================ */
+
+._7sfs-dl-overlay {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 40;
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    padding: 10px 14px 20px;
+    pointer-events: none;
+    box-sizing: border-box;
+}
+
+/* WHY: Collapsed chip parks top-right so the City board underneath remains
+   completely unobstructed and clickable while keeping 1-click access to the duel. */
+._7sfs-dl-overlay._7sfs-dl-overlay-collapsed {
+    justify-content: flex-end;
+    padding: 8px 14px;
+}
+
+._7sfs-dl-panel {
+    pointer-events: auto;
+    width: min(1180px, 98%);
+    background:
+        linear-gradient(180deg, rgba(238, 221, 192, 0.98) 0%, rgba(212, 184, 150, 0.97) 58%, rgba(196, 162, 120, 0.97) 100%);
+    color: #2a1a0e;
+    border: 3px solid #4a3420;
+    border-radius: 8px;
+    outline: 1px solid #c9a46a;
+    outline-offset: -5px;
+    box-shadow:
+        0 0 0 1px #2a1a0e,
+        0 12px 32px rgba(24, 14, 6, 0.55);
+    box-sizing: border-box;
+}
+
+._7sfs-dl-panel._7sfs-dl-panel-collapsed {
+    width: auto;
+    min-width: 0;
+}
+
+._7sfs-dl-panel._7sfs-dl-panel-collapsed ._7sfs-dl-body,
+._7sfs-dl-panel._7sfs-dl-panel-collapsed #duel-christmas-scenery {
+    display: none !important;
+}
+
+._7sfs-dl-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 8px 14px;
+    background: linear-gradient(180deg, #6b4f34 0%, #4a3420 100%);
+    color: #f3e6c8;
+    border-bottom: 2px solid #c9a46a;
+    border-radius: 5px 5px 0 0;
+}
+
+._7sfs-dl-panel._7sfs-dl-panel-collapsed ._7sfs-dl-header {
+    border-bottom: none;
+    border-radius: 5px;
+    padding: 6px 10px;
+    gap: 10px;
+}
+
+._7sfs-dl-header-left,
+._7sfs-dl-header-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+}
+
+._7sfs-dl-stat-label {
+    font-family: Georgia, "Palatino Linotype", Palatino, serif;
+    font-size: 13px;
+    font-weight: bold;
+    text-shadow: 0 1px 0 rgba(0, 0, 0, 0.45);
+}
+
+._7sfs-dl-panel._7sfs-dl-panel-collapsed ._7sfs-dl-stat-label {
+    display: none;
+}
+
+._7sfs-dl-title-block {
+    text-align: center;
+    min-width: 0;
+    flex: 1;
+}
+
+._7sfs-dl-title {
+    font-family: PirataOne-Regular, Georgia, serif;
+    font-size: 22px;
+    line-height: 1.05;
+    letter-spacing: 0.04em;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+._7sfs-dl-panel._7sfs-dl-panel-collapsed ._7sfs-dl-title {
+    font-size: 16px;
+}
+
+._7sfs-dl-round-pill {
+    font-family: PirataOne-Regular, Georgia, serif;
+    font-size: 14px;
+    letter-spacing: 0.03em;
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: rgba(243, 230, 200, 0.16);
+    border: 1px solid #c9a46a;
+    color: #fff4d6;
+    white-space: nowrap;
+}
+
+._7sfs-dl-toggle {
+    box-sizing: border-box;
+    width: 30px;
+    height: 30px;
+    margin: 0;
+    padding: 0;
+    border: 1px solid rgba(80, 52, 24, 0.65);
+    border-radius: 6px;
+    background: linear-gradient(180deg, rgba(250, 236, 206, 0.96), rgba(210, 178, 130, 0.96));
+    color: #2a1a0e;
+    font-size: 15px;
+    line-height: 1;
+    cursor: pointer;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+._7sfs-dl-toggle:hover {
+    background: linear-gradient(180deg, rgba(255, 246, 224, 1), rgba(224, 192, 144, 1));
+}
+
+._7sfs-dl-toggle:focus-visible {
+    outline: 2px solid #ffd966;
+    outline-offset: 2px;
+}
+
+._7sfs-dl-toggle-icon {
+    display: block;
+    transform: translateY(-1px);
+}
+
+._7sfs-dl-body {
+    padding: 8px 10px 10px;
+}
+
+._7sfs-dl-lanes {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+._7sfs-dl-lane {
+    display: flex;
+    flex-direction: row;
+    align-items: stretch;
+    gap: 12px;
+    padding: 8px 10px;
+    background: rgba(201, 168, 124, 0.32);
+    border: 1px solid #9c7c56;
+    border-left: 4px solid #7d5f3e;
+    border-radius: 6px;
+    transition: background 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+._7sfs-dl-lane._7sfs-dl-lane-active {
+    background: linear-gradient(90deg, rgba(255, 238, 178, 0.62) 0%, rgba(255, 245, 214, 0.30) 100%);
+    border-color: #c9a46a;
+    border-left: 4px solid #d4a017;
+    box-shadow: inset 0 0 0 1px rgba(212, 160, 23, 0.35);
+}
+
+._7sfs-dl-anchor {
+    flex: 0 0 156px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+    padding: 6px;
+    background: rgba(236, 218, 186, 0.65);
+    border: 1px solid #9c7c56;
+    border-radius: 6px;
+    box-shadow:
+        inset 0 1px 2px rgba(42, 26, 14, 0.22),
+        inset 0 -1px 1px rgba(255, 248, 230, 0.45);
+    box-sizing: border-box;
+}
+
+._7sfs-dl-role-badge {
+    width: 100%;
+    text-align: center;
+    font-family: Georgia, "Palatino Linotype", Palatino, serif;
+    font-size: 11px;
+    font-weight: bold;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    padding: 2px 6px;
+    border-radius: 4px;
+    color: #fff6e0;
+    box-sizing: border-box;
+}
+
+._7sfs-dl-role-challenger {
+    background: linear-gradient(180deg, #8f2d2d 0%, #6b1d1d 100%);
+    border: 1px solid #b55454;
+}
+
+._7sfs-dl-role-defender {
+    background: linear-gradient(180deg, #2d4c78 0%, #1d3454 100%);
+    border: 1px solid #5273a3;
+}
+
+._7sfs-dl-actor-slot {
+    width: 142px;
+    min-height: 98px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: margin-top 0.35s ease;
+}
+
+._7sfs-dl-actor-name {
+    font-family: Georgia, "Palatino Linotype", Palatino, serif;
+    font-size: 12px;
+    font-weight: bold;
+    text-align: center;
+    line-height: 1.2;
+    color: #2a1a0e;
+    max-width: 144px;
+    word-break: break-word;
+}
+
+._7sfs-dl-threat-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    width: 100%;
+    padding: 3px 6px;
+    background: rgba(201, 168, 124, 0.5);
+    border: 1px solid #8b6d4b;
+    border-radius: 5px;
+    box-sizing: border-box;
+}
+
+._7sfs-dl-threat-label {
+    font-family: Georgia, "Palatino Linotype", Palatino, serif;
+    font-size: 11px;
+    font-weight: bold;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #4a3420;
+}
+
+._7sfs-dl-threat-live {
+    font-family: PirataOne-Regular, Georgia, serif;
+    font-size: 18px;
+    padding: 0;
+}
+
+._7sfs-dl-track {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: row;
+    align-items: stretch;
+    gap: 10px;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: thin;
+    scrollbar-color: #8b6d4b rgba(139, 109, 75, 0.22);
+    padding: 2px 2px 6px;
+}
+
+._7sfs-dl-track::-webkit-scrollbar {
+    height: 8px;
+}
+
+._7sfs-dl-track::-webkit-scrollbar-track {
+    background: rgba(139, 109, 75, 0.22);
+    border-radius: 4px;
+}
+
+._7sfs-dl-track::-webkit-scrollbar-thumb {
+    background: #8b6d4b;
+    border-radius: 4px;
+    border: 1px solid rgba(250, 236, 206, 0.45);
+}
+
+._7sfs-dl-track::-webkit-scrollbar-thumb:hover {
+    background: #6d5236;
+}
+
+._7sfs-dl-track-empty {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 140px;
+    font-family: Georgia, "Palatino Linotype", Palatino, serif;
+    font-style: italic;
+    font-size: 13px;
+    color: #6b533b;
+    border: 1px dashed rgba(107, 79, 52, 0.45);
+    border-radius: 6px;
+    background: rgba(248, 238, 218, 0.25);
+}
+
+@keyframes _7sfs-dl-round-enter {
+    from {
+        opacity: 0;
+        transform: translateX(14px);
+    }
+    to {
+        opacity: 1;
+        transform: translateX(0);
+    }
+}
+
+._7sfs-dl-round {
+    flex: 0 0 304px;
+    display: flex;
+    flex-direction: column;
+    background: linear-gradient(180deg, rgba(250, 241, 224, 0.94) 0%, rgba(235, 217, 188, 0.94) 100%);
+    border: 1px solid #8b6d4b;
+    border-radius: 6px;
+    box-shadow: 0 2px 6px rgba(42, 26, 14, 0.22);
+    animation: _7sfs-dl-round-enter 0.22s ease-out;
+    box-sizing: border-box;
+}
+
+._7sfs-dl-round._7sfs-dl-round-current {
+    border: 2px solid #d4a017;
+    box-shadow:
+        0 0 0 1px rgba(212, 160, 23, 0.35),
+        0 4px 12px rgba(42, 26, 14, 0.3);
+}
+
+._7sfs-dl-round-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 4px 8px;
+    background: rgba(107, 79, 52, 0.16);
+    border-bottom: 1px solid rgba(139, 109, 75, 0.45);
+    border-radius: 5px 5px 0 0;
+}
+
+._7sfs-dl-round-badge {
+    font-family: PirataOne-Regular, Georgia, serif;
+    font-size: 15px;
+    letter-spacing: 0.03em;
+    color: #3b2614;
+}
+
+._7sfs-dl-round-header-right {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+}
+
+._7sfs-dl-wounds-label {
+    font-family: Georgia, "Palatino Linotype", Palatino, serif;
+    font-size: 11px;
+    font-weight: bold;
+    color: #5a3d24;
+}
+
+._7sfs-dl-wound-chip {
+    width: 26px;
+    height: 26px;
+    line-height: 26px;
+    font-size: 14px;
+    padding: 0;
+    background-size: calc(var(--jpg-board-resource-width) / 3) calc(var(--jpg-board-resource-height) / 3);
+    background-position: calc(-212px / 3) 0px;
+}
+
+._7sfs-dl-round-body {
+    flex: 1;
+    display: flex;
+    flex-direction: row;
+    gap: 8px;
+    padding: 7px 8px;
+    min-height: 126px;
+}
+
+._7sfs-dl-card-col {
+    flex: 0 0 100px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+}
+
+._7sfs-dl-combat-cards {
+    min-width: 74px;
+    min-height: 98px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    padding: 3px;
+    border-radius: 5px;
+    font-family: Georgia, "Palatino Linotype", Palatino, serif;
+    font-size: 11px;
+    text-align: center;
+}
+
+/* WHY: Global ._7sfs-engaged adds margin-left: 15px (for city/home cards) and
+   ._7sfs-duel-row-combat-card-gambled adds padding-left: 5px (for the classic
+   table), which shifts the rotated card off-center in the flex-centered
+   ._7sfs-dl-combat-cards slot and tiles 5px of background-image. */
+._7sfs-dl-combat-cards ._7sfs-duel-row-combat-card._7sfs-engaged {
+    margin-left: 0;
+    padding-left: 0;
+}
+
+._7sfs-dl-combat-cards._7sfs-ability-not-chosen {
+    border: 1px dashed #8b6d4b;
+    background: rgba(139, 109, 75, 0.18);
+}
+
+._7sfs-dl-combat-rpt {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    padding: 2px 3px;
+    border-radius: 4px;
+}
+
+._7sfs-dl-chip {
+    zoom: 0.72;
+    font-family: PirataOne-Regular, serif;
+}
+
+._7sfs-dl-details-col {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+._7sfs-dl-section {
+    background: rgba(201, 168, 124, 0.25);
+    border: 1px solid rgba(139, 109, 75, 0.45);
+    border-radius: 4px;
+    padding: 4px 6px;
+}
+
+._7sfs-dl-notes-section {
+    background: rgba(217, 155, 56, 0.2);
+    border: 1px solid rgba(181, 116, 20, 0.55);
+    border-left: 3px solid #b57414;
+}
+
+._7sfs-dl-section-head {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 3px;
+    margin-bottom: 2px;
+}
+
+._7sfs-dl-section-label {
+    font-family: Georgia, "Palatino Linotype", Palatino, serif;
+    font-size: 10px;
+    font-weight: bold;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    color: #5a3d24;
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+._7sfs-dl-mini-rpt {
+    display: inline-flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 1px;
+    color: #000000;
+    flex-shrink: 0;
+}
+
+._7sfs-dl-mini-rpt._7sfs-ability-not-chosen {
+    background-color: transparent;
+    opacity: 0.45;
+    font-style: normal;
+}
+
+._7sfs-dl-mini-chip {
+    zoom: 0.55;
+    font-family: PirataOne-Regular, serif;
+}
+
+._7sfs-dl-ability-list,
+._7sfs-dl-notes-list {
+    font-family: Georgia, "Palatino Linotype", Palatino, serif;
+    font-size: 11.5px;
+    line-height: 1.3;
+    color: #2a1a0e;
+    word-break: break-word;
+}
+
+._7sfs-dl-ability-list > p,
+._7sfs-dl-ability-list > div,
+._7sfs-dl-notes-list > div {
+    margin: 2px 0;
+}
+
+._7sfs-dl-ability-list > * + *,
+._7sfs-dl-notes-list > * + * {
+    margin-top: 4px;
+    padding-top: 4px;
+    border-top: 1px solid rgba(139, 109, 75, 0.38);
+}
+
+._7sfs-dl-ability-list._7sfs-ability-not-chosen {
+    background: transparent;
+    color: #7c6248;
+    font-style: italic;
+    font-size: 11px;
+}
+
+._7sfs-dl-note-item {
+    color: #522e08;
+    font-weight: 600;
+}
+
+._7sfs-dl-round-footer {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    padding: 5px 8px;
+    background: rgba(107, 79, 52, 0.12);
+    border-top: 1px solid rgba(139, 109, 75, 0.4);
+    border-radius: 0 0 5px 5px;
+    font-family: Georgia, "Palatino Linotype", Palatino, serif;
+    font-size: 11px;
+    color: #4a3420;
+}
+
+._7sfs-dl-footer-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+}
+
+._7sfs-dl-footer-label {
+    font-weight: bold;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    font-size: 10px;
+    min-width: 34px;
+}
+
+._7sfs-dl-footer-side {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+}
+
+._7sfs-dl-footer-role {
+    font-weight: bold;
+    font-size: 10px;
+    letter-spacing: 0.03em;
+    color: #fff6e0;
+    padding: 1px 6px;
+    border-radius: 3px;
+    line-height: 1.3;
+    white-space: nowrap;
+}
+
+._7sfs-dl-threat-sm {
+    font-family: PirataOne-Regular, Georgia, serif;
+    font-size: 14px;
+    width: 26px;
+    height: 26px;
+    line-height: 26px;
+    padding: 0;
+    background-size: calc(var(--jpg-board-resource-width) / 3) calc(var(--jpg-board-resource-height) / 3);
+    background-position: calc(-134px / 3) 0px;
+}
+
+@media (max-width: 780px) {
+    /* WHY: Keep participant anchor locked on the left and round cards scrolling in
+       ._7sfs-dl-track on a single horizontal row, matching desktop. */
+    ._7sfs-dl-round {
+        flex: 0 0 264px;
+    }
 }

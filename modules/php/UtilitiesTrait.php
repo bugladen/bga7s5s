@@ -386,39 +386,72 @@ trait UtilitiesTrait
             $row['defenderName'] = $defender->Name;
             $row['startingDefenderThreat'] = $round['startingDefenderThreat'];
 
-            $sql = "SELECT technique_name FROM duel_round_technique where duel_id = $duelId AND round = {$round['round']}";
-            $techniqueNames = $this->getCollectionFromDB($sql);
+            // WHY: Select both *_id and *_name so Dueling Line UI can separate passive
+            // combat-card notes (sourceId starting with "note_") from real Maneuvers/Techniques,
+            // while keeping maneuverNames/techniqueNames intact for the Classic Table.
+            $combatNotes = [];
 
-            if (count($techniqueNames) == 0)
+            $sql = "SELECT technique_id, technique_name FROM duel_round_technique where duel_id = $duelId AND round = {$round['round']}";
+            $techniqueRows = $this->getObjectListFromDB($sql);
+
+            if (count($techniqueRows) == 0)
+            {
                 $row['techniqueName'] = null;
+                $row['realTechniqueNames'] = null;
+            }
             else
             {
                 $techniques = [];
-                foreach ($techniqueNames as $techniqueName)
+                $realTechniques = [];
+                foreach ($techniqueRows as $techniqueRow)
                 {
-                    $techniques[] = $techniqueName['technique_name'];
+                    $techniques[] = $techniqueRow['technique_name'];
+                    if (str_starts_with((string)$techniqueRow['technique_id'], 'note_'))
+                    {
+                        $combatNotes[] = $techniqueRow['technique_name'];
+                    }
+                    else
+                    {
+                        $realTechniques[] = $techniqueRow['technique_name'];
+                    }
                 }
                 $row['techniqueNames'] = $techniques;
+                $row['realTechniqueNames'] = count($realTechniques) > 0 ? $realTechniques : null;
             }
 
             $row['techniqueRiposte'] = $round['techniqueRiposte'];
             $row['techniqueParry'] = $round['techniqueParry'];
             $row['techniqueThrust'] = $round['techniqueThrust'];
 
-            $sql = "SELECT maneuver_name FROM duel_round_maneuver where duel_id = $duelId AND round = {$round['round']}";
-            $maneuverNames = $this->getCollectionFromDB($sql);
+            $sql = "SELECT maneuver_id, maneuver_name FROM duel_round_maneuver where duel_id = $duelId AND round = {$round['round']}";
+            $maneuverRows = $this->getObjectListFromDB($sql);
 
-            if (count($maneuverNames) == 0)
+            if (count($maneuverRows) == 0)
+            {
                 $row['maneuverNames'] = null;
+                $row['realManeuverNames'] = null;
+            }
             else
             {
                 $maneuvers = [];
-                foreach ($maneuverNames as $maneuverName)
+                $realManeuvers = [];
+                foreach ($maneuverRows as $maneuverRow)
                 {
-                    $maneuvers[] = $maneuverName['maneuver_name'];
+                    $maneuvers[] = $maneuverRow['maneuver_name'];
+                    if (str_starts_with((string)$maneuverRow['maneuver_id'], 'note_'))
+                    {
+                        $combatNotes[] = $maneuverRow['maneuver_name'];
+                    }
+                    else
+                    {
+                        $realManeuvers[] = $maneuverRow['maneuver_name'];
+                    }
                 }
                 $row['maneuverNames'] = $maneuvers;
+                $row['realManeuverNames'] = count($realManeuvers) > 0 ? $realManeuvers : null;
             }
+
+            $row['combatNotes'] = count($combatNotes) > 0 ? $combatNotes : null;
 
             $row['maneuverRiposte'] = $round['maneuverRiposte'];
             $row['maneuverParry'] = $round['maneuverParry'];

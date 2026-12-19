@@ -449,7 +449,13 @@ return declare('seventhseacityoffivesails.setup', null, {
             this.displayDuelTable(
                 gamedatas.challengeStat,
                 gamedatas.duelChallengerName || firstRound?.challengerName,
-                gamedatas.duelDefenderName || firstRound?.defenderName
+                gamedatas.duelDefenderName || firstRound?.defenderName,
+                {
+                    challengerId: gamedatas.duelChallengerId || firstRound?.challengerId,
+                    defenderId: gamedatas.duelDefenderId || firstRound?.defenderId,
+                    challengerThreat: gamedatas.duelChallengerThreat ?? firstRound?.startingChallengerThreat ?? 0,
+                    defenderThreat: gamedatas.duelDefenderThreat ?? firstRound?.startingDefenderThreat ?? 0,
+                }
             );
             this.placeFactionHandForDuel();
 

@@ -643,12 +643,16 @@ class Game extends \Bga\GameFramework\Table
             $performerId = $this->globals->get(Game::CHOSEN_PERFORMER);
             $performer = $this->getCardObjectFromDb($performerId);
             $result["challengingPlayerId"] = $performer->ControllerId;
+            $result["duelChallengerId"] = $performerId;
             $result["duelChallengerName"] = $performer->Name;
 
             $targetId = $this->globals->get(Game::CHOSEN_TARGET);
             $target = $this->getCardObjectFromDb($targetId);
             $result["defendingPlayerId"] = $target->ControllerId;
+            $result["duelDefenderId"] = $targetId;
             $result["duelDefenderName"] = $target->Name;
+            $result["duelChallengerThreat"] = $this->globals->get(Game::CHALLENGER_THREAT, 0);
+            $result["duelDefenderThreat"] = $this->globals->get(Game::DEFENDER_THREAT, 0);
 
             $result["duelRounds"] = $this->getDuelRows();
         }

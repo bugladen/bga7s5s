@@ -419,6 +419,145 @@
         <div id="duel_round_\${round}_combat_card_\${id}" class="_7sfs-duel-row-combat-card" style="--card_image:url('\${image}')">
         </div>
         `;
+
+        window.jstpl_duel_line_board = `
+        <div id="duel_wrapper" class="_7sfs-dl-overlay">
+            <div id="duel_line_panel" class="_7sfs-dl-panel">
+                <div id="duel-christmas-scenery" aria-hidden="true">
+                    <div id="duel-christmas-mountains"></div>
+                    <div id="duel-christmas-chase">
+                        <div id="duel-christmas-rudolph" class="_7sfs-christmas-flee"></div>
+                        <div id="duel-christmas-hermey" class="_7sfs-christmas-flee"></div>
+                        <div id="duel-christmas-yukon" class="_7sfs-christmas-flee"></div>
+                        <div id="duel-christmas-bumble"></div>
+                    </div>
+                </div>
+                <div class="_7sfs-dl-header">
+                    <div class="_7sfs-dl-header-left">
+                        <span class="_7sfs-dl-stat-label">\${duelStatLabel}</span>
+                        <span id="duel_stat_value"><div class="_7sfs-card-\${challengeStatClass}-image"></div></span>
+                    </div>
+                    <div class="_7sfs-dl-title-block">
+                        <div id="duel_participants" class="_7sfs-dl-title">\${participantsText}</div>
+                    </div>
+                    <div class="_7sfs-dl-header-right">
+                        <span id="dl_current_round" class="_7sfs-dl-round-pill" style="display:none;"></span>
+                        <button type="button" id="dl_toggle_btn" class="_7sfs-dl-toggle" aria-expanded="true" title="\${hideTooltip}">
+                            <span class="_7sfs-dl-toggle-icon">&#9652;</span>
+                        </button>
+                    </div>
+                </div>
+                <div class="_7sfs-dl-body">
+                    <div class="_7sfs-dl-lanes">
+                        <div id="dl_lane_challenger" class="_7sfs-dl-lane _7sfs-dl-lane-challenger">
+                            <div class="_7sfs-dl-anchor">
+                                <div class="_7sfs-dl-role-badge _7sfs-dl-role-challenger">\${challengerRole}</div>
+                                <div id="dl_actor_challenger" class="_7sfs-dl-actor-slot _7sfs-duel-round-actor"></div>
+                                <div id="dl_name_challenger" class="_7sfs-dl-actor-name">\${challengerName}</div>
+                                <div class="_7sfs-dl-threat-row">
+                                    <span class="_7sfs-dl-threat-label">\${threatLabel}</span>
+                                    <span id="dl_threat_challenger" class="_7sfs-threat-chip _7sfs-dl-threat-live">\${challengerThreat}</span>
+                                </div>
+                            </div>
+                            <div id="dl_track_challenger" class="_7sfs-dl-track">
+                                <div class="_7sfs-dl-track-empty">\${awaitingText}</div>
+                            </div>
+                        </div>
+                        <div id="dl_lane_defender" class="_7sfs-dl-lane _7sfs-dl-lane-defender">
+                            <div class="_7sfs-dl-anchor">
+                                <div class="_7sfs-dl-role-badge _7sfs-dl-role-defender">\${defenderRole}</div>
+                                <div id="dl_actor_defender" class="_7sfs-dl-actor-slot _7sfs-duel-round-actor"></div>
+                                <div id="dl_name_defender" class="_7sfs-dl-actor-name">\${defenderName}</div>
+                                <div class="_7sfs-dl-threat-row">
+                                    <span class="_7sfs-dl-threat-label">\${threatLabel}</span>
+                                    <span id="dl_threat_defender" class="_7sfs-threat-chip _7sfs-dl-threat-live">\${defenderThreat}</span>
+                                </div>
+                            </div>
+                            <div id="dl_track_defender" class="_7sfs-dl-track">
+                                <div class="_7sfs-dl-track-empty">\${awaitingText}</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        `;
+
+        window.jstpl_duel_line_round = `
+        <div id="dl_round_\${round}" class="_7sfs-dl-round">
+            <div class="_7sfs-dl-round-header">
+                <span class="_7sfs-dl-round-badge">\${roundLabel}</span>
+                <div class="_7sfs-dl-round-header-right">
+                    <span class="_7sfs-dl-wounds-label">\${woundsLabel}</span>
+                    <div id="duel_round_\${round}_wounds" class="_7sfs-duel-wound-chip _7sfs-dl-wound-chip">\${wounds}</div>
+                </div>
+            </div>
+            <div class="_7sfs-dl-round-body">
+                <div class="_7sfs-dl-card-col">
+                    <div id="duel_round_\${round}_combat" class="_7sfs-dl-combat-cards">\${notChosenText}</div>
+                    <div id="duel_round_\${round}_combat_stats" class="_7sfs-dl-combat-rpt">
+                        <div class="_7sfs-combat-chip _7sfs-riposte-chip _7sfs-dl-chip"><span id="duel_round_\${round}_combat_riposte" class="_7sfs-chip-value">\${combatRiposte}</span></div>
+                        <div class="_7sfs-combat-chip _7sfs-parry-chip _7sfs-dl-chip"><span id="duel_round_\${round}_combat_parry" class="_7sfs-chip-value">\${combatParry}</span></div>
+                        <div class="_7sfs-combat-chip _7sfs-thrust-chip _7sfs-dl-chip"><span id="duel_round_\${round}_combat_thrust" class="_7sfs-chip-value">\${combatThrust}</span></div>
+                    </div>
+                </div>
+                <div class="_7sfs-dl-details-col">
+                    <div id="dl_round_\${round}_notes_section" class="_7sfs-dl-section _7sfs-dl-notes-section" style="\${notesDisplay}">
+                        <div class="_7sfs-dl-section-head">
+                            <span class="_7sfs-dl-section-label">\${notesLabel}</span>
+                        </div>
+                        <div id="dl_round_\${round}_notes" class="_7sfs-dl-notes-list">\${notesMarkup}</div>
+                    </div>
+                    <div id="dl_round_\${round}_maneuver_section" class="_7sfs-dl-section">
+                        <div class="_7sfs-dl-section-head">
+                            <span class="_7sfs-dl-section-label">\${maneuverLabel}</span>
+                            <div id="duel_round_\${round}_maneuver_stats" class="_7sfs-dl-mini-rpt">
+                                <div class="_7sfs-combat-chip _7sfs-riposte-chip _7sfs-dl-mini-chip" title="\${riposteTitle}"><span id="duel_round_\${round}_maneuver_riposte" class="_7sfs-chip-value">\${maneuverRiposte}</span></div>
+                                <div class="_7sfs-combat-chip _7sfs-parry-chip _7sfs-dl-mini-chip" title="\${parryTitle}"><span id="duel_round_\${round}_maneuver_parry" class="_7sfs-chip-value">\${maneuverParry}</span></div>
+                                <div class="_7sfs-combat-chip _7sfs-thrust-chip _7sfs-dl-mini-chip" title="\${thrustTitle}"><span id="duel_round_\${round}_maneuver_thrust" class="_7sfs-chip-value">\${maneuverThrust}</span></div>
+                            </div>
+                        </div>
+                        <div id="duel_round_\${round}_maneuver" class="_7sfs-dl-ability-list">\${maneuver}</div>
+                    </div>
+                    <div id="dl_round_\${round}_technique_section" class="_7sfs-dl-section">
+                        <div class="_7sfs-dl-section-head">
+                            <span class="_7sfs-dl-section-label">\${techniqueLabel}</span>
+                            <div id="duel_round_\${round}_technique_stats" class="_7sfs-dl-mini-rpt">
+                                <div class="_7sfs-combat-chip _7sfs-riposte-chip _7sfs-dl-mini-chip" title="\${riposteTitle}"><span id="duel_round_\${round}_technique_riposte" class="_7sfs-chip-value">\${techniqueRiposte}</span></div>
+                                <div class="_7sfs-combat-chip _7sfs-parry-chip _7sfs-dl-mini-chip" title="\${parryTitle}"><span id="duel_round_\${round}_technique_parry" class="_7sfs-chip-value">\${techniqueParry}</span></div>
+                                <div class="_7sfs-combat-chip _7sfs-thrust-chip _7sfs-dl-mini-chip" title="\${thrustTitle}"><span id="duel_round_\${round}_technique_thrust" class="_7sfs-chip-value">\${techniqueThrust}</span></div>
+                            </div>
+                        </div>
+                        <div id="duel_round_\${round}_technique" class="_7sfs-dl-ability-list">\${technique}</div>
+                    </div>
+                </div>
+            </div>
+            <div class="_7sfs-dl-round-footer">
+                <div class="_7sfs-dl-footer-row">
+                    <span class="_7sfs-dl-footer-label">\${startThreatLabel}</span>
+                    <span class="_7sfs-dl-footer-side">
+                        <span class="_7sfs-dl-footer-role _7sfs-dl-role-challenger">\${challengerLabel}</span>
+                        <span id="duel_round_\${round}_starting_challenger_threat" class="_7sfs-threat-chip _7sfs-dl-threat-sm">\${startingChallengerThreat}</span>
+                    </span>
+                    <span class="_7sfs-dl-footer-side">
+                        <span class="_7sfs-dl-footer-role _7sfs-dl-role-defender">\${defenderLabel}</span>
+                        <span id="duel_round_\${round}_starting_defender_threat" class="_7sfs-threat-chip _7sfs-dl-threat-sm">\${startingDefenderThreat}</span>
+                    </span>
+                </div>
+                <div class="_7sfs-dl-footer-row">
+                    <span class="_7sfs-dl-footer-label">\${endThreatLabel}</span>
+                    <span class="_7sfs-dl-footer-side">
+                        <span class="_7sfs-dl-footer-role _7sfs-dl-role-challenger">\${challengerLabel}</span>
+                        <span id="duel_round_\${round}_ending_challenger_threat" class="_7sfs-threat-chip _7sfs-dl-threat-sm">\${endingChallengerThreat}</span>
+                    </span>
+                    <span class="_7sfs-dl-footer-side">
+                        <span class="_7sfs-dl-footer-role _7sfs-dl-role-defender">\${defenderLabel}</span>
+                        <span id="duel_round_\${round}_ending_defender_threat" class="_7sfs-threat-chip _7sfs-dl-threat-sm">\${endingDefenderThreat}</span>
+                    </span>
+                </div>
+            </div>
+        </div>
+        `;
        
         
         return declare('seventhseacityoffivesails.templates', null, {

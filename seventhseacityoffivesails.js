@@ -175,6 +175,7 @@ function (dojo, declare, domClass, gamegui, counter, stock, BgaAnimations, bgaCa
             this.USER_PREFERENCES_CARD_HOVER_TYPE = 100;
             this.USER_PREFERENCES_AUTO_ACKNOWLEDGE_CARD_REVEALS = 110;
             this.USER_PREFERENCES_DISABLE_HOLIDAY_AMBIANCE = 120;
+            this.USER_PREFERENCES_DUEL_DISPLAY_STYLE = 130;
 
             //Card conditions
             this.ADVERSARY_OF_YEVGENI = 'Adversary of Yevgeni';
@@ -219,6 +220,7 @@ function (dojo, declare, domClass, gamegui, counter, stock, BgaAnimations, bgaCa
             this.deckPickerGroup = 0;
             this.inDuel = false;
             this.duelRound = 0;
+            this._duelPanelCollapsed = false;
 
             this.log_span_num = 0;
         },

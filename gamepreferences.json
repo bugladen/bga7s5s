@@ -37,5 +37,18 @@
         }
       },
       "default": 2
+    },
+    "130": {
+      "name": "Duel Display Style",
+      "needReload": true,
+      "values": {
+        "1": {
+          "name": "Captain's Ledger"
+        },
+        "2": {
+          "name": "Dueling Line (Experimental)"
+        }
+      },
+      "default": 1
     }
 }

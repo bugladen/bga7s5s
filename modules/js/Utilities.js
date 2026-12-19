@@ -358,6 +358,10 @@ return declare('seventhseacityoffivesails.utilities', null, {
             || (window.innerHeight <= 500 && window.innerWidth > window.innerHeight);
     },
 
+    isDynamicDuelDisplay: function() {
+        return this.getGameUserPreference(this.USER_PREFERENCES_DUEL_DISPLAY_STYLE) == 2;
+    },
+
     // Park the participant's faction hand next to the duel table.
     // WHY mobile "before": floating is disabled on mobile, so parking the hand
     // after the (often tall) duel table forces players to scroll past the whole
@@ -370,6 +374,14 @@ return declare('seventhseacityoffivesails.utilities', null, {
         const challengingPlayerId = this.gamedatas?.challengingPlayerId;
         const defendingPlayerId = this.gamedatas?.defendingPlayerId;
         if (this.player_id != challengingPlayerId && this.player_id != defendingPlayerId) return;
+
+        if (this.isDynamicDuelDisplay()) {
+            // WHY: In Dueling Line mode, #duel_wrapper is an absolute overlay inside
+            // #city-wrapper. Keep the hand placeholder outside #city-wrapper above it.
+            dojo.place('factionHand-placeholder', 'city-wrapper', 'before');
+            if (this.checkFloatingHand) this.checkFloatingHand();
+            return;
+        }
 
         const position = this.isFactionHandMobile() ? 'before' : 'after';
         dojo.place('factionHand-placeholder', 'duel_wrapper', position);
@@ -1883,7 +1895,12 @@ return declare('seventhseacityoffivesails.utilities', null, {
         }
     },
 
-    displayDuelTable: function(challengeStat, challengerName, defenderName) {
+    displayDuelTable: function(challengeStat, challengerName, defenderName, options) {
+        if (this.isDynamicDuelDisplay()) {
+            this.displayDuelLineBoard(challengeStat, challengerName, defenderName, options || {});
+            return;
+        }
+
         let participantsText = '';
         if (challengerName && defenderName) {
             participantsText = dojo.string.substitute(
@@ -1905,6 +1922,268 @@ return declare('seventhseacityoffivesails.utilities', null, {
         // boots at setup).
         if (this.isHolidayChristmas && this.isHolidayChristmas()) {
             this.setupChristmasChase();
+        }
+    },
+
+    shouldDisplayDefenderLaneOnTop: function(options) {
+        if (this.isSpectator) return false;
+        const opts = options || {};
+        const challengingPlayerId = opts.challengingPlayerId
+            ?? this.gamedatas?.challengingPlayerId
+            ?? this.cardProperties[opts.challengerId]?.controllerId;
+        const defendingPlayerId = opts.defendingPlayerId
+            ?? this.gamedatas?.defendingPlayerId
+            ?? this.cardProperties[opts.defenderId]?.controllerId;
+        if (!defendingPlayerId) return false;
+        return this.player_id == defendingPlayerId && this.player_id != challengingPlayerId;
+    },
+
+    displayDuelLineBoard: function(challengeStat, challengerName, defenderName, options) {
+        if ($('duel_wrapper')) {
+            dojo.destroy('duel_wrapper');
+        }
+
+        let participantsText = '';
+        if (challengerName && defenderName) {
+            participantsText = dojo.string.substitute(
+                _("A Duel betwixt ${challenger} and ${defender}"),
+                {
+                    challenger: _(challengerName),
+                    defender: _(defenderName),
+                }
+            );
+        }
+
+        const challengerThreat = options.challengerThreat ?? 0;
+        const defenderThreat = options.defenderThreat ?? 0;
+
+        dojo.place(this.format_block('jstpl_duel_line_board', {
+            challengeStatClass: (challengeStat || '').toLowerCase(),
+            duelStatLabel: _('Duel Stat:'),
+            participantsText: participantsText || _('Duel'),
+            hideTooltip: _('Hide duel panel'),
+            challengerRole: _('Challenger'),
+            defenderRole: _('Defender'),
+            challengerName: challengerName ? _(challengerName) : '',
+            defenderName: defenderName ? _(defenderName) : '',
+            threatLabel: _('Threat'),
+            challengerThreat: challengerThreat,
+            defenderThreat: defenderThreat,
+            awaitingText: _('Awaiting pass...'),
+        }), 'city-wrapper', 'last');
+
+        // WHY: Show the viewing player's participant on top when they are the defender;
+        // spectators, uninvolved players, and the challenger keep Challenger on top.
+        if (this.shouldDisplayDefenderLaneOnTop(options)) {
+            dojo.place('dl_lane_defender', 'dl_lane_challenger', 'before');
+        }
+
+        this.updateDuelLineAnchorThreats(challengerThreat, defenderThreat, 0, 0);
+
+        if (options.challengerId && this.cardProperties[options.challengerId]) {
+            this.renderDuelLineActor('challenger', this.cardProperties[options.challengerId]);
+        }
+        if (options.defenderId && this.cardProperties[options.defenderId]) {
+            this.renderDuelLineActor('defender', this.cardProperties[options.defenderId]);
+        }
+
+        const toggleBtn = $('dl_toggle_btn');
+        if (toggleBtn) {
+            toggleBtn.onclick = () => {
+                this.setDuelPanelCollapsed(!this._duelPanelCollapsed);
+            };
+        }
+        this.setDuelPanelCollapsed(!!this._duelPanelCollapsed);
+
+        if (this.isHolidayChristmas && this.isHolidayChristmas()) {
+            this.setupChristmasChase();
+        }
+    },
+
+    setDuelPanelCollapsed: function(collapsed) {
+        this._duelPanelCollapsed = !!collapsed;
+        const overlay = $('duel_wrapper');
+        const panel = $('duel_line_panel');
+        const btn = $('dl_toggle_btn');
+        if (overlay) {
+            overlay.classList.toggle('_7sfs-dl-overlay-collapsed', this._duelPanelCollapsed);
+        }
+        if (panel) {
+            panel.classList.toggle('_7sfs-dl-panel-collapsed', this._duelPanelCollapsed);
+        }
+        if (btn) {
+            btn.setAttribute('aria-expanded', this._duelPanelCollapsed ? 'false' : 'true');
+            btn.setAttribute('title', this._duelPanelCollapsed ? _('Show duel panel') : _('Hide duel panel'));
+            const icon = btn.querySelector('._7sfs-dl-toggle-icon');
+            if (icon) {
+                icon.innerHTML = this._duelPanelCollapsed ? '&#9662;' : '&#9652;';
+            }
+        }
+        if (!this._duelPanelCollapsed) {
+            this.updateDuelLineActorSpacing('challenger');
+            this.updateDuelLineActorSpacing('defender');
+        }
+    },
+
+    renderDuelLineActor: function(side, characterObj, attachments) {
+        if (!characterObj) return;
+        const containerId = `dl_actor_${side}`;
+        const container = $(containerId);
+        if (!container) return;
+
+        if (attachments) {
+            attachments.forEach((attachment) => {
+                if (!this.cardProperties[attachment.id]) {
+                    this.cardProperties[attachment.id] = attachment;
+                }
+            });
+        }
+
+        dojo.empty(container);
+        const actorCopy = Object.assign({}, characterObj);
+        actorCopy.attachedCards = [];
+        actorCopy.duelPrefix = `dl_actor_${side}`;
+        const actorDivId = `${actorCopy.duelPrefix}_${actorCopy.id}`;
+
+        if (Array.isArray(characterObj.attachedCards)) {
+            characterObj.attachedCards.forEach((att) => {
+                const attachment = { ...(this.cardProperties[att.id] || att) };
+                if (!attachment.attachedToId) {
+                    attachment.attachedToId = actorCopy.id;
+                }
+                this.attachCard(actorCopy, attachment);
+            });
+        } else if (actorCopy.attachments && actorCopy.attachments.length) {
+            actorCopy.attachments.forEach((attachmentId) => {
+                if (this.cardProperties[attachmentId]) {
+                    const attachment = { ...this.cardProperties[attachmentId] };
+                    if (!attachment.attachedToId) {
+                        attachment.attachedToId = actorCopy.id;
+                    }
+                    this.attachCard(actorCopy, attachment);
+                }
+            });
+        }
+
+        this.createCard(actorDivId, actorCopy, containerId, true);
+        dojo.addClass(actorDivId, '_7sfs-attachment-container');
+
+        if (this.isCharacterDestroyedOutOfPlay(actorCopy.id)) {
+            this.placeDuelDestroyedActorLethalIcon(actorDivId);
+        }
+
+        const nameEl = $(`dl_name_${side}`);
+        if (nameEl && actorCopy.name) {
+            nameEl.innerHTML = _(actorCopy.name);
+        }
+
+        this.updateDuelLineActorSpacing(side);
+    },
+
+    // WHY: Engaged cards rotate 90deg clockwise around their 110x110 center, so
+    // negative-left chips (resolve -15px, stat boxes -10px, condition chips) swing
+    // upward above the actor slot and obscure the Challenger/Defender role badge.
+    // Combine an engaged-state floor (for mid-transition toggles and collapsed
+    // panels) with live DOM measurement across the actor and all its attachments.
+    updateDuelLineActorSpacing: function(side, options = {}) {
+        const container = $(`dl_actor_${side}`);
+        if (!container) return;
+
+        let topOverflow = 0;
+
+        container.querySelectorAll('._7sfs-card._7sfs-engaged').forEach((cardEl) => {
+            Array.from(cardEl.children).forEach((child) => {
+                const cs = window.getComputedStyle(child);
+                if (cs.display === 'none' || cs.visibility === 'hidden') return;
+                const ml = parseFloat(cs.marginLeft) || 0;
+                const left = cs.left !== 'auto' ? (parseFloat(cs.left) || 0) : 0;
+                const protrusion = -(ml + left);
+                if (protrusion > topOverflow) {
+                    topOverflow = protrusion;
+                }
+            });
+        });
+
+        if (!options.transitioning) {
+            const slotRect = container.getBoundingClientRect();
+            if (slotRect.height > 0) {
+                container.querySelectorAll('*').forEach((el) => {
+                    const r = el.getBoundingClientRect();
+                    if (r.width === 0 && r.height === 0) return;
+                    const overflow = slotRect.top - r.top;
+                    if (overflow > topOverflow) {
+                        topOverflow = overflow;
+                    }
+                });
+            }
+        }
+
+        const marginTop = topOverflow > 0 ? Math.ceil(topOverflow) : 0;
+        container.style.marginTop = marginTop > 0 ? `${marginTop}px` : '';
+    },
+
+    syncDuelLineCardEngaged: function(cardId, engaged) {
+        if (!this.isDynamicDuelDisplay || !this.isDynamicDuelDisplay()) return;
+        ['challenger', 'defender'].forEach((side) => {
+            const cardImage = $(`dl_actor_${side}_${cardId}_image`);
+            if (!cardImage) return;
+            if (engaged) {
+                dojo.addClass(cardImage, '_7sfs-engaged');
+            } else {
+                dojo.removeClass(cardImage, '_7sfs-engaged');
+            }
+            this.updateDuelLineActorSpacing(side, { transitioning: true });
+            let settled = false;
+            const settle = () => {
+                if (settled) return;
+                settled = true;
+                cardImage.removeEventListener('transitionend', onEnd);
+                this.updateDuelLineActorSpacing(side);
+            };
+            const onEnd = (event) => {
+                if (event.target === cardImage && event.propertyName === 'transform') {
+                    settle();
+                }
+            };
+            cardImage.addEventListener('transitionend', onEnd);
+            setTimeout(settle, 550);
+        });
+    },
+
+    syncDuelLineActorIfPresent: function(character) {
+        if (!character || !this.isDynamicDuelDisplay || !this.isDynamicDuelDisplay()) return;
+        ['challenger', 'defender'].forEach((side) => {
+            if ($(`dl_actor_${side}_${character.id}`)) {
+                this.renderDuelLineActor(side, character);
+            }
+        });
+    },
+
+    updateDuelLineAnchorThreats: function(challengerThreat, defenderThreat, challengerLethal, defenderLethal) {
+        const cEl = $('dl_threat_challenger');
+        if (cEl && challengerThreat !== undefined && challengerThreat !== null) {
+            cEl.innerHTML = challengerThreat;
+            if (Number(challengerThreat) > 0) {
+                dojo.addClass(cEl, '_7sfs-threat-chip-threatened');
+            } else {
+                dojo.removeClass(cEl, '_7sfs-threat-chip-threatened');
+            }
+            if (challengerLethal == 1) {
+                cEl.innerHTML += '<span class="_7sfs-lethal">&#9760;</span>';
+            }
+        }
+
+        const dEl = $('dl_threat_defender');
+        if (dEl && defenderThreat !== undefined && defenderThreat !== null) {
+            dEl.innerHTML = defenderThreat;
+            if (Number(defenderThreat) > 0) {
+                dojo.addClass(dEl, '_7sfs-threat-chip-threatened');
+            } else {
+                dojo.removeClass(dEl, '_7sfs-threat-chip-threatened');
+            }
+            if (defenderLethal == 1) {
+                dEl.innerHTML += '<span class="_7sfs-lethal">&#9760;</span>';
+            }
         }
     },
 
@@ -1979,9 +2258,11 @@ return declare('seventhseacityoffivesails.utilities', null, {
         if (!this.inDuel || !characterId) return;
         const idStr = String(characterId);
         dojo.query('._7sfs-duel-round-actor > div').forEach((node) => {
-            // WHY: ids are duel_{round}_{characterId} — endsWith('_12') would also hit 112.
+            // WHY: ids are duel_{round}_{characterId} (classic) or dl_actor_{side}_{characterId} (dueling line).
             const parts = (node.id || '').split('_');
-            if (parts.length !== 3 || parts[0] !== 'duel' || parts[2] !== idStr) return;
+            const isClassic = parts.length === 3 && parts[0] === 'duel' && parts[2] === idStr;
+            const isLine = parts.length === 4 && parts[0] === 'dl' && parts[1] === 'actor' && parts[3] === idStr;
+            if (!isClassic && !isLine) return;
             this.placeDuelDestroyedActorLethalIcon(node.id);
         });
     },
@@ -2138,6 +2419,11 @@ return declare('seventhseacityoffivesails.utilities', null, {
 
     displayDuelRow: function(row)
     {
+        if (this.isDynamicDuelDisplay()) {
+            this.displayDuelLineRound(row);
+            return;
+        }
+
         const headerRow = $('duel_header_row');
 
         var maneuvers = row.maneuverNames;
@@ -2320,6 +2606,194 @@ return declare('seventhseacityoffivesails.utilities', null, {
 
         this.updateDuelScrollWidth();
         this.updateDuelExpandPrompt();
+    },
+
+    displayDuelLineRound: function(row) {
+        const isChallenger = String(row.actorId) === String(row.challengerId);
+        const side = isChallenger ? 'challenger' : 'defender';
+        const otherSide = isChallenger ? 'defender' : 'challenger';
+
+        const roundPill = $('dl_current_round');
+        if (roundPill) {
+            roundPill.innerHTML = dojo.string.substitute(_('Round ${round}'), { round: row.round });
+            roundPill.style.display = '';
+        }
+
+        const activeLane = $(`dl_lane_${side}`);
+        const inactiveLane = $(`dl_lane_${otherSide}`);
+        if (activeLane) dojo.addClass(activeLane, '_7sfs-dl-lane-active');
+        if (inactiveLane) dojo.removeClass(inactiveLane, '_7sfs-dl-lane-active');
+
+        if (row.actor) {
+            // WHY: row.actor is unserialized from duel_round.actor_serialized (a
+            // round-start snapshot). Prefer live cardProperties when the character
+            // is still in play so mid-round en garde/engage/attachment/stat changes
+            // survive page refresh; fall back to row.actor for destroyed corpses
+            // which are not mirrored into cardProperties on refresh.
+            const liveActor = (!this.isCharacterDestroyedOutOfPlay(row.actor.id) && this.cardProperties[row.actor.id])
+                || row.actor;
+            this.renderDuelLineActor(side, liveActor, row.attachments);
+        }
+        // Ensure opponent anchor card is populated if not yet rendered
+        const otherActorContainer = $(`dl_actor_${otherSide}`);
+        const otherId = isChallenger ? row.defenderId : row.challengerId;
+        if (otherActorContainer && !otherActorContainer.children.length && otherId && this.cardProperties[otherId]) {
+            this.renderDuelLineActor(otherSide, this.cardProperties[otherId]);
+        }
+
+        const track = $(`dl_track_${side}`);
+        if (!track) return;
+
+        const emptyMsg = track.querySelector('._7sfs-dl-track-empty');
+        if (emptyMsg) {
+            dojo.destroy(emptyMsg);
+        }
+
+        dojo.query('._7sfs-dl-round._7sfs-dl-round-current').forEach((node) => {
+            dojo.removeClass(node, '_7sfs-dl-round-current');
+        });
+
+        const rawManeuvers = row.realManeuverNames !== undefined ? row.realManeuverNames : row.maneuverNames;
+        const maneuvers = (rawManeuvers || []).map((m) => this.formatDuelAbilityNameMarkup(m));
+        const rawTechniques = row.realTechniqueNames !== undefined ? row.realTechniqueNames : row.techniqueNames;
+        const techniques = (rawTechniques || []).map((t) => this.formatDuelAbilityNameMarkup(t));
+        const notes = (row.combatNotes || []).map((n) => `<div class="_7sfs-dl-note-item">${n}</div>`);
+
+        const noneText = _('None');
+        dojo.place(this.format_block('jstpl_duel_line_round', {
+            round: row.round,
+            roundLabel: dojo.string.substitute(_('Round ${round}'), { round: row.round }),
+            woundsLabel: _('Wounds'),
+            wounds: row.wounds ?? 0,
+            notChosenText: _('No Card'),
+            combatRiposte: row.combatRiposte ?? 0,
+            combatParry: row.combatParry ?? 0,
+            combatThrust: row.combatThrust ?? 0,
+            notesLabel: _('Card Effects'),
+            notesDisplay: notes.length > 0 ? '' : 'display:none;',
+            notesMarkup: notes.join(''),
+            maneuverLabel: _('Maneuver'),
+            maneuver: maneuvers.length > 0 ? maneuvers.join('') : noneText,
+            maneuverRiposte: row.maneuverRiposte ?? 0,
+            maneuverParry: row.maneuverParry ?? 0,
+            maneuverThrust: row.maneuverThrust ?? 0,
+            techniqueLabel: _('Technique'),
+            technique: techniques.length > 0 ? techniques.join('') : noneText,
+            techniqueRiposte: row.techniqueRiposte ?? 0,
+            techniqueParry: row.techniqueParry ?? 0,
+            techniqueThrust: row.techniqueThrust ?? 0,
+            riposteTitle: _('Riposte'),
+            parryTitle: _('Parry'),
+            thrustTitle: _('Thrust'),
+            startThreatLabel: _('Start'),
+            endThreatLabel: _('End'),
+            challengerLabel: _('Challenger'),
+            defenderLabel: _('Defender'),
+            startingChallengerThreat: row.startingChallengerThreat ?? 0,
+            startingDefenderThreat: row.startingDefenderThreat ?? 0,
+            endingChallengerThreat: row.endingChallengerThreat ?? 0,
+            endingDefenderThreat: row.endingDefenderThreat ?? 0,
+        }), track, 'last');
+
+        const roundEl = $(`dl_round_${row.round}`);
+        if (roundEl) {
+            dojo.addClass(roundEl, '_7sfs-dl-round-current');
+        }
+
+        const combatCards = row.combatCards;
+        if (combatCards && combatCards.length) {
+            let dashedRiposte = true;
+            let dashedParry = true;
+            let dashedThrust = true;
+
+            const divId = `duel_round_${row.round}_combat`;
+            $(divId).innerHTML = '';
+            combatCards.forEach((combatCard) => {
+                dojo.place(this.format_block('jstpl_row_combat_card', {
+                    round: row.round,
+                    id: combatCard.id,
+                    image: this.getCardImageUrlRoot(combatCard.image) + combatCard.image,
+                }), divId, 'last');
+
+                const cardDivId = `duel_round_${row.round}_combat_card_${combatCard.id}`;
+                this.addTippyTooltip(
+                    cardDivId,
+                    `<img class="_7sfs-card-tooltip-img" src="${this.getCardImageUrlRoot(combatCard.image) + combatCard.image}" />`,
+                    this.CARD_TOOLTIP_DELAY
+                );
+                if (row.gambled) {
+                    dojo.addClass(cardDivId, '_7sfs-engaged');
+                    dojo.addClass(cardDivId, '_7sfs-duel-row-combat-card-gambled');
+                }
+
+                if (!combatCard.dashedRiposte) dashedRiposte = false;
+                if (!combatCard.dashedParry) dashedParry = false;
+                if (!combatCard.dashedThrust) dashedThrust = false;
+            });
+
+            if (dashedRiposte) {
+                const riposteSpan = $(`duel_round_${row.round}_combat_riposte`);
+                riposteSpan.innerHTML = '&mdash;';
+                riposteSpan.style.color = 'red';
+            }
+            if (dashedParry) {
+                const parrySpan = $(`duel_round_${row.round}_combat_parry`);
+                parrySpan.innerHTML = '&mdash;';
+                parrySpan.style.color = 'red';
+            }
+            if (dashedThrust) {
+                const thrustSpan = $(`duel_round_${row.round}_combat_thrust`);
+                thrustSpan.innerHTML = '&mdash;';
+                thrustSpan.style.color = 'red';
+            }
+        } else {
+            dojo.addClass(`duel_round_${row.round}_combat`, '_7sfs-ability-not-chosen');
+            dojo.addClass(`duel_round_${row.round}_combat_stats`, '_7sfs-ability-not-chosen');
+        }
+
+        if (!techniques.length) {
+            dojo.addClass(`duel_round_${row.round}_technique`, '_7sfs-ability-not-chosen');
+            dojo.addClass(`duel_round_${row.round}_technique_stats`, '_7sfs-ability-not-chosen');
+        }
+        if (!maneuvers.length) {
+            dojo.addClass(`duel_round_${row.round}_maneuver`, '_7sfs-ability-not-chosen');
+            dojo.addClass(`duel_round_${row.round}_maneuver_stats`, '_7sfs-ability-not-chosen');
+        }
+
+        if (row.startingChallengerThreat > 0) {
+            dojo.addClass(`duel_round_${row.round}_starting_challenger_threat`, '_7sfs-threat-chip-threatened');
+        }
+        if (row.startingDefenderThreat > 0) {
+            dojo.addClass(`duel_round_${row.round}_starting_defender_threat`, '_7sfs-threat-chip-threatened');
+        }
+        if (row.endingChallengerThreat > 0) {
+            dojo.addClass(`duel_round_${row.round}_ending_challenger_threat`, '_7sfs-threat-chip-threatened');
+        }
+        if (row.endingDefenderThreat > 0) {
+            dojo.addClass(`duel_round_${row.round}_ending_defender_threat`, '_7sfs-threat-chip-threatened');
+        }
+        if (row.challengerThreatIsLethal == 1) {
+            $(`duel_round_${row.round}_starting_challenger_threat`).innerHTML += '<span class="_7sfs-lethal">&#9760;</span>';
+            $(`duel_round_${row.round}_ending_challenger_threat`).innerHTML += '<span class="_7sfs-lethal">&#9760;</span>';
+        }
+        if (row.defenderThreatIsLethal == 1) {
+            $(`duel_round_${row.round}_starting_defender_threat`).innerHTML += '<span class="_7sfs-lethal">&#9760;</span>';
+            $(`duel_round_${row.round}_ending_defender_threat`).innerHTML += '<span class="_7sfs-lethal">&#9760;</span>';
+        }
+
+        this.updateDuelLineAnchorThreats(
+            row.endingChallengerThreat,
+            row.endingDefenderThreat,
+            row.challengerThreatIsLethal,
+            row.defenderThreatIsLethal
+        );
+
+        this.addTippyTooltip(
+            `duel_round_${row.round}_wounds`,
+            `<div class='_7sfs-basic-tooltip'>${_("The amount of wounds the Actor took, or will take, for this round")}</div>`
+        );
+
+        track.scrollLeft = track.scrollWidth;
     },
 
     showApproachDeckAtTop: function() {
