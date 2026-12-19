@@ -1096,6 +1096,11 @@ class Game
         if ($card === null) {
             throw new \RuntimeException("moveCard: card {$cardId} not found");
         }
+        if ($location === Game::LOCATION_CITY_DISCARD
+            || str_starts_with($location, 'Discard-')
+            || str_starts_with($location, 'Locker-')) {
+            $card->clearAbilityUsedFlags($this->theah);
+        }
         $card->Location = $location;
         $this->registerDbCard($card);
         return $card;

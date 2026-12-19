@@ -711,17 +711,19 @@ abstract class Card
     }
 
     /**
-     * Soft-clear CardAbilityTrait::$Used on all attached abilities.
+     * Clear CardAbilityTrait::$Used on all attached abilities.
      *
-     * WHY: Discard→deck recycle can happen mid-day, before EventDuskEndOfDay.
-     * A played Risk Action/Reaction (or used Maneuver/Technique) left Used=true
-     * would stay stuck when redrawn the same day. Soft-clear (no setUsed event
-     * queue) — same pattern as Action_03065 / Reaction_04010 dusk-miss heals.
-     * Clients do not need ActionUsed notifs for cards sitting in a deck.
+     * WHY: Cards entering a discard pile or locker (or recycling from discard to
+     * deck mid-day before EventDuskEndOfDay) leave play and must not keep stale
+     * Used=true if retrieved/redrawn before dusk (or on a later day for Locker /
+     * City Discard, which buildCity() does not load for EventDuskEndOfDay).
+     * When $theah is provided, queues the matching *Used(..., false) event so
+     * client cardProperties/tooltips stay in sync. Pass null for silent clears
+     * (e.g. cards recycled inside a deck).
      *
      * @return bool true if any ability was cleared
      */
-    public function clearAbilityUsedFlags(): bool
+    public function clearAbilityUsedFlags(?Theah $theah = null): bool
     {
         $cleared = false;
 
@@ -733,6 +735,10 @@ abstract class Card
                 {
                     $action->Used = false;
                     $cleared = true;
+                    if ($theah !== null)
+                    {
+                        $theah->queueEvent(EventFactory::createActionUsedEvent($this->ControllerId, $this->Id, $action->Id, false));
+                    }
                 }
             }
         }
@@ -745,6 +751,10 @@ abstract class Card
                 {
                     $reaction->Used = false;
                     $cleared = true;
+                    if ($theah !== null)
+                    {
+                        $theah->queueEvent(EventFactory::createReactionUsedEvent($this->ControllerId, $this->Id, $reaction->Id, false));
+                    }
                 }
             }
         }
@@ -757,6 +767,10 @@ abstract class Card
                 {
                     $maneuver->Used = false;
                     $cleared = true;
+                    if ($theah !== null)
+                    {
+                        $theah->queueEvent(EventFactory::createManeuverUsedEvent($this->ControllerId, $this->Id, $maneuver->Id, false));
+                    }
                 }
             }
         }
@@ -769,6 +783,10 @@ abstract class Card
                 {
                     $technique->Used = false;
                     $cleared = true;
+                    if ($theah !== null)
+                    {
+                        $theah->queueEvent(EventFactory::createTechniqueUsedEvent($this->ControllerId, $this->Id, $technique->Id, false));
+                    }
                 }
             }
         }

@@ -499,6 +499,7 @@ trait EventHub
                     $theah->game->moveCardInDeck($event->cardId, Game::LOCATION_CITY_DISCARD);
 
                     $card = $theah->getCardById($event->cardId);
+                    $card->clearAbilityUsedFlags($theah);
                     if ($card instanceof Character)
                     {
                         //Character has been destroyed, so recreate it because it has no memory of past state
@@ -571,6 +572,7 @@ trait EventHub
                     $ownerId = $card->OwnerId;
                     $controllerId = $card->ControllerId;
 
+                    $card->clearAbilityUsedFlags($theah);
                     if ($card instanceof Character)
                     {
                         //Character has been destroyed, so recreate it because it has no memory of past state
@@ -2338,6 +2340,7 @@ trait EventHub
                     }
 
                     //Card has been destroyed, so recreate it because it has no memory of past state
+                    $character->clearAbilityUsedFlags($theah);
                     $fullClassname = get_class($character);
                     $pos = strrpos($fullClassname, '\\');
                     $className = substr($fullClassname, $pos + 2);

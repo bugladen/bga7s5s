@@ -276,10 +276,21 @@ trait DeckTrait
             }
         }
 
+        if ($this->isDiscardOrLockerLocation($location)) {
+            $card->clearAbilityUsedFlags($this->theah);
+        }
+
         $card->Location = $location;
         $this->updateCardObjectInDb($card);
         $this->maybeNotifyFactionDeckCounts($oldLocation, $location);
         return $card;
+    }
+
+    public function isDiscardOrLockerLocation(string $location): bool
+    {
+        return $location === Game::LOCATION_CITY_DISCARD
+            || str_starts_with($location, 'Discard-')
+            || str_starts_with($location, 'Locker-');
     }
 
     /**
