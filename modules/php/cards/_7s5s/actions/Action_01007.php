@@ -27,8 +27,14 @@ class Action_01007 extends CharacterAction
             return false;
         }
 
-        $locations = $theah->getCityLocations();
         $owner = $this->getOwningCharacter($theah);
+        // WHY: City Action — Aldo cannot move Renown to Player Home (not a city location).
+        if (! $theah->cardInCity($owner))
+        {
+            return false;
+        }
+
+        $locations = $theah->getCityLocations();
         foreach ($locations as $location)
         {
             if ($location->Name == $owner->Location)
@@ -52,6 +58,12 @@ class Action_01007 extends CharacterAction
         if ($event instanceof EventActionTriggered && $event->actionId == $this->Id)
         {
             $owner = $this->getOwningCharacter($event->theah);
+            if (! $event->theah->cardInCity($owner))
+            {
+                $actionResolvedEvent = EventFactory::createActionResolvedEvent($owner->ControllerId);
+                $event->theah->queueEvent($actionResolvedEvent);
+                return;
+            }
             $transitionEvent = EventFactory::createTransitionEvent($owner->ControllerId, $owner->Id, "01007", $this->Id);
             $event->theah->queueEvent($transitionEvent);
         }
@@ -81,6 +93,22 @@ class Action_01007 extends CharacterAction
         if ($state == States::HIGH_DRAMA_PLAYER_TURN_01007)
         {
             $owner = $this->getOwningCharacter($game->theah);
+            // WHY: Resolve cleanly instead of throwing UserException — highDramaPhase01007 has
+            // no back/pass button, so a live table already in this state (or if Aldo left the
+            // City mid-action) would otherwise softlock.
+            if (! $game->theah->cardInCity($owner))
+            {
+                $game->notify->all("message", clienttranslate('${owner_inject_code} is not in the City; no Renown is moved.'), [
+                    "owner_inject_code" => $owner->getInjectCode(),
+                ]);
+
+                $actionResolvedEvent = EventFactory::createActionResolvedEvent($owner->ControllerId);
+                $game->theah->queueEvent($actionResolvedEvent);
+
+                $game->gamestate->nextState("locationChosen");
+                return;
+            }
+
             $location = $game->theah->getCityLocation($ids[0]);
 
             if ($location->Controller != $owner->ControllerId)
