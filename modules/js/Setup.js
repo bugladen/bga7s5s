@@ -18,6 +18,12 @@ return declare('seventhseacityoffivesails.setup', null, {
         // WHY: Holiday mixin (Holiday.js) — seasonal classes before city tooltips / cards.
         this.setupHolidayClasses();
 
+        // WHY: Pref 140 "Card Display Type" — Full Card mode applies to all in-play
+        // ._7sfs-card elements (not ._7sfs-scheme) via a body class before cards mount.
+        if (this.isFullCardDisplay()) {
+            dojo.addClass(document.body, '_7sfs-full-card-display');
+        }
+
         debug( "Starting game setup" );
         debug( "gamedatas", gamedatas );
 

@@ -50,5 +50,18 @@
         }
       },
       "default": 1
+    },
+    "140": {
+      "name": "Card Display Style",
+      "needReload": true,
+      "values": {
+        "1": {
+          "name": "Portrait"
+        },
+        "2": {
+          "name": "Full Card (Experimental)"
+        }
+      },
+      "default": 1
     }
 }

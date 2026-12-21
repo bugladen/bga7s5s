@@ -176,6 +176,7 @@ function (dojo, declare, domClass, gamegui, counter, stock, BgaAnimations, bgaCa
             this.USER_PREFERENCES_AUTO_ACKNOWLEDGE_CARD_REVEALS = 110;
             this.USER_PREFERENCES_DISABLE_HOLIDAY_AMBIANCE = 120;
             this.USER_PREFERENCES_DUEL_DISPLAY_STYLE = 130;
+            this.USER_PREFERENCES_CARD_DISPLAY_STYLE = 140;
 
             //Card conditions
             this.ADVERSARY_OF_YEVGENI = 'Adversary of Yevgeni';

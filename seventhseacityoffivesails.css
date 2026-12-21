@@ -4439,3 +4439,77 @@ html[data-theme="dark"] ._7sfs-hand {
         flex: 0 0 264px;
     }
 }
+
+/* ============================================================================
+   Full Card Display Mode (User Preference 140 = 2)
+   Shows all in-play cards (except Schemes, which use ._7sfs-scheme) as full
+   cards matching the Approach Deck / Faction Hand proportion (72:98) at the
+   existing 110px portrait height (110 * 72 / 98 ≈ 81px).
+   ============================================================================ */
+
+._7sfs-full-card-display {
+    --_7sfs-full-card-width: 81px;
+    --_7sfs-full-card-height: 110px;
+}
+
+._7sfs-full-card-display ._7sfs-card,
+._7sfs-full-card-display ._7sfs-card._7sfs-card-back {
+    width: var(--_7sfs-full-card-width);
+    height: var(--_7sfs-full-card-height);
+    background-size: cover;
+    background-position: center;
+    background-repeat: no-repeat;
+    border-radius: 5px;
+    transition: transform 0.5s ease, margin-left 0.5s ease, margin-right 0.5s ease;
+}
+
+/* WHY: Exclude selection-state classes so the full-card shadow never overrides
+   the yellow/lime/white/red selection glow (._7sfs-selectable etc. are single-class). */
+._7sfs-full-card-display ._7sfs-card:not(._7sfs-selectable):not(._7sfs-selected):not(._7sfs-chosen):not(._7sfs-unselectable) {
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+}
+
+/* WHY: Rotating a 79x110 card 90deg makes its visual width 110px, overhanging
+   its 79px layout box by (height - width) / 2 = 15.5px on each side. Reserve
+   that overhang in margin-left/right so engaged cards never overlap neighbors. */
+._7sfs-full-card-display ._7sfs-card._7sfs-engaged {
+    margin-left: calc(15px + (var(--_7sfs-full-card-height) - var(--_7sfs-full-card-width)) / 2);
+    margin-right: calc(5px + (var(--_7sfs-full-card-height) - var(--_7sfs-full-card-width)) / 2);
+}
+
+/* Right-aligned and centered card overlays adjusted from 110px to --_7sfs-full-card-width. */
+._7sfs-full-card-display ._7sfs-card-resolve {
+    margin-left: -5px;
+    margin-top: 3px;
+}
+
+._7sfs-full-card-display ._7sfs-city-character-wealth-cost,
+._7sfs-full-card-display ._7sfs-city-attachment-wealth-cost {
+    left: calc(var(--_7sfs-full-card-width) - 45px);
+}
+
+._7sfs-full-card-display ._7sfs-character-player-color {
+    left: calc(var(--_7sfs-full-card-width) - 20px);
+}
+
+/* WHY: Scoped to ._7sfs-card > so ._7sfs-scheme renown chips stay at left: 35px. */
+._7sfs-full-card-display ._7sfs-card > ._7sfs-card-renown-chip {
+    left: calc((var(--_7sfs-full-card-width) - 39px) / 2);
+}
+
+._7sfs-full-card-display ._7sfs-challenger-chip,
+._7sfs-full-card-display ._7sfs-defender-chip,
+._7sfs-full-card-display ._7sfs-yevgeni-adversary-chip,
+._7sfs-full-card-display ._7sfs-maryam-benu-pleroma-ability-used-chip,
+._7sfs-full-card-display ._7sfs-carmella-ability-used-chip,
+._7sfs-full-card-display ._7sfs-indomitable-will-condition-chip {
+    left: calc(var(--_7sfs-full-card-width) - 30px);
+}
+
+._7sfs-full-card-display ._7sfs-challenge-stat-chip {
+    left: calc(var(--_7sfs-full-card-width) - 55px);
+}
+
+._7sfs-full-card-display ._7sfs-crystal-eye-target-chip {
+    left: calc((var(--_7sfs-full-card-width) - 39px) / 2);
+}

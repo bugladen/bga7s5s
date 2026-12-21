@@ -362,6 +362,10 @@ return declare('seventhseacityoffivesails.utilities', null, {
         return this.getGameUserPreference(this.USER_PREFERENCES_DUEL_DISPLAY_STYLE) == 2;
     },
 
+    isFullCardDisplay: function() {
+        return this.getGameUserPreference(this.USER_PREFERENCES_CARD_DISPLAY_STYLE) == 2;
+    },
+
     // Park the participant's faction hand next to the duel table.
     // WHY mobile "before": floating is disabled on mobile, so parking the hand
     // after the (often tall) duel table forces players to scroll past the whole
