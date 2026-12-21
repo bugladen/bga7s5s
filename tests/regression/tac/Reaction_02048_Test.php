@@ -28,6 +28,7 @@ use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventLocationPressureResult
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventLocationPressured;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventPlayerTurnEnd;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventPressureOccuring;
+use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventRiskPlayed;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventRiskReactionTriggered;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventTransition;
 
@@ -185,10 +186,13 @@ class Reaction_02048_Test extends TestCase
                 Assert::same(['done'], $world->game->gamestate->transitions, 'done');
             },
 
-            // WHY: Decline puts the held effect back and skips the next copy so it does not offer again.
-            'decline re-emits the held effect and skips the next one' => function () {
+            // WHY: Decline puts the held effect back and marks that opponent risk declined
+            // so neither the re-emitted event nor follow-up events from the same risk re-offer,
+            // while a different risk (or turn end / replay) still offers.
+            'decline re-emits the held effect and suppresses re-offer for that risk' => function () {
                 $world = new TestWorld();
                 [, $reaction, $friend, $enemyRisk] = $this->scene($world);
+                $otherEnemyRisk = $world->placeCard(new _02049(), Game::LOCATION_HAND, 2);
                 $held = $this->target($world, $friend->Id, $enemyRisk->Id);
                 $reaction->handleEvent($held);
                 $world->theah->takeQueuedEvents();
@@ -207,10 +211,75 @@ class Reaction_02048_Test extends TestCase
                 Assert::false($reemitted[0]->canceled, 'skipped');
                 Assert::count(0, $world->theah->queuedOfType(EventTransition::class), 'no re-offer');
 
-                $again = $this->target($world, $friend->Id, $enemyRisk->Id);
-                $reaction->handleEvent($again);
-                Assert::true($again->canceled, 'offers again after the skip');
-                Assert::count(1, $world->theah->queuedOfType(EventTransition::class), 'second offer');
+                $sameRiskAgain = $this->target($world, $friend->Id, $enemyRisk->Id);
+                $reaction->handleEvent($sameRiskAgain);
+                Assert::false($sameRiskAgain->canceled, 'same risk stays declined');
+                Assert::count(0, $world->theah->queuedOfType(EventTransition::class), 'no re-offer for same risk');
+
+                $otherRiskEvent = $this->target($world, $friend->Id, $otherEnemyRisk->Id);
+                $reaction->handleEvent($otherRiskEvent);
+                Assert::true($otherRiskEvent->canceled, 'offers for a different risk');
+                Assert::count(1, $world->theah->queuedOfType(EventTransition::class), 'second risk offer');
+            },
+
+            'two copies in hand: declining first copy does not ping-pong loop with sibling' => function () {
+                $world = new TestWorld();
+                [, $rxA, $friend, $enemyRisk] = $this->scene($world);
+                $copyB = $world->placeCard(new _02048(), Game::LOCATION_HAND, 1);
+                /** @var Reaction_02048 $rxB */
+                $rxB = $copyB->getReactions()[0];
+
+                $held = $this->target($world, $friend->Id, $enemyRisk->Id);
+                $rxA->handleEvent($held);
+                $rxB->handleEvent($held);
+                Assert::true($held->canceled, 'Copy A intercepts');
+                Assert::count(1, $world->theah->queuedOfType(EventTransition::class), 'single offer');
+
+                $world->theah->takeQueuedEvents();
+                $rxA->performReaction($world->game, 0, $rxA->Id, 'decline');
+
+                $reemitted = $world->theah->queuedOfType(EventCharacterTargeted::class);
+                Assert::count(1, $reemitted, 're-emitted');
+                Assert::false($reemitted[0]->canceled, 'live');
+
+                $world->theah->takeQueuedEvents();
+                $reemitted[0]->theah = $world->theah;
+                $rxA->handleEvent($reemitted[0]);
+                $rxB->handleEvent($reemitted[0]);
+
+                Assert::false($reemitted[0]->canceled, 'neither copy re-intercepts after Decline');
+                Assert::count(0, $world->theah->queuedOfType(EventTransition::class), 'no sibling loop');
+            },
+
+            'EventPlayerTurnEnd and EventRiskPlayed clear declined risk marker' => function () {
+                $world = new TestWorld();
+                [, $reaction, $friend, $enemyRisk] = $this->scene($world);
+
+                $reaction->handleEvent($this->target($world, $friend->Id, $enemyRisk->Id));
+                $world->theah->takeQueuedEvents();
+                $reaction->performReaction($world->game, 0, $reaction->Id, 'decline');
+
+                $turnEnd = new EventPlayerTurnEnd();
+                $turnEnd->theah = $world->theah;
+                $reaction->handleEvent($turnEnd);
+
+                $world->theah->takeQueuedEvents();
+                $afterTurnEnd = $this->target($world, $friend->Id, $enemyRisk->Id);
+                $reaction->handleEvent($afterTurnEnd);
+                Assert::true($afterTurnEnd->canceled, 'offers again after turn end');
+
+                $reaction->performReaction($world->game, 0, $reaction->Id, 'decline');
+
+                $replayed = new EventRiskPlayed();
+                $replayed->playerId = 2;
+                $replayed->riskId = $enemyRisk->Id;
+                $replayed->theah = $world->theah;
+                $reaction->handleEvent($replayed);
+
+                $world->theah->takeQueuedEvents();
+                $afterReplay = $this->target($world, $friend->Id, $enemyRisk->Id);
+                $reaction->handleEvent($afterReplay);
+                Assert::true($afterReplay->canceled, 'offers again if same risk is replayed');
             },
 
             'paying the reaction pressures the character location with Combat' => function () {

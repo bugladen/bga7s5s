@@ -3,6 +3,7 @@
 namespace Bga\Games\SeventhSeaCityOfFiveSails\cards\tac\reactions;
 
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\Attachment;
+use Bga\Games\SeventhSeaCityOfFiveSails\cards\IHasReactions;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\IRiskThatTargetsCharacters;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\reactions\RiskReaction;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\Risk;
@@ -17,12 +18,14 @@ use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventCharacterBeingWounded;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventCharacterTargeted;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventLocationPressureResult;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventPlayerTurnEnd;
+use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventRiskPlayed;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventRiskReactionTriggered;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\Theah;
 
 class Reaction_02048 extends RiskReaction
 {
     private int $RiskSourceId = 0;
+    private int $declinedRiskSourceId = 0;
     private string $Location = '';
     private bool $PressureSucceeded = false;
     private bool $skipNextEvent = false;
@@ -59,6 +62,11 @@ class Reaction_02048 extends RiskReaction
     private function isFromOpponentRiskThatTargetsCharacters(Event $event, ?int $sourceId, int $ownerId): bool
     {
         if ($sourceId === null || $sourceId == 0)
+        {
+            return false;
+        }
+
+        if ($sourceId == $this->declinedRiskSourceId)
         {
             return false;
         }
@@ -346,11 +354,20 @@ class Reaction_02048 extends RiskReaction
             $owner->IsUpdated = true;
         }
 
+        // Clear declined marker if the exact same risk card is played again
+        if ($event instanceof EventRiskPlayed && $this->declinedRiskSourceId != 0 && $event->riskId == $this->declinedRiskSourceId)
+        {
+            $this->declinedRiskSourceId = 0;
+            $owner = $this->getOwningCard($event->theah);
+            $owner->IsUpdated = true;
+        }
+
         // Cleanup
-        if ($event instanceof EventPlayerTurnEnd && ($this->PressureSucceeded || $this->RiskSourceId != 0))
+        if ($event instanceof EventPlayerTurnEnd && ($this->PressureSucceeded || $this->RiskSourceId != 0 || $this->declinedRiskSourceId != 0))
         {
             $owner = $this->getOwningCard($event->theah);
             $this->RiskSourceId = 0;
+            $this->declinedRiskSourceId = 0;
             $this->Location = '';
             $this->PressureSucceeded = false;
             $this->clearSavedEvents();
@@ -444,15 +461,66 @@ class Reaction_02048 extends RiskReaction
         }
         else
         {
-            $this->skipNextEvent = true;
+            $declinedSourceId = $this->RiskSourceId;
+            $this->declinedRiskSourceId = $declinedSourceId;
             $this->reEmitSavedEvent($game);
             $this->RiskSourceId = 0;
             $this->Location = '';
 
             $owner = $this->getOwningCard($game->theah);
             $owner->IsUpdated = true;
+            // WHY: performReaction runs outside runEvents' IsUpdated flush; persist
+            // declinedRiskSourceId + cleared clones before nextState("done") in case
+            // another transition (e.g. chooseNext) fires before any event drains.
+            $game->updateCardObjectInDb($owner);
+
+            // WHY: Two copies of Blood Like Winter in hand ping-ponged endlessly on
+            // Decline (Copy A skipped its re-emit and cleared skipNextEvent, Copy B
+            // intercepted and on Decline re-emitted back to Copy A). Mark all sibling
+            // Blood Like Winter copies in hand as having declined this risk.
+            if ($declinedSourceId != 0)
+            {
+                $this->markSiblingHandCopiesDeclined($game, $owner->Id, $owner->ControllerId, $declinedSourceId);
+            }
         }
 
         $game->gamestate->nextState("done");
+    }
+
+    private function markSiblingHandCopiesDeclined(Game $game, int $ownerCardId, int $controllerId, int $riskSourceId): void
+    {
+        $handCards = $game->theah->getCardObjectsAtLocation(Game::LOCATION_HAND, $controllerId);
+        foreach ($handCards as $handCard)
+        {
+            if ($handCard->Id == $ownerCardId)
+            {
+                continue;
+            }
+
+            // WHY: getCardObjectsAtLocation returns fresh DB instances; resolve through
+            // getCardById so the live in-memory card in Theah::$cards is updated for the
+            // same-request stRunEvents drain as well as persisted to DB.
+            $liveCard = $game->theah->getCardById($handCard->Id);
+            if (! ($liveCard instanceof IHasReactions))
+            {
+                continue;
+            }
+
+            $updated = false;
+            foreach ($liveCard->getReactions() as $reaction)
+            {
+                if ($reaction instanceof Reaction_02048)
+                {
+                    $reaction->declinedRiskSourceId = $riskSourceId;
+                    $updated = true;
+                }
+            }
+
+            if ($updated)
+            {
+                $liveCard->IsUpdated = true;
+                $game->updateCardObjectInDb($liveCard);
+            }
+        }
     }
 }
