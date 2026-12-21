@@ -14,6 +14,7 @@ use Bga\Games\SeventhSeaCityOfFiveSails\Tests\Harness\TestWorld;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\CityCharacter;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\bas\_04cd14;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\techniques\Technique_PlusOneThrust;
+use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\Event;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventCharacterBeingWounded;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventCharacterRecruited;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventTransition;
@@ -70,6 +71,7 @@ class Card_04cd14_Test extends TestCase
                 $transition = $world->theah->queuedOfType(EventTransition::class)[0];
                 Assert::same('04cd14', $transition->transition, 'picker');
                 Assert::same(1, $transition->playerId, 'his controller');
+                Assert::same(Event::MEDIUM_PRIORITY, $transition->priority, 'runs before reactions and EventActionResolved');
 
                 $args = $mill->argsFromCard($world->game, States::HIGH_DRAMA_PLAYER_TURN_04CD14, '', '');
                 Assert::same([$foe->Id], $args['ids'], 'only the foe here');
@@ -102,6 +104,26 @@ class Card_04cd14_Test extends TestCase
                 $wound = $world->theah->queuedOfType(EventCharacterBeingWounded::class)[0];
                 Assert::same($foe->Id, $wound->characterId, 'foe');
                 Assert::same(1, $wound->wounds, 'one');
+                Assert::same(null, $world->game->gamestate->transitions[0], 'bare nextState');
+            },
+
+            'pass is rejected while an opposing character is here and allowed when none remain' => function () {
+                $world = new TestWorld();
+                $mill = $world->placeCharacter(new _04cd14(), Game::LOCATION_CITY_DOCKS, 1);
+                $foe = $world->placeCharacter(new GenericCharacter('Foe'), Game::LOCATION_CITY_DOCKS, 2);
+
+                $threw = false;
+                try {
+                    $mill->actFromCardPass($world->game, States::HIGH_DRAMA_PLAYER_TURN_04CD14, '', '');
+                } catch (UserException $e) {
+                    $threw = true;
+                }
+                Assert::true($threw, 'cannot pass with opposing character present');
+                Assert::count(0, $world->game->gamestate->transitions, 'no transition');
+
+                $foe->Location = Game::LOCATION_CITY_FORUM;
+                $mill->actFromCardPass($world->game, States::HIGH_DRAMA_PLAYER_TURN_04CD14, '', '');
+                Assert::count(1, $world->game->gamestate->transitions, 'transitioned');
                 Assert::same(null, $world->game->gamestate->transitions[0], 'bare nextState');
             },
         ];

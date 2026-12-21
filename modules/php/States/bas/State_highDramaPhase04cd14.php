@@ -41,6 +41,12 @@ class State_highDramaPhase04cd14 extends GameState
         $this->game->actFromCardWithId($id);
     }
 
+    #[PossibleAction]
+    public function actFromCardPass(): void
+    {
+        $this->game->actFromCardPass();
+    }
+
     public function zombie(int $playerId): void
     {
         // Forced: auto-pick the first eligible opposing character.

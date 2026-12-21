@@ -71,6 +71,10 @@
             'highDramaPhase04cd14': () => {
                 this.addActionButton(`actChooseCardSelected`, _('Confirm Character'), () => this.onChooseInPlayCardConfirmed());
                 dojo.addClass('actChooseCardSelected', 'disabled');
+                this.statusBar.addActionButton(_('Pass'), () => this.bgaPerformAction('actFromCardPass', {}), { id: 'actPass', color: 'alert' });
+                if (args.args && args.args.ids && args.args.ids.length > 0) {
+                    dojo.addClass('actPass', 'disabled');
+                }
             },
 
             'highDramaPhase04cd29': () => {

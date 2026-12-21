@@ -111,6 +111,26 @@ class _04cd14 extends CityCharacter
         }
     }
 
+    public function actFromCardPass(Game $game, int $state, string $stateName, string $internalId): void
+    {
+        parent::actFromCardPass($game, $state, $stateName, $internalId);
+
+        if ($state == States::HIGH_DRAMA_PLAYER_TURN_04CD14)
+        {
+            $opposing = $this->getEligibleOpposingCharacters($game);
+            if (count($opposing) > 0)
+            {
+                throw new UserException($game->translate('You must choose an opposing character at Millstone\'s location.'));
+            }
+
+            $game->notify->all("message", clienttranslate('${card_inject_code}: Forced — no opposing characters at Millstone\'s location to wound.'), [
+                "card_inject_code" => $this->getInjectCode(),
+            ]);
+
+            $game->gamestate->nextState();
+        }
+    }
+
     public function handleEvent(Event $event)
     {
         parent::handleEvent($event);
@@ -143,6 +163,10 @@ class _04cd14 extends CityCharacter
                     $this->Id,
                     "04cd14"
                 );
+                // WHY: Forced opposing wound must resolve before Reactions (6) and
+                // EventActionResolved (8); default TRANSITION_PRIORITY (9) lets post-action
+                // reactions like Soline (_01089) fire and move out before the wound lands.
+                $transition->priority = Event::MEDIUM_PRIORITY;
                 $event->theah->queueEvent($transition);
             }
         }
