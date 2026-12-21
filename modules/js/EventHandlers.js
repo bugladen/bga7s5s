@@ -22,24 +22,34 @@ return declare('seventhseacityoffivesails.eventhandlers', null, {
             'planningPhase': () => {
                 var items = this.approachDeck.getSelectedItems();
                 // Grab the type of card from the properties cache and make sure we are only selecting 1 of each type
-                const selectedType = this.cardProperties[item_id].type;        
-                items.forEach((item) => {
-                    const type = this.cardProperties[item.id].type;            
-                    if (selectedType === type && item.id != item_id) {
-                        this.approachDeck.unselectItem(item.id);
-                    }
-                });
+                const card = this.cardProperties[item_id];
+                if (card)
+                {
+                    const selectedType = card.type;        
+                    items.forEach((item) => {
+                        let card = this.cardProperties[item.id];
+                        if (card)
+                        {
+                            let type = card.type;            
+                            if (selectedType === type && item.id != item_id) {
+                                this.approachDeck.unselectItem(item.id);
+                            }
+                        }
+                    });
+                }
 
                 //Get a count of available schemes and characters
                 let schemeCount = 0;
                 let characterCount = 0;
                 items = this.approachDeck.getAllItems();
                 items.forEach((item) => {
-                    card = this.cardProperties[item.id];
-                    if (card.type === 'Scheme') {
-                        schemeCount++;
-                    } else if (card.type === 'Character') {
-                        characterCount++;
+                    const itemCard = this.cardProperties[item.id];
+                    if (itemCard) {
+                        if (itemCard.type === 'Scheme') {
+                            schemeCount++;
+                        } else if (itemCard.type === 'Character') {
+                            characterCount++;
+                        }
                     }
                 });
 
@@ -47,11 +57,11 @@ return declare('seventhseacityoffivesails.eventhandlers', null, {
                 let characterSelected = false;
                 items = this.approachDeck.getSelectedItems();
                 items.forEach((item) => {
-                    const type = this.cardProperties[item.id].type;            
-                    if (selectedType === type && item.id != item_id) {
-                        this.approachDeck.unselectItem(item.id);
+                    const itemCard = this.cardProperties[item.id];
+                    if (!itemCard) {
+                        return;
                     }
-                    
+                    const type = itemCard.type;
                     if (type === 'Scheme') {
                         schemeSelected = true;
                     } else if (type === 'Character') {
