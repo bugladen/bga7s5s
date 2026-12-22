@@ -11,13 +11,17 @@ use Bga\Games\SeventhSeaCityOfFiveSails\Tests\Harness\TestCase;
 use Bga\Games\SeventhSeaCityOfFiveSails\Tests\Harness\TestWorld;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\_7s5s\_01076;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\_7s5s\_01124;
+use Bga\Games\SeventhSeaCityOfFiveSails\cards\_7s5s\_01124_RiskClone;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\_7s5s\actions\Action_01124;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\IAbilityThatTargetsCards;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\ISorcererAbility;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventActionResolved;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventActionTriggered;
+use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventCardDiscardedFromHand;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventCardEngaged;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventCardEngarded;
+use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventCardRemovedFromPlayerDiscardPile;
+use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventCardSentToLocker;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventTransition;
 
 class Action_01124_Test extends TestCase
@@ -133,6 +137,44 @@ class Action_01124_Test extends TestCase
                 Assert::count(1, $args['cards'], 'one Sorcery');
                 Assert::same($sorcery->Id, $args['cards'][0]['id'], 'discard Sorcery');
                 Assert::true(count($args['actions']) >= 1, 'at least one action');
+            },
+
+            'RiskClone discard marks PendingCleanup and defers hide/locker until ActionResolved' => function () {
+                $world = new TestWorld();
+                [, , $sorcery] = $this->scene($world);
+                $sorcery->Location = Game::LOCATION_PERMANENTLY_HIDDEN;
+
+                /** @var _01124_RiskClone $clone */
+                $clone = $world->placeCard(new _01124_RiskClone(), Game::LOCATION_HAND, 1);
+                $clone->ClonedCardId = $sorcery->Id;
+
+                $discarded = new EventCardDiscardedFromHand();
+                $discarded->cardId = $clone->Id;
+                $discarded->ownerId = 1;
+                $world->fireOn($clone, $discarded);
+
+                Assert::true($clone->PendingCleanup, 'pending');
+                Assert::count(0, $world->theah->queuedOfType(EventCardRemovedFromPlayerDiscardPile::class), 'no hide yet');
+                Assert::count(0, $world->theah->queuedOfType(EventCardSentToLocker::class), 'no locker yet');
+                Assert::count(0, $world->theah->queuedOfType(EventActionResolved::class), 'no resolve yet');
+
+                $clone->Location = self::DISCARD;
+                $world->game->globals->set(Game::CHOSEN_ACTION, $clone->Id . '_Action_01172');
+
+                $resolved = new EventActionResolved();
+                $resolved->playerId = 1;
+                $world->fireOn($clone, $resolved);
+
+                Assert::false($clone->PendingCleanup, 'cleared');
+                $removed = $world->theah->queuedOfType(EventCardRemovedFromPlayerDiscardPile::class);
+                Assert::count(1, $removed, 'clone removed');
+                Assert::true($removed[0]->permanentlyHide, 'permanently hidden');
+                Assert::true($removed[0]->messageHidden, 'message hidden');
+
+                $locker = $world->theah->queuedOfType(EventCardSentToLocker::class);
+                Assert::count(1, $locker, 'original lockered');
+                Assert::same($sorcery->Id, $locker[0]->cardId, 'original id');
+                Assert::count(0, $world->theah->queuedOfType(EventActionResolved::class), 'no second resolve');
             },
         ];
     }

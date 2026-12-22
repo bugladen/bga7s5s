@@ -13,11 +13,14 @@ use Bga\Games\SeventhSeaCityOfFiveSails\Tests\Harness\TestWorld;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\_7s5s\_01105;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\_7s5s\_01154;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\_7s5s\_01154_RiskClone;
+use Bga\Games\SeventhSeaCityOfFiveSails\cards\_7s5s\_01172;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\_7s5s\actions\Action_01105;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\_7s5s\actions\Action_01154;
+use Bga\Games\SeventhSeaCityOfFiveSails\cards\_7s5s\actions\Action_01172;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\IAbilityThatTargetsCards;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\ISorcererAbility;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\actions\AttachmentAction;
+use Bga\Games\SeventhSeaCityOfFiveSails\EventFactory;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventActionResolved;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventActionTriggered;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventAttachmentUnequipped;
@@ -25,8 +28,11 @@ use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventCardAddedToHand;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventCardDiscardedFromHand;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventCardEngaged;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventCardEngarded;
+use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventCardMoving;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventCardRemovedFromPlayerDiscardPile;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventCardSentToLocker;
+use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventCharacterBeingWounded;
+use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventCharacterTargeted;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventEnteringPayState;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventSorcererAbilityPlayed;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventSorcererAbilityStart;
@@ -191,13 +197,12 @@ class Action_01154_Test extends TestCase
                 Assert::count(0, $world->theah->queuedOfType(EventEnteringPayState::class), 'pay deferred');
             },
 
-            // WHY (journal 2026-06-05-01): ActionResolved fires from RiskClone discard after
-            // Corpse Speak unequips + Locker — the moment the action actually resolved.
-            // WHY (787bf092): permanentlyHide is queued, not moveCard here — discard hub
-            // runs after cards and would undo an immediate hide (_01106_RiskClone pattern).
-            'RiskClone discard hides clone, restores original, lockers Corpse Speak, and resolves' => function () {
+            // WHY: Discard-from-hand is pay-time, not resolve-time. Shell must stay in
+            // Discard (buildCity) so multi-step Risks (e.g. Pull 01172) still receive
+            // EventCharacterTargeted. Cleanup runs on EventActionResolved for this shell.
+            'RiskClone discard marks PendingCleanup and defers hide/restore/locker' => function () {
                 $world = new TestWorld();
-                [$speak, , $host, $risk] = $this->scene($world);
+                [$speak, , , $risk] = $this->scene($world);
                 $risk->Location = Game::LOCATION_PERMANENTLY_HIDDEN;
 
                 /** @var _01154_RiskClone $clone */
@@ -210,12 +215,40 @@ class Action_01154_Test extends TestCase
                 $event->ownerId = 1;
                 $world->fireOn($clone, $event);
 
-                Assert::same(Game::LOCATION_HAND, $clone->Location, 'not hidden yet — hub still to run');
+                Assert::true($clone->PendingCleanup, 'pending');
+                Assert::true($clone->IsUpdated, 'persist flag');
+                Assert::same(Game::LOCATION_HAND, $clone->Location, 'hub still to run');
+                Assert::same(Game::LOCATION_PERMANENTLY_HIDDEN, $risk->Location, 'original not restored yet');
+                Assert::count(0, $world->theah->queuedOfType(EventCardRemovedFromPlayerDiscardPile::class), 'no hide yet');
+                Assert::count(0, $world->theah->queuedOfType(EventAttachmentUnequipped::class), 'no unequip yet');
+                Assert::count(0, $world->theah->queuedOfType(EventCardSentToLocker::class), 'no locker yet');
+                Assert::count(0, $world->theah->queuedOfType(EventActionResolved::class), 'no resolve yet');
+            },
+
+            'RiskClone ActionResolved hides clone, restores original, and lockers Corpse Speak' => function () {
+                $world = new TestWorld();
+                [$speak, , $host, $risk] = $this->scene($world);
+                $risk->Location = Game::LOCATION_PERMANENTLY_HIDDEN;
+
+                /** @var _01154_RiskClone $clone */
+                $clone = $world->placeCard(new _01154_RiskClone(), self::DISCARD, 1);
+                $clone->ClonedCardId = $risk->Id;
+                $clone->AttachmentId = $speak->Id;
+                $clone->PendingCleanup = true;
+
+                $world->game->globals->set(Game::CHOSEN_ACTION, $clone->Id . '_Action_01172');
+
+                $resolved = new EventActionResolved();
+                $resolved->playerId = 1;
+                $world->fireOn($clone, $resolved);
+
+                Assert::false($clone->PendingCleanup, 'cleared');
                 Assert::same(self::DISCARD, $risk->Location, 'original restored');
+
                 $removed = $world->theah->queuedOfType(EventCardRemovedFromPlayerDiscardPile::class);
                 Assert::count(1, $removed, 'clone removed');
                 Assert::same($clone->Id, $removed[0]->cardId, 'clone id');
-                Assert::true($removed[0]->permanentlyHide, 'hide after hub discard move');
+                Assert::true($removed[0]->permanentlyHide, 'hide after resolve');
 
                 $unequip = $world->theah->queuedOfType(EventAttachmentUnequipped::class);
                 Assert::count(1, $unequip, 'unequip');
@@ -226,7 +259,104 @@ class Action_01154_Test extends TestCase
                 Assert::count(1, $locker, 'locker');
                 Assert::same($speak->Id, $locker[0]->cardId, 'speak to locker');
 
-                Assert::count(1, $world->theah->queuedOfType(EventActionResolved::class), 'resolved on discard');
+                Assert::count(0, $world->theah->queuedOfType(EventActionResolved::class), 'no second resolve');
+            },
+
+            'RiskClone ignores ActionResolved for a different chosen action' => function () {
+                $world = new TestWorld();
+                [$speak, , , $risk] = $this->scene($world);
+                $risk->Location = Game::LOCATION_PERMANENTLY_HIDDEN;
+
+                /** @var _01154_RiskClone $clone */
+                $clone = $world->placeCard(new _01154_RiskClone(), self::DISCARD, 1);
+                $clone->ClonedCardId = $risk->Id;
+                $clone->AttachmentId = $speak->Id;
+                $clone->PendingCleanup = true;
+
+                $world->game->globals->set(Game::CHOSEN_ACTION, '999_Action_01172');
+
+                $resolved = new EventActionResolved();
+                $resolved->playerId = 1;
+                $world->fireOn($clone, $resolved);
+
+                Assert::true($clone->PendingCleanup, 'still pending');
+                Assert::count(0, $world->theah->queuedEvents, 'ignored');
+            },
+
+            // Regression: Corpse Speak playing Pull (01172) from discard — after pay
+            // discards the clone, shell stays in Discard so CharacterTargeted reaches
+            // cloned Action_01172 and moves the target to the performer's location.
+            'Corpse Speak Pull still moves target after clone discard then cleans up on ActionResolved' => function () {
+                $world = new TestWorld();
+                $daniella = $world->placeCharacter(
+                    new GenericCharacter('Daniella', ['Sorcerer']),
+                    Game::LOCATION_CITY_FORUM,
+                    1
+                );
+                $angeline = $world->placeCharacter(
+                    new GenericCharacter('Angeline'),
+                    Game::LOCATION_CITY_BAZAAR,
+                    2
+                );
+                /** @var _01154 $speak */
+                $speak = $world->placeCard(new _01154(), Game::LOCATION_CITY_FORUM, 1);
+                $speak->AttachedToId = $daniella->Id;
+                $daniella->Attachments[] = $speak->Id;
+                $pull = $world->placeCard(new _01172(), Game::LOCATION_PERMANENTLY_HIDDEN, 1);
+
+                /** @var _01154_RiskClone $clone */
+                $clone = $world->placeCard(new _01154_RiskClone(), Game::LOCATION_HAND, 1);
+                $clone->ClonedCardId = $pull->Id;
+                $clone->AttachmentId = $speak->Id;
+                $clonedPull = clone $pull->getActions()[0];
+                $clonedPull->setOwnerId($clone->Id);
+                $clone->addAction($clonedPull, $world->game, false);
+
+                $world->game->globals->set(Game::CHOSEN_ACTION, $clonedPull->Id);
+                $world->game->globals->set(Game::CHOSEN_PERFORMER, $daniella->Id);
+
+                // Pay step discards clone into Discard-1; hub writes Discard-1.
+                $discarded = EventFactory::createCardDiscardedFromHandEvent(1, $clone->Id, 0, false, true);
+                $world->fireOn($clone, $discarded);
+                $world->applyHub($discarded);
+
+                Assert::true($clone->PendingCleanup, 'awaiting resolve');
+                Assert::same(self::DISCARD, $clone->Location, 'shell still in discard for buildCity');
+
+                // Target pick on Pull queues EventCharacterTargeted.
+                $clonedPull->actFromActionWithId(
+                    $world->game,
+                    States::HIGH_DRAMA_PLAYER_TURN_01172,
+                    'highDramaPhase01172',
+                    $angeline->Id
+                );
+
+                $targeted = $world->theah->queuedOfType(EventCharacterTargeted::class);
+                Assert::count(1, $targeted, 'targeted queued');
+                $world->theah->queuedEvents = [];
+
+                // Dispatch EventCharacterTargeted to the shell still in Discard-1.
+                $world->fireOn($clone, $targeted[0]);
+
+                $wounds = $world->theah->queuedOfType(EventCharacterBeingWounded::class);
+                Assert::count(1, $wounds, 'performer wounded');
+                Assert::same($daniella->Id, $wounds[0]->characterId, 'Daniella wounded');
+
+                $moves = $world->theah->queuedOfType(EventCardMoving::class);
+                Assert::count(1, $moves, 'target moved');
+                Assert::same($angeline->Id, $moves[0]->cardId, 'Angeline');
+                Assert::same(Game::LOCATION_CITY_BAZAAR, $moves[0]->fromLocation, 'from Bazaar');
+                Assert::same(Game::LOCATION_CITY_FORUM, $moves[0]->toLocation, 'to Forum');
+
+                $resolvedEvents = $world->theah->queuedOfType(EventActionResolved::class);
+                Assert::count(1, $resolvedEvents, 'Pull emitted ActionResolved');
+                $world->theah->queuedEvents = [];
+
+                // ActionResolved triggers Corpse Speak cleanup.
+                $world->fireOn($clone, $resolvedEvents[0]);
+                Assert::false($clone->PendingCleanup, 'cleaned');
+                Assert::same(self::DISCARD, $pull->Location, 'Pull back in discard');
+                Assert::count(1, $world->theah->queuedOfType(EventCardSentToLocker::class), 'Corpse Speak lockered');
             },
 
             // WHY: cancel path (no usable actions) must NOT queue ActionResolved — action never resolved.
