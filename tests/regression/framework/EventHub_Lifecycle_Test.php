@@ -245,6 +245,41 @@ class EventHub_Lifecycle_Test extends TestCase
                 Assert::same($c, $world->theah->getCardById($c->Id), 'in world');
                 Assert::same('approachCharacterPlayed', $world->game->notify->messages[0]['type'], 'notify');
             },
+
+            'EventThreatModified discards positive threat to destroyed participant in Locker' => function () {
+                $world = $this->world();
+                $challenger = $world->placeCharacter(new GenericCharacter('Challenger'), Game::LOCATION_CITY_DOCKS, 1);
+                $defender = $world->placeCharacter(new GenericCharacter('Defender'), 'Locker-2', 2);
+                $world->game->discardOrLockerByCardId[$defender->Id] = true;
+                $world->theah->duelActor = $challenger;
+                $world->theah->duelOpponent = $defender;
+                $world->game->globals->set(Game::DUEL_ID, 1);
+                $world->game->globals->set(Game::DUEL_ROUND, 4);
+                $world->theah->roundThreats['ending_challenger_threat'] = 1;
+                $world->theah->roundThreats['ending_defender_threat'] = 0;
+
+                $world->applyHub(EventFactory::createThreatModifiedEvent(1, 1));
+
+                Assert::same(2, $world->theah->roundThreats['ending_challenger_threat'], 'living challenger gets +1');
+                Assert::same(0, $world->theah->roundThreats['ending_defender_threat'], 'destroyed defender gets 0');
+                Assert::same(1, $world->game->notify->messages[0]['args']['challenger_modification'], 'notif challenger delta');
+                Assert::same(0, $world->game->notify->messages[0]['args']['defender_modification'], 'notif defender delta');
+            },
+
+            'EventThreatModified applies positive threat when both participants are in play' => function () {
+                $world = $this->world();
+                $challenger = $world->placeCharacter(new GenericCharacter('Challenger'), Game::LOCATION_CITY_DOCKS, 1);
+                $defender = $world->placeCharacter(new GenericCharacter('Defender'), Game::LOCATION_CITY_DOCKS, 2);
+                $world->theah->duelActor = $challenger;
+                $world->theah->duelOpponent = $defender;
+                $world->game->globals->set(Game::DUEL_ID, 1);
+                $world->game->globals->set(Game::DUEL_ROUND, 4);
+
+                $world->applyHub(EventFactory::createThreatModifiedEvent(1, 1));
+
+                Assert::same(1, $world->theah->roundThreats['ending_challenger_threat'], 'challenger gets +1');
+                Assert::same(1, $world->theah->roundThreats['ending_defender_threat'], 'defender gets +1');
+            },
         ];
     }
 }

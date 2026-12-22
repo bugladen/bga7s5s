@@ -215,14 +215,43 @@ class TestTheah extends Theah
         return null;
     }
 
+    /** @var array<string, mixed> In-memory duel_round threats for EventThreatModified hub tests. */
+    public array $roundThreats = [
+        'starting_challenger_threat' => 0,
+        'starting_defender_threat' => 0,
+        'ending_challenger_threat' => 0,
+        'ending_defender_threat' => 0,
+        'wounds_taken' => 0,
+        'challenger_threat_is_lethal' => 0,
+        'defender_threat_is_lethal' => 0,
+    ];
+
     // WHY: _01145 stateFromCard step 3 SELECTs player_score via getDBObject()->getObjectList.
     // Real Theah::$db is a DB helper; tests have no MySQL — return scores from FakeGame::$playerScores ASC.
     public function getDBObject()
     {
         $game = $this->game;
-        return new class($game) {
-            public function __construct(private Game $game)
+        $theah = $this;
+        return new class($game, $theah) {
+            public function __construct(private Game $game, private TestTheah $theah)
             {
+            }
+
+            public function updateRoundThreats($duelId, $round, int $challengerThreat, int $defenderThreat, ?bool $challengerThreatIsLethal = null, ?bool $defenderThreatIsLethal = null): void
+            {
+                $this->theah->roundThreats['ending_challenger_threat'] = max(0, $this->theah->roundThreats['ending_challenger_threat'] + $challengerThreat);
+                $this->theah->roundThreats['ending_defender_threat'] = max(0, $this->theah->roundThreats['ending_defender_threat'] + $defenderThreat);
+                if ($challengerThreatIsLethal !== null) {
+                    $this->theah->roundThreats['challenger_threat_is_lethal'] = $challengerThreatIsLethal ? 1 : 0;
+                }
+                if ($defenderThreatIsLethal !== null) {
+                    $this->theah->roundThreats['defender_threat_is_lethal'] = $defenderThreatIsLethal ? 1 : 0;
+                }
+            }
+
+            public function getRoundThreats($duelId, $round): array
+            {
+                return $this->theah->roundThreats;
             }
 
             public function getObjectList(string $sql): array

@@ -2505,8 +2505,23 @@ trait EventHub
                     $challenger = $theah->getCardById($challengerId);
                     $defender = $theah->getCardById($defenderId);
 
+                    // WHY: A destroyed participant (in The Locker or Discard) cannot receive new threat
+                    // (Absent Adversary, rulebook p.27). Allowing positive threat onto a destroyed
+                    // participant leaves ending_*_threat > 0 and keeps the duel going into an extra
+                    // round for a dead character (e.g. Raise the Stakes Reaction_02039 after Defender died).
+                    $challengerDelta = $event->challengerThreat;
+                    $defenderDelta = $event->defenderThreat;
+                    if ($challengerDelta > 0 && ($challenger === null || ($challenger instanceof Character && $theah->game->characterIsInDiscardOrLocker($challenger))))
+                    {
+                        $challengerDelta = 0;
+                    }
+                    if ($defenderDelta > 0 && ($defender === null || ($defender instanceof Character && $theah->game->characterIsInDiscardOrLocker($defender))))
+                    {
+                        $defenderDelta = 0;
+                    }
+
                     $db = $theah->getDBObject();
-                    $db->updateRoundThreats($duelId, $round, $event->challengerThreat, $event->defenderThreat, $event->challengerThreatIsLethal, $event->defenderThreatIsLethal);
+                    $db->updateRoundThreats($duelId, $round, $challengerDelta, $defenderDelta, $event->challengerThreatIsLethal, $event->defenderThreatIsLethal);
 
                     $result = $db->getRoundThreats($duelId, $round);
                     $startingChallengerThreat = $result['starting_challenger_threat'];
@@ -2531,8 +2546,8 @@ trait EventHub
                         'i18n' => ['challenger_inject_code', 'defender_inject_code'],
                         "challenger_inject_code" => $challenger->getInjectCode(),
                         "defender_inject_code" => $defender->getInjectCode(),
-                        "challenger_modification" => $event->challengerThreat,
-                        "defender_modification" => $event->defenderThreat,
+                        "challenger_modification" => $challengerDelta,
+                        "defender_modification" => $defenderDelta,
                         "starting_challenger_threat" => $startingChallengerThreat,
                         "starting_defender_threat" => $startingDefenderThreat,
                         "challenger_threat" => $endingChallengerThreat,
