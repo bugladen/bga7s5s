@@ -602,16 +602,26 @@ trait ArgumentsTrait
     {
         // WHY: Same stale-active failure mode as stHighDramaInPlayActionDispatch.
         // Reaction Pass during IN_HAND_ACTION_EVENTS can leave the reactor active;
-        // getInHandActionById would search the wrong hand. Re-seat + look up by
-        // CURRENT_PLAYER so the Risk (and pay UI) belong to the turn player.
-        // runEvents now restores too — this is belt-and-suspenders for args.
-        $playerId = (int)$this->globals->get(Game::CURRENT_PLAYER, $this->getActivePlayerId());
-        $this->gamestate->changeActivePlayer($playerId);
+        // getInHandActionById would search the wrong hand. However, abnormal-flow
+        // copies (e.g. Cesca Reaction_01008 copying a Risk on an opponent's turn)
+        // legitimately enter inHandActionPay with activePlayer != CURRENT_PLAYER.
+        // Check the active player's hand first; only fall back to CURRENT_PLAYER
+        // (and re-seat) when the action isn't in the active player's hand.
         $this->theah->buildCity();
 
-        $performerId = $this->globals->get(GAME::CHOSEN_PERFORMER);        
+        $performerId = $this->globals->get(GAME::CHOSEN_PERFORMER);
         $actionId = $this->globals->get(Game::CHOSEN_ACTION);
-        $action = $this->theah->getInHandActionById($actionId, $playerId);
+        $activePlayerId = (int)$this->getActivePlayerId();
+        $action = $this->theah->getInHandActionById($actionId, $activePlayerId);
+        if ($action === null)
+        {
+            $currentPlayerId = (int)$this->globals->get(Game::CURRENT_PLAYER, $activePlayerId);
+            if ($currentPlayerId !== $activePlayerId)
+            {
+                $this->gamestate->changeActivePlayer($currentPlayerId);
+                $action = $this->theah->getInHandActionById($actionId, $currentPlayerId);
+            }
+        }
         $owningCard = $action->getOwningCard($this->theah);
         $cardCost = $owningCard->WealthCost;
 

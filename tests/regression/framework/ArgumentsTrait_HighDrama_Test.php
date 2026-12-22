@@ -406,6 +406,31 @@ class ArgumentsTrait_HighDrama_Test extends TestCase
                 Assert::same($risk->Id, $pay['choseActionCardId'], 'risk card');
             },
 
+            // WHY: Cesca (Reaction_01008) copying a Risk on an opponent's turn creates
+            // a temporary copy in player 2's hand and transitions to inHandActionPay
+            // with activePlayer=2 while CURRENT_PLAYER=1. Must NOT re-seat to player 1.
+            'argsHighDramaInHandActionPay keeps activePlayer when copied Risk is in their hand' => function () {
+                $game = new FrameworkActionsGame();
+                $cesca = $game->place(new GenericCharacter('Cesca'), Game::LOCATION_PLAYER_HOME, 2);
+                $risk = new GenericRisk('Copied Risk', 1);
+                $action = new GenericRiskAction(true);
+                $risk->addAction($action, $game, false);
+                $game->place($risk, Game::LOCATION_HAND, 2);
+
+                $game->globals->set(Game::CHOSEN_ACTION, $action->Id);
+                $game->globals->set(Game::CHOSEN_PERFORMER, $cesca->Id);
+                $game->globals->set(Game::DISCOUNT, 0);
+                $game->globals->set(Game::ABNORMAL_FLOW, true);
+                $game->globals->set(Game::CURRENT_PLAYER, 1);
+                $game->activePlayerId = 2;
+
+                $pay = $game->argsHighDramaInHandActionPay()['_private']['active'];
+                Assert::same([], $game->gamestate->activePlayerChanges, 'not re-seated');
+                Assert::same(1, $pay['cost'], 'wealth cost');
+                Assert::same($risk->Id, $pay['choseActionCardId'], 'copied risk card');
+                Assert::true($pay['abnormalFlow'], 'abnormalFlow preserved');
+            },
+
             'argsHighDramaBruteActionChooseBrute / PayForBrute expose hand Brutes' => function () {
                 $game = new FrameworkActionsGame();
                 $brute = new GenericBrute('Thug');
