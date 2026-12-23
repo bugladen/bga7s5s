@@ -2163,6 +2163,64 @@ return declare('seventhseacityoffivesails.utilities', null, {
         });
     },
 
+    // WHY: Update the dueling line participant anchor's wound chip and resolve
+    // readout in place (rather than rebuilding the whole actor card + attachments)
+    // so mid-duel wounds/heals animate cleanly on the visible overlay.
+    syncDuelLineActorWounds: function(character) {
+        if (!character || !this.isDynamicDuelDisplay || !this.isDynamicDuelDisplay()) return;
+        ['challenger', 'defender'].forEach((side) => {
+            const actorDivId = `dl_actor_${side}_${character.id}`;
+            const actorImage = $(`${actorDivId}_image`);
+            if (!actorImage) return;
+
+            const woundChipId = `${actorDivId}_wounds`;
+            let woundChip = $(woundChipId);
+            if (character.wounds > 0) {
+                if (!woundChip) {
+                    dojo.place(this.format_block('jstpl_generic_chip', {
+                        id: woundChipId,
+                        class: '_7sfs-wound-chip',
+                    }), actorImage, 'last');
+                    this.addTippyTooltip(woundChipId, `<div class='_7sfs-basic-tooltip'>${_("Wounds")}</div>`);
+                    woundChip = $(woundChipId);
+                }
+                woundChip.innerHTML = character.wounds;
+                if (this.animationManager && this.animationManager.animationsActive()) {
+                    woundChip.animate([
+                        { transform: 'scale(1)' },
+                        { transform: 'scale(1.4)' },
+                        { transform: 'scale(1)' }
+                    ], {
+                        duration: 300,
+                        easing: 'ease-in-out'
+                    });
+                }
+            } else if (woundChip) {
+                dojo.destroy(woundChip);
+            }
+
+            const resolveEl = $(`${actorDivId}_resolve_value`);
+            if (resolveEl) {
+                resolveEl.innerHTML = character.modifiedResolve;
+                if (character.modifiedResolve != character.resolve || character.wounds > 0) {
+                    dojo.addClass(resolveEl, '_7sfs-modified-stat-value');
+                } else {
+                    dojo.removeClass(resolveEl, '_7sfs-modified-stat-value');
+                }
+                if (this.animationManager && this.animationManager.animationsActive()) {
+                    resolveEl.animate([
+                        { transform: 'scale(1)' },
+                        { transform: 'scale(1.4)' },
+                        { transform: 'scale(1)' }
+                    ], {
+                        duration: 300,
+                        easing: 'ease-in-out'
+                    });
+                }
+            }
+        });
+    },
+
     updateDuelLineAnchorThreats: function(challengerThreat, defenderThreat, challengerLethal, defenderLethal) {
         const cEl = $('dl_threat_challenger');
         if (cEl && challengerThreat !== undefined && challengerThreat !== null) {

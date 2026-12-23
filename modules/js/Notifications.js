@@ -1507,6 +1507,8 @@ return declare('seventhseacityoffivesails.notifications', null, {
         card.wounds += args.wounds;
         card.modifiedResolve = args.resolve;
 
+        this.syncDuelLineActorWounds(card);
+
         const woundChip = $(`${card.divId}_wounds`);
 
         // Pulse the element before changing the value
@@ -1555,6 +1557,9 @@ return declare('seventhseacityoffivesails.notifications', null, {
         card.wounds -= args.wounds;
         if (card.wounds < 0)
             card.wounds = 0;
+        card.modifiedResolve = args.resolve;
+
+        this.syncDuelLineActorWounds(card);
         
         const woundChip = $(`${card.divId}_wounds`);
 
@@ -1576,8 +1581,6 @@ return declare('seventhseacityoffivesails.notifications', null, {
             if (card.wounds == 0)
                 dojo.destroy(woundChip);
         }
-
-        card.modifiedResolve = args.resolve;
 
         const element = $(`${card.divId}_resolve_value`);
         element.innerHTML = card.modifiedResolve;
@@ -1728,6 +1731,8 @@ return declare('seventhseacityoffivesails.notifications', null, {
             dojo.addClass(element, '_7sfs-modified-stat-value');
         else
             dojo.removeClass(element, '_7sfs-modified-stat-value');
+
+        this.syncDuelLineActorWounds(card);
     },
 
     notif_cardSentToLocker: async function( notif )

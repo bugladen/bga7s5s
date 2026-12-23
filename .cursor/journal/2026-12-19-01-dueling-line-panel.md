@@ -82,3 +82,8 @@ User wanted to redesign the duel table into a dynamic tabletop-style **dueling l
 - Removed the `@media (max-width: 780px)` vertical stacking (`flex-direction: column` on `._7sfs-dl-lane` and `flex-direction: row; flex-wrap: wrap;` on `._7sfs-dl-anchor`) in `seventhseacityoffivesails.css` so mobile keeps the participant anchor locked on the left and round cards scrolling horizontally in `._7sfs-dl-track` just like desktop.
 - Added parchment/wood-themed horizontal scrollbar styling (`scrollbar-width: thin`, `scrollbar-color`, `-webkit-overflow-scrolling: touch`, and `::-webkit-scrollbar` rules) on `._7sfs-dl-track` for both mobile and desktop.
 - WHY: User explicitly wants the participant panels locked in view while scrolling on both mobile and desktop.
+
+## Follow-up: Live Wound & Resolve Sync on Dueling Line Participant Anchors (2026-12-23)
+- Added `syncDuelLineActorWounds(character)` in `modules/js/Utilities.js` and wired it into `notif_characterWounded`, `notif_characterHealed`, and `notif_characterResolveModified` in `modules/js/Notifications.js`.
+- WHY in-place update over `syncDuelLineActorIfPresent`: Rebuilding the full actor card + attachments on every wound/heal would flicker and tear down tooltips/overlays; updating `dl_actor_{side}_{id}_wounds` and `dl_actor_{side}_{id}_resolve_value` in place preserves attachments, engaged state, and any lethal skull while pulsing the wound chip and resolve value on the visible overlay.
+- WHY called before the city card's `await` animations: In dueling line mode the city board sits behind `#duel_wrapper`, so syncing immediately avoids a 300–600ms lag while the hidden city card animates. Wound chip destruction on heal-to-0 is synchronous to avoid racing with a subsequent `characterWounded` notif.
