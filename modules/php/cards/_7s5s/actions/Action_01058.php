@@ -90,9 +90,14 @@ class Action_01058 extends RiskAction implements IAbilityThatTargetsCharacters
             // WHY: Engage and go Home are separate clauses — queue Engage first, then move
             // with engage=false (Action_01104 / Lodestone pattern). Tying engage to
             // CardMoved left cancel/Lodestone targets engaged when only the move stopped.
-            $engageEvent = EventFactory::createCardEngagedEvent($owner->ControllerId, $character->Id, $owner->Id, $this->Id);
-            $engageEvent->batchId = $batchId;
-            $event->theah->queueEvent($engageEvent);
+            // Skip Engage if the target is already engaged — they do not become engaged
+            // again (which would falsely log an engage and trigger Blood in the Water _04cd19).
+            if (! $character->Engaged)
+            {
+                $engageEvent = EventFactory::createCardEngagedEvent($owner->ControllerId, $character->Id, $owner->Id, $this->Id);
+                $engageEvent->batchId = $batchId;
+                $event->theah->queueEvent($engageEvent);
+            }
 
             $moveEvent = EventFactory::createCardMovingEvent($owner->ControllerId, $character->Id, $character->Location, Game::LOCATION_PLAYER_HOME, false, $owner->Id, $this->Id);
             $moveEvent->batchId = $batchId;

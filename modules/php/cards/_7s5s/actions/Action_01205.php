@@ -85,9 +85,14 @@ class Action_01205 extends CharacterAction implements IAbilityThatTargetsCharact
 
             $batchId = $event->batchId ?? $game->getNextEventBatchId();
 
-            $victimEngageEvent = EventFactory::createCardEngagedEvent($giacinto->ControllerId, $victim->Id, $giacinto->Id, $this->Id);
-            $victimEngageEvent->batchId = $batchId;
-            $event->theah->queueEvent($victimEngageEvent);
+            // WHY: Skip Engage if the victim is already engaged so they do not
+            // "become engaged" again (e.g. Blood in the Water _04cd19).
+            if (! $victim->Engaged)
+            {
+                $victimEngageEvent = EventFactory::createCardEngagedEvent($giacinto->ControllerId, $victim->Id, $giacinto->Id, $this->Id);
+                $victimEngageEvent->batchId = $batchId;
+                $event->theah->queueEvent($victimEngageEvent);
+            }
 
             // WHY engage=false: Engage is its own clause above. Tying engage to CardMoved
             // left Lodestone/cancel targets engaged when only the move was stopped (01104).

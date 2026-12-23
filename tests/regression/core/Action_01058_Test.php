@@ -218,6 +218,35 @@ class Action_01058_Test extends TestCase
                 Assert::count(1, $world->theah->queuedOfType(EventActionResolved::class), 'resolved');
             },
 
+            // WHY: An already-engaged target does not become engaged again (would trigger
+            // Blood in the Water _04cd19 and log a bogus engage), but still moves Home.
+            'surviving CharacterTargeted on already-engaged target skips engage and still moves Home' => function () {
+                $world = new TestWorld();
+                [$risk, $performer, $foe] = $this->scenario($world);
+                $foe->Engaged = true;
+                $world->game->globals->set(Game::CHOSEN_PERFORMER, $performer->Id);
+
+                /** @var Action_01058 $action */
+                $action = $risk->getActions()[0];
+
+                $targeted = new EventCharacterTargeted();
+                $targeted->abilityId = $action->Id;
+                $targeted->targetId = $foe->Id;
+                $targeted->sourceId = $risk->Id;
+                $targeted->batchId = 42;
+                $targeted->canceled = false;
+                $targeted->theah = $world->theah;
+                $action->handleEvent($targeted);
+
+                Assert::count(0, $world->theah->queuedOfType(EventCardEngaged::class), 'already engaged: no engage event');
+                $moves = $world->theah->queuedOfType(EventCardMoving::class);
+                Assert::count(1, $moves, 'still moves Home');
+                Assert::same($foe->Id, $moves[0]->cardId, 'moved foe');
+                Assert::same(Game::LOCATION_PLAYER_HOME, $moves[0]->toLocation, 'Home');
+                Assert::false($moves[0]->engage, 'move does not re-engage');
+                Assert::count(1, $world->theah->queuedOfType(EventActionResolved::class), 'resolved');
+            },
+
             // WHY: Successful UL leaves CharacterTargeted canceled — no Press the Advantage effects.
             'canceled CharacterTargeted queues no engage, move, or resolve' => function () {
                 $world = new TestWorld();

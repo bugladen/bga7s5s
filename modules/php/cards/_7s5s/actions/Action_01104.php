@@ -120,9 +120,13 @@ class Action_01104 extends RiskCityAction implements IAbilityThatTargetsCharacte
             // with engage=false (Action_03cd01 / Reaction_02058 pattern). Lodestone blocks
             // opponent Home moves but the Engage clause still applies; tying engage to
             // CardMoved left Lodestone targets en garde when the move was swallowed.
-            $engageEvent = EventFactory::createCardEngagedEvent($owner->ControllerId, $character->Id, $owner->Id, $this->Id);
-            $engageEvent->batchId = $batchId;
-            $event->theah->queueEvent($engageEvent);
+            // Skip Engage if the target is already engaged so they do not "become engaged" again.
+            if (! $character->Engaged)
+            {
+                $engageEvent = EventFactory::createCardEngagedEvent($owner->ControllerId, $character->Id, $owner->Id, $this->Id);
+                $engageEvent->batchId = $batchId;
+                $event->theah->queueEvent($engageEvent);
+            }
 
             $engageEvent = EventFactory::createCardEngagedEvent($owner->ControllerId, $performer->Id, $owner->Id, $this->Id);
             $engageEvent->batchId = $batchId;

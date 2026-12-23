@@ -104,6 +104,21 @@ class Card_04cd19_Test extends TestCase
                 $world->fireOn($card, $engaged);
                 Assert::count(0, $world->theah->queuedOfType(EventCharacterBeingWounded::class), 'card left the city');
             },
+
+            // WHY: EventCardEngaged runs cards before EventHub, so Engaged is still the
+            // pre-event state. An already-engaged character does not "become engaged" again.
+            'already-engaged character at this location is not wounded' => function () {
+                $world = new TestWorld();
+                $card = $world->placeCard(new _04cd19(), Game::LOCATION_CITY_DOCKS, 0);
+                $character = $world->placeCharacter(new GenericCharacter('AlreadyEngaged'), Game::LOCATION_CITY_DOCKS, 1);
+                $character->Engaged = true;
+
+                $engaged = new EventCardEngaged();
+                $engaged->cardId = $character->Id;
+                $world->fireOn($card, $engaged);
+
+                Assert::count(0, $world->theah->queuedOfType(EventCharacterBeingWounded::class), 'already engaged: no wound');
+            },
         ];
     }
 }

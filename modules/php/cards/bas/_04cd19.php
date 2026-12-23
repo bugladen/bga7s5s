@@ -79,7 +79,10 @@ class _04cd19 extends CityEventCard
             && $event->theah->cardInCity($this))
         {
             $character = $event->theah->getCharacterById($event->cardId);
-            if ($character === null || $character->Location != $this->Location)
+            // WHY $character->Engaged: EventCardEngaged has runEventHubAfterCards = true,
+            // so $character->Engaged is still its pre-event state here. An already-engaged
+            // character does not "become engaged" again and must not be wounded.
+            if ($character === null || $character->Location != $this->Location || $character->Engaged)
             {
                 return;
             }
