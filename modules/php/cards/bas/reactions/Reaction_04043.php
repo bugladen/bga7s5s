@@ -6,8 +6,10 @@ use Bga\GameFramework\UserException;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\reactions\CardReaction;
 use Bga\Games\SeventhSeaCityOfFiveSails\EventFactory;
 use Bga\Games\SeventhSeaCityOfFiveSails\Game;
+use Bga\Games\SeventhSeaCityOfFiveSails\States;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\Event;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventHighDramaPhaseEnd;
+use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventLocationBecomesUncontrolled;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\Theah;
 
 class Reaction_04043 extends CardReaction
@@ -43,13 +45,32 @@ class Reaction_04043 extends CardReaction
     {
         parent::handleEvent($event);
 
-        if (! ($event instanceof EventHighDramaPhaseEnd) || ! $this->isAvailable())
+        // WHY also EventLocationBecomesUncontrolled in HIGH_DRAMA_END_EVENTS:
+        // Forced High-Drama-end effects like Equal Claim (_03cd12) queue
+        // EventLocationBecomesUncontrolled during EventHighDramaPhaseEnd, so the
+        // location is still controlled when Sango sees EventHighDramaPhaseEnd and
+        // only becomes uncontrolled when that queued event runs in the same state.
+        $isHighDramaEnd = $event instanceof EventHighDramaPhaseEnd;
+        $isUncontrolledAtHighDramaEnd = $event instanceof EventLocationBecomesUncontrolled
+            && $event->theah->game->gamestate->getCurrentMainStateId() == States::HIGH_DRAMA_END_EVENTS;
+
+        if ((! $isHighDramaEnd && ! $isUncontrolledAtHighDramaEnd) || ! $this->isAvailable())
+        {
+            return;
+        }
+
+        if ($this->location != '')
         {
             return;
         }
 
         $owner = $this->getOwningCharacter($event->theah);
         if ($owner === null || ! $owner->isControlled())
+        {
+            return;
+        }
+
+        if ($isUncontrolledAtHighDramaEnd && $event->location != $owner->Location)
         {
             return;
         }
