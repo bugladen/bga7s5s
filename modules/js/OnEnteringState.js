@@ -524,9 +524,15 @@ onEnteringState: function( stateName, args )
 
                 args.args.ids.forEach((cardId) => {
                     card = this.cardProperties[cardId];
-                    const image = $(`${card.divId}_image`);
-                    this.clearCardAsSelectable(image);
-                    this.makeCardSelectable(image);
+                    if (card)
+                    {
+                        const image = $(`${card.divId}_image`);
+                        if (image)
+                        {
+                            this.clearCardAsSelectable(image);
+                            this.makeCardSelectable(image);
+                        }
+                    }
                 });
             }
         },

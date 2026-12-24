@@ -1663,11 +1663,14 @@ return declare('seventhseacityoffivesails.notifications', null, {
             card.modifiedCombat = args.newCombat;
 
             const element = $(`${card.divId}_combat_value`);
-            element.innerHTML = card.modifiedCombat;
-            if (card.modifiedCombat != card.combat)
-                dojo.addClass(element, '_7sfs-modified-stat-value');
-            else
-                dojo.removeClass(element, '_7sfs-modified-stat-value');
+            if (element)
+            {
+                element.innerHTML = card.modifiedCombat;
+                if (card.modifiedCombat != card.combat)
+                    dojo.addClass(element, '_7sfs-modified-stat-value');
+                else
+                    dojo.removeClass(element, '_7sfs-modified-stat-value');
+            }
         }
     },
 
