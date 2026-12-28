@@ -16,7 +16,7 @@
 // WHY: Seasonal city-tower / map / ambience swap. Client-only — no server/gamedatas.
 // Only one holiday should be 1 at a time; Christmas wins if both are set.
 window.CITY_HALLOWEEN = 0;
-window.CITY_CHRISTMAS = 1;
+window.CITY_CHRISTMAS = 0;
 // WHY: Flip to 1 while tuning Santa — zeroes first/between delays so the flyby
 // starts as soon as #city width is ready. Leave 0 for production.
 window.SANTA_DEBUG_IMMEDIATE = 0;
