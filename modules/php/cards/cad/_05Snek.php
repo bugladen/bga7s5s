@@ -34,7 +34,7 @@ class _05Snek extends FactionAttachment implements IHasReactions
         $this->InfluenceModifier = 0;
 
         $this->Riposte = 1;
-        $this->Parry = -1;
+        $this->Parry = 1;
         $this->Thrust = 1;
 
         $this->Traits = [
