@@ -236,6 +236,10 @@
             },
 
             'highDramaPhase03037': () => {
+                if ((args.args.ids || []).length === 0) {
+                    this.statusBar.addActionButton(_('No valid targets - Continue'), () => this.bgaPerformAction('actFromCardPass', {}), { id: 'actPass' });
+                    return;
+                }
                 this.addActionButton(`actChooseCardSelected`, _('Confirm'), () => this.onChooseInPlayCardConfirmed());
                 dojo.addClass('actChooseCardSelected', 'disabled');
             },

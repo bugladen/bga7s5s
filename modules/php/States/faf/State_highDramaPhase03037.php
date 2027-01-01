@@ -24,6 +24,7 @@ class State_highDramaPhase03037 extends GameState
             transitions: [
                 "zombie" => States::HIGH_DRAMA_PLAYER_TURN_EVENTS,
                 "targetChosen" => States::HIGH_DRAMA_PLAYER_TURN_EVENTS,
+                "noTargets" => States::HIGH_DRAMA_PLAYER_TURN_EVENTS,
             ],
             updateGameProgression: false,
             initialPrivate: null,
@@ -39,6 +40,12 @@ class State_highDramaPhase03037 extends GameState
     public function actFromCardWithId(string $id): void
     {
         $this->game->actFromCardWithId($id);
+    }
+
+    #[PossibleAction]
+    public function actFromCardPass(): void
+    {
+        $this->game->actFromCardPass();
     }
 
     public function zombie(int $playerId): void

@@ -11,6 +11,7 @@ use Bga\Games\SeventhSeaCityOfFiveSails\Tests\Harness\Assert;
 use Bga\Games\SeventhSeaCityOfFiveSails\Tests\Harness\GenericCharacter;
 use Bga\Games\SeventhSeaCityOfFiveSails\Tests\Harness\TestCase;
 use Bga\Games\SeventhSeaCityOfFiveSails\Tests\Harness\TestWorld;
+use Bga\Games\SeventhSeaCityOfFiveSails\cards\_7s5s\_01095;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\actions\CharacterAction;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\faf\_03037;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\faf\actions\Action_03037;
@@ -131,6 +132,69 @@ class Action_03037_Test extends TestCase
                 $action->handleEvent($targeted);
 
                 Assert::count(0, $world->theah->queuedOfType(EventTransition::class), 'no 03037_2');
+            },
+
+            'characters who cannot be challenged are not offered or accepted' => function () {
+                $world = new TestWorld();
+                [, $action, $foe] = $this->scene($world);
+                $patricia = $world->placeCharacter(new _01095(), Game::LOCATION_CITY_DOCKS, 2);
+
+                $args = $action->getArgsFromAction($world->game, States::HIGH_DRAMA_PLAYER_TURN_03037, 'x');
+                Assert::same([$foe->Id], $args['ids'], 'Patricia is hidden');
+                [$valid] = $action->isValidTargetForAbility($world->game, $patricia);
+                Assert::false($valid, 'Patricia is invalid');
+                $threw = false;
+                try {
+                    $action->actFromActionWithId($world->game, States::HIGH_DRAMA_PLAYER_TURN_03037, 'x', $patricia->Id);
+                } catch (UserException) {
+                    $threw = true;
+                }
+                Assert::true($threw, 'confirm rejects Patricia');
+
+                $foe->Location = Game::LOCATION_PLAYER_HOME;
+                Assert::false($action->isAvailableToPlayer(1, $world->theah), 'no legal target');
+
+                $patricia->Engaged = true;
+                Assert::true($action->isAvailableToPlayer(1, $world->theah), 'engaged Patricia is legal');
+                [$valid] = $action->isValidTargetForAbility($world->game, $patricia);
+                Assert::true($valid, 'engaged Patricia is valid');
+            },
+
+            'legality is checked as an Influence challenge' => function () {
+                $world = new TestWorld();
+                [$sanjay, $action, $foe] = $this->scene($world);
+                $sanjay->DashedCombat = true;
+                $world->game->globals->set(Game::CHALLENGE_STAT, Game::STAT_COMBAT);
+
+                Assert::true($action->isAvailableToPlayer(1, $world->theah), 'leftover Combat stat ignored');
+                [$valid] = $action->isValidTargetForAbility($world->game, $foe);
+                Assert::true($valid, 'still valid');
+                Assert::same(Game::STAT_COMBAT, $world->game->globals->get(Game::CHALLENGE_STAT), 'global restored');
+            },
+
+            'pass exits only when no legal target remains' => function () {
+                $world = new TestWorld();
+                [, $action, $foe] = $this->scene($world);
+                $world->placeCharacter(new _01095(), Game::LOCATION_CITY_DOCKS, 2);
+                $world->theah->takeQueuedEvents();
+
+                $threw = false;
+                try {
+                    $action->actFromActionPass($world->game, States::HIGH_DRAMA_PLAYER_TURN_03037);
+                } catch (UserException) {
+                    $threw = true;
+                }
+                Assert::true($threw, 'cannot pass with a legal target');
+                Assert::count(0, $world->theah->queuedOfType(EventActionResolved::class), 'not resolved');
+
+                $foe->Location = Game::LOCATION_PLAYER_HOME;
+                $args = $action->getArgsFromAction($world->game, States::HIGH_DRAMA_PLAYER_TURN_03037, 'x');
+                Assert::same([], $args['ids'], 'empty picker');
+                $action->actFromActionPass($world->game, States::HIGH_DRAMA_PLAYER_TURN_03037);
+                $resolved = $world->theah->queuedOfType(EventActionResolved::class);
+                Assert::count(1, $resolved, 'action resolved');
+                Assert::same(1, $resolved[0]->playerId, 'for Sanjay controller');
+                Assert::same(['noTargets'], array_slice($world->game->gamestate->transitions, -1), 'exits picker');
             },
 
             'an uncontrolled character and a friendly character are rejected' => function () {

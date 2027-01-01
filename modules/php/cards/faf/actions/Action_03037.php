@@ -107,6 +107,14 @@ class Action_03037 extends CharacterAction implements IAbilityThatTargetsCharact
             return [false, $game->translate("Their controller must have fewer cards in hand than you.")];
         }
 
+        // WHY: Challenge bans (Patricia, Diplomatic Envoy, ...) only throw later in
+        // stIssueChallenge. Reject them here for direct picks and redirects.
+        // Pass STAT_INFLUENCE because the global may still hold an earlier stat.
+        if (! $game->theah->challengeCanBeIssued($sanjay->Id, $character->Id, Game::STAT_INFLUENCE))
+        {
+            return [false, $game->translate("That character cannot be issued an Influence challenge.")];
+        }
+
         return [true, ""];
     }
 
@@ -170,9 +178,29 @@ class Action_03037 extends CharacterAction implements IAbilityThatTargetsCharact
         }
     }
 
+    // WHY: Escape hatch for tables already sitting in this picker when no legal
+    // target remains. A player action (not onEnteringState) so a refresh exposes it.
+    public function actFromActionPass(Game $game, int $state): void
+    {
+        parent::actFromActionPass($game, $state);
+
+        if ($state == States::HIGH_DRAMA_PLAYER_TURN_03037)
+        {
+            $sanjay = $this->getOwningCharacter($game->theah);
+            if (count($this->getEligibleTargets($game->theah, $sanjay)) > 0)
+            {
+                throw new UserException($game->translate("You must choose a target."));
+            }
+
+            // The challenge flow normally queues this, so resolve the action here.
+            $game->theah->queueEvent(EventFactory::createActionResolvedEvent($sanjay->ControllerId));
+            $game->gamestate->nextState("noTargets");
+        }
+    }
+
     /**
      * Opposing characters at Sanjay's location whose controller has fewer
-     * cards in hand than Sanjay's controller.
+     * cards in hand than Sanjay's controller and who can be issued the challenge.
      */
     private function getEligibleTargets(Theah $theah, Character $sanjay): array
     {
@@ -180,6 +208,7 @@ class Action_03037 extends CharacterAction implements IAbilityThatTargetsCharact
         return array_values(array_filter(
             $opposing,
             fn($character) => $this->opponentHasFewerCardsInHand($theah, $sanjay->ControllerId, $character->ControllerId)
+                && $theah->challengeCanBeIssued($sanjay->Id, $character->Id, Game::STAT_INFLUENCE)
         ));
     }
 
