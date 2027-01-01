@@ -126,9 +126,10 @@ class Action_01105_Test extends TestCase
                 Assert::count(0, $world->theah->queuedEvents, 'failure ignored here');
             },
 
-            'args list opposing characters at the performer location' => function () {
+            'args list characters at the performer location' => function () {
                 $world = new TestWorld();
                 [, $action, $mine, $foe] = $this->scene($world);
+                $ally = $world->placeCharacter(new GenericCharacter('Ally'), Game::LOCATION_CITY_DOCKS, 1);
                 $far = $world->placeCharacter(new GenericCharacter('Far'), Game::LOCATION_CITY_FORUM, 2);
                 $world->game->globals->set(Game::CHOSEN_PERFORMER, $mine->Id);
 
@@ -139,8 +140,52 @@ class Action_01105_Test extends TestCase
                 );
 
                 Assert::same($mine->Id, $args['performerId'], 'performer');
-                Assert::same([$foe->Id], $args['ids'], 'only local foe');
+                Assert::true(in_array($mine->Id, $args['ids'], true), 'performer is a local character');
+                Assert::true(in_array($ally->Id, $args['ids'], true), 'own ally at location');
+                Assert::true(in_array($foe->Id, $args['ids'], true), 'local foe');
                 Assert::false(in_array($far->Id, $args['ids'], true), 'far');
+            },
+
+            'own character at the performer location is a valid target' => function () {
+                $world = new TestWorld();
+                [, $action, $mine] = $this->scene($world);
+                $ally = $world->placeCharacter(new GenericCharacter('Ally'), Game::LOCATION_CITY_DOCKS, 1);
+                $world->game->globals->set(Game::CHOSEN_PERFORMER, $mine->Id);
+
+                [$isValid] = $action->isValidTargetForAbility($world->game, $ally);
+                Assert::true($isValid, 'own ally valid');
+                [$performerValid] = $action->isValidTargetForAbility($world->game, $mine);
+                Assert::true($performerValid, 'performer valid');
+            },
+
+            'act engages an own character at the location' => function () {
+                $world = new TestWorld();
+                [$risk, $action, $mine] = $this->scene($world);
+                $ally = $world->placeCharacter(new GenericCharacter('Ally'), Game::LOCATION_CITY_DOCKS, 1);
+                $world->game->globals->set(Game::CHOSEN_PERFORMER, $mine->Id);
+
+                $action->actFromActionWithId(
+                    $world->game,
+                    States::HIGH_DRAMA_PLAYER_TURN_01105,
+                    'highDramaPlayerTurn_01105',
+                    $ally->Id
+                );
+
+                $targeted = $world->theah->queuedOfType(EventCharacterTargeted::class);
+                Assert::count(1, $targeted, 'targeting hook');
+                Assert::same($ally->Id, $targeted[0]->targetId, 'hook target');
+
+                $world->theah->takeQueuedEvents();
+                $hook = $targeted[0];
+                $hook->canceled = false;
+                $hook->theah = $world->theah;
+                $action->handleEvent($hook);
+
+                $engages = $world->theah->queuedOfType(EventCardEngaged::class);
+                Assert::count(1, $engages, 'engage');
+                Assert::same($ally->Id, $engages[0]->cardId, 'ally');
+                Assert::same($risk->Id, $engages[0]->sourceId, 'source');
+                Assert::count(1, $world->theah->queuedOfType(EventActionResolved::class), 'resolved');
             },
 
             'act engages the target and resolves' => function () {
@@ -202,6 +247,25 @@ class Action_01105_Test extends TestCase
                 $hook->theah = $world->theah;
                 $action->handleEvent($hook);
                 Assert::count(0, $world->theah->queuedEvents, 'ignored');
+            },
+
+            'act refuses a character at a different location' => function () {
+                $world = new TestWorld();
+                [, $action, $mine] = $this->scene($world);
+                $far = $world->placeCharacter(new GenericCharacter('FarAlly'), Game::LOCATION_CITY_FORUM, 1);
+                $world->game->globals->set(Game::CHOSEN_PERFORMER, $mine->Id);
+                $threw = false;
+                try {
+                    $action->actFromActionWithId(
+                        $world->game,
+                        States::HIGH_DRAMA_PLAYER_TURN_01105,
+                        'x',
+                        $far->Id
+                    );
+                } catch (UserException $e) {
+                    $threw = true;
+                }
+                Assert::true($threw, 'different location');
             },
 
             'act refuses an already engaged target' => function () {

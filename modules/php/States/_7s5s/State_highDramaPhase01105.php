@@ -21,7 +21,7 @@ class State_highDramaPhase01105 extends GameState
 
             // optional
             description: clienttranslate('${actplayer} is choosing options to perform an Action.'),
-            descriptionMyTurn: clienttranslate('Drinking Games') . clienttranslate(': ${you} may choose an opposing character to Engage:'),
+            descriptionMyTurn: clienttranslate('Drinking Games') . clienttranslate(': ${you} may choose a character to Engage:'),
             transitions: [
                 "" => States::HIGH_DRAMA_PLAYER_TURN_EVENTS,
             ],

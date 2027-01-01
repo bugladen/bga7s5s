@@ -123,7 +123,10 @@ class Action_01105 extends RiskCityAction implements IAbilityThatTargetsCharacte
             $performer = $game->theah->getCharacterById($performerId);
             $args['performerId'] = $performerId;
 
-            $characters = $game->theah->getOpposingCharactersAtLocation($performer->Location, $performer->ControllerId);
+            // WHY: Printed text is "engage target character there" — any character at the
+            // performer's location, not only opposing. isValidTargetForAbility already
+            // only checks location and engaged; the picker used to be narrower.
+            $characters = $game->theah->getCharactersAtLocation($performer->Location);
             $args['ids'] = array_map(fn($character) => $character->Id, $characters);
         }
 
