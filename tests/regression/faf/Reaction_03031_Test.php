@@ -9,6 +9,8 @@ use Bga\Games\SeventhSeaCityOfFiveSails\Tests\Harness\Assert;
 use Bga\Games\SeventhSeaCityOfFiveSails\Tests\Harness\GenericCharacter;
 use Bga\Games\SeventhSeaCityOfFiveSails\Tests\Harness\TestCase;
 use Bga\Games\SeventhSeaCityOfFiveSails\Tests\Harness\TestWorld;
+use Bga\Games\SeventhSeaCityOfFiveSails\cards\_7s5s\_01109;
+use Bga\Games\SeventhSeaCityOfFiveSails\cards\_7s5s\_01109v2;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\faf\_03031;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\faf\_03032;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\faf\_03034;
@@ -18,6 +20,7 @@ use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventCardMoving;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventCharacterBeingWounded;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventCharacterIntervened;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventEnteringPayState;
+use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventRiskPlayed;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventRiskReactionTriggered;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventTransition;
 
@@ -49,6 +52,25 @@ class Reaction_03031_Test extends TestCase
         $event->abilityId = 'untargeted';
         $event->characterId = $characterId;
         return $event;
+    }
+
+    private function engage(TestWorld $world, int $sourceId, int $characterId): EventCardEngaged
+    {
+        $event = new EventCardEngaged();
+        $event->theah = $world->theah;
+        $event->sourceId = $sourceId;
+        $event->abilityId = 'untargeted';
+        $event->cardId = $characterId;
+        return $event;
+    }
+
+    private function trigger(TestWorld $world, $reaction, string $choice): void
+    {
+        $triggered = new EventRiskReactionTriggered();
+        $triggered->theah = $world->theah;
+        $triggered->internalId = $reaction->Id;
+        $triggered->reactionId = $choice;
+        $reaction->handleEvent($triggered);
     }
 
     public function tests(): array
@@ -102,9 +124,9 @@ class Reaction_03031_Test extends TestCase
                 Assert::same(['done'], $world->game->gamestate->transitions, 'done');
 
                 $world->theah->takeQueuedEvents();
-                $echo = $this->wound($world, $source->Id, $victim->Id);
+                $echo = $released[0];
                 $reaction->handleEvent($echo);
-                Assert::false($echo->canceled, 'echo skipped via skipNextEvent');
+                Assert::false($echo->canceled, 'declined wound is not offered again');
 
                 $source->ControllerId = 1;
                 $friendly = $this->wound($world, $source->Id, $victim->Id);
@@ -238,6 +260,113 @@ class Reaction_03031_Test extends TestCase
                 $echo->newTargetId = $victim->Id;
                 $reaction->handleEvent($echo);
                 Assert::false($echo->canceled, 'echo skipped');
+            },
+
+            // WHY: Divine Discipline queues every wound before the prompt opens. One
+            // Altruistic protects one character and prompts once at a time.
+            'mass wound protects one character and lets the others be wounded' => function () {
+                $world = new TestWorld();
+                [, $reaction, $victim, $ally] = $this->scene($world);
+                $source = $world->placeCard(new _03032(), Game::LOCATION_HAND, 2);
+                $reaction->handleEvent($this->wound($world, $source->Id, $victim->Id));
+                $reaction->handleEvent($this->wound($world, $source->Id, $ally->Id));
+                Assert::count(1, $world->theah->takeQueuedEvents(), 'one prompt');
+                Assert::contains('Victim', $reaction->getReactionDescription($world->theah), 'prompt names the protected character');
+
+                $reaction->performReaction($world->game, 0, $reaction->Id, 'redirect-' . $ally->Id);
+                $wounds = $world->theah->queuedOfType(EventCharacterBeingWounded::class);
+                Assert::count(1, $wounds, 'other wound released');
+                Assert::same($ally->Id, $wounds[0]->characterId, 'ally keeps own wound');
+                $reaction->handleEvent($wounds[0]);
+                Assert::false($wounds[0]->canceled, 'not held again');
+
+                $world->theah->takeQueuedEvents();
+                $this->trigger($world, $reaction, 'decline');
+                $wounds = $world->theah->queuedOfType(EventCharacterBeingWounded::class);
+                Assert::count(1, $wounds, 'redirect survives an overwritten choice');
+                Assert::same($ally->Id, $wounds[0]->characterId, 'redirected');
+            },
+
+            'declining during a mass wound offers the next character' => function () {
+                $world = new TestWorld();
+                [, $reaction, $victim, $ally] = $this->scene($world);
+                $copy = $world->placeCard(new _03031(), Game::LOCATION_HAND, 1)->getReactions()[0];
+                $source = $world->placeCard(new _03032(), Game::LOCATION_HAND, 2);
+                $reaction->handleEvent($this->wound($world, $source->Id, $victim->Id));
+                $reaction->handleEvent($this->wound($world, $source->Id, $ally->Id));
+                $world->theah->takeQueuedEvents();
+
+                $reaction->performReaction($world->game, 0, $reaction->Id, 'decline');
+                $wounds = $world->theah->takeQueuedEvents();
+                Assert::count(2, $wounds, 'both released');
+                $reaction->handleEvent($wounds[0]);
+                $copy->handleEvent($wounds[0]);
+                Assert::false($wounds[0]->canceled, 'no repeat offer from either copy');
+                Assert::same($victim->Id, $wounds[0]->characterId, 'declined wound first');
+
+                $reaction->handleEvent($wounds[1]);
+                Assert::true($wounds[1]->canceled, 'next character offered');
+                Assert::contains('Ally', $reaction->getReactionDescription($world->theah), 'second prompt');
+            },
+
+            // WHY: "suffers those effects instead" moves the whole package for one character.
+            'effects from one ability on the same character move together' => function () {
+                $world = new TestWorld();
+                [, $reaction, $victim, $ally] = $this->scene($world);
+                $source = $world->placeCard(new _03032(), Game::LOCATION_HAND, 2);
+                $reaction->handleEvent($this->wound($world, $source->Id, $victim->Id));
+                $reaction->handleEvent($this->engage($world, $source->Id, $victim->Id));
+                $reaction->handleEvent($this->wound($world, $source->Id, $victim->Id));
+                Assert::count(1, $world->theah->takeQueuedEvents(), 'one prompt');
+
+                $reaction->performReaction($world->game, 0, $reaction->Id, 'redirect-' . $ally->Id);
+                $world->theah->takeQueuedEvents();
+                $this->trigger($world, $reaction, 'redirect-' . $ally->Id);
+                $events = array_values(array_filter(
+                    $world->theah->takeQueuedEvents(),
+                    fn($e) => $e instanceof EventCharacterBeingWounded || $e instanceof EventCardEngaged
+                ));
+                Assert::count(3, $events, 'all effects');
+                Assert::same($ally->Id, $events[0]->characterId, 'wound');
+                Assert::same($ally->Id, $events[1]->cardId, 'engage in order');
+                Assert::same($ally->Id, $events[2]->characterId, 'second wound');
+            },
+
+            'night of drinking cancel restores the held effects' => function () {
+                foreach ([new _01109(), new _01109v2()] as $nod) {
+                    $world = new TestWorld();
+                    [$risk, $reaction, $victim, $ally] = $this->scene($world);
+                    $world->placeCard($nod, Game::LOCATION_HAND, 2);
+                    $nodReaction = $nod->getReactions()[0];
+                    $source = $world->placeCard(new _03032(), Game::LOCATION_HAND, 2);
+                    $reaction->handleEvent($this->wound($world, $source->Id, $victim->Id));
+                    $reaction->performReaction($world->game, 0, $reaction->Id, 'redirect-' . $ally->Id);
+                    $world->theah->takeQueuedEvents();
+
+                    $pending = new EventRiskReactionTriggered();
+                    $pending->sourceId = $risk->Id;
+                    $pending->internalId = $reaction->Id;
+                    $world->theah->queueEvent($pending);
+                    $played = new EventRiskPlayed();
+                    $played->playerId = 1;
+                    $played->riskId = $risk->Id;
+                    $played->theah = $world->theah;
+                    $nodReaction->handleEvent($played);
+                    $world->theah->takeQueuedEvents();
+                    $world->theah->queueEvent($pending);
+
+                    $cancel = new EventRiskReactionTriggered();
+                    $cancel->playerId = 2;
+                    $cancel->sourceId = $nod->Id;
+                    $cancel->internalId = $nodReaction->Id;
+                    $cancel->reactionId = 'cancel';
+                    $cancel->theah = $world->theah;
+                    $nodReaction->handleEvent($cancel);
+
+                    $wounds = $world->theah->queuedOfType(EventCharacterBeingWounded::class);
+                    Assert::count(1, $wounds, 'wound restored');
+                    Assert::same($victim->Id, $wounds[0]->characterId, 'original target');
+                }
             },
         ];
     }

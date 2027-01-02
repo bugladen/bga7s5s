@@ -9,12 +9,16 @@ use Bga\Games\SeventhSeaCityOfFiveSails\Tests\Harness\Assert;
 use Bga\Games\SeventhSeaCityOfFiveSails\Tests\Harness\GenericCharacter;
 use Bga\Games\SeventhSeaCityOfFiveSails\Tests\Harness\TestCase;
 use Bga\Games\SeventhSeaCityOfFiveSails\Tests\Harness\TestWorld;
+use Bga\Games\SeventhSeaCityOfFiveSails\cards\_7s5s\_01053;
+use Bga\Games\SeventhSeaCityOfFiveSails\cards\_7s5s\_01122;
+use Bga\Games\SeventhSeaCityOfFiveSails\cards\_7s5s\_01186;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\bas\_04041;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\bas\_04047;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\bas\_04058;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\bas\reactions\Reaction_04058;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\cad\_05Wardog;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\cad\reactions\Reaction_05Wardoga;
+use Bga\Games\SeventhSeaCityOfFiveSails\cards\tac\_02018;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventCharacterBeingWounded;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventCharacterTargeted;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventEnteringPayState;
@@ -110,42 +114,126 @@ class Reaction_04058_Test extends TestCase
                 Assert::same(null, $reaction->performerId, 'performer reset');
             },
 
-            // WHY: A canceled targeting drops the redirected wound entirely and clears sticky
-            // state; the intercepted original wound is not re-released.
-            'canceled CharacterTargeted drops the redirected wound and resets state' => function () {
+            // WHY: Interceptors mark targeting canceled while their player decides. Passing
+            // re-queues it, so the redirect must still happen.
+            'targeting re-queued after a tentative cancel still redirects' => function () {
+                $world = new TestWorld();
+                [$risk, $reaction, , , $foe, $targeted] = $this->paidRedirect($world);
+
+                $held = clone $targeted;
+                $held->canceled = true;
+                $world->fireOn($risk, $held);
+                Assert::count(0, $world->theah->queuedEvents, 'nothing while held');
+                Assert::same($foe->Id, $reaction->chosenTargetId, 'state kept');
+
+                $world->fireOn($risk, $targeted);
+                $wounds = $world->theah->queuedOfType(EventCharacterBeingWounded::class);
+                Assert::count(1, $wounds, 'redirected');
+                Assert::same($foe->Id, $wounds[0]->characterId, 'on target');
+            },
+
+            // WHY: Canceling Shield Rite's effects cancels the replacement, so the original
+            // wound lands on the performer. Covers both handler orders.
+            'hexenjagd cancel restores the original wound' => function () {
+                foreach ([false, true] as $shieldRiteFirst) {
+                    $world = new TestWorld();
+                    [$risk, $reaction, $sorcerer, , $foe, $targeted] = $this->paidRedirect($world);
+                    $hex = $world->placeCard(new _01053(), Game::LOCATION_HAND, 2);
+                    $hexReaction = $hex->getReactions()[0];
+
+                    $order = $shieldRiteFirst ? [$risk, $hex] : [$hex, $risk];
+                    foreach ($order as $card) {
+                        $world->fireOn($card, $targeted);
+                    }
+                    Assert::count(1, $world->theah->queuedOfType(EventTransition::class), 'hexenjagd offered');
+                    $world->theah->deleteTransitionEvents($hexReaction->Id);
+
+                    $hexReaction->performReaction($world->game, 0, '', 'cancel-' . $foe->Id);
+                    foreach ($world->theah->takeQueuedEvents() as $event) {
+                        foreach ($order as $card) {
+                            $world->fireOn($card, $event);
+                        }
+                    }
+
+                    $triggered = new EventRiskReactionTriggered();
+                    $triggered->internalId = $hexReaction->Id;
+                    $triggered->reactionId = 'cancel-' . $foe->Id;
+                    $world->fireOn($hex, $triggered);
+
+                    $wounds = $world->theah->queuedOfType(EventCharacterBeingWounded::class);
+                    Assert::count(2, $wounds, 'original wound + hexenjagd wound');
+                    $restored = array_values(array_filter($wounds, fn($w) => $w->sourceId != $hex->Id));
+                    Assert::count(1, $restored, 'one original wound');
+                    Assert::same($sorcerer->Id, $restored[0]->characterId, 'back on the performer');
+                    Assert::same(null, $reaction->chosenTargetId, 'state reset');
+                    Assert::same(null, $reaction->performerId, 'performer reset');
+
+                    Reaction_04058::restoreWoundAfterCancel($world->theah, $risk->Id);
+                    Assert::count(2, $world->theah->queuedOfType(EventCharacterBeingWounded::class), 'restored once');
+                }
+            },
+
+            'torsten and maryam cancels restore the original wound' => function () {
+                foreach ([new _01122(), new _01186()] as $canceler) {
+                    $world = new TestWorld();
+                    [$risk, , $sorcerer, , , $targeted] = $this->paidRedirect($world, $canceler);
+                    $world->fireOn($canceler, $targeted);
+                    $world->fireOn($risk, $targeted);
+                    if ($canceler instanceof _01122) {
+                        $canceler->getReactions()[0]->performReaction($world->game, 0, '', 'cancel');
+                    }
+                    $wounds = $world->theah->queuedOfType(EventCharacterBeingWounded::class);
+                    Assert::count(1, $wounds, $canceler->Name);
+                    Assert::same($sorcerer->Id, $wounds[0]->characterId, 'back on the performer');
+                }
+            },
+
+            'canceling a cesca copy does not wound the performer' => function () {
                 $world = new TestWorld();
                 $risk = $world->placeCard(new _04058(), Game::LOCATION_HAND, 1);
                 $sorcerer = $world->placeCharacter(new _04041(), Game::LOCATION_CITY_DOCKS, 1);
                 $foe = $world->placeCharacter(new GenericCharacter('Foe'), Game::LOCATION_CITY_DOCKS, 2);
-                $source = $world->placeCard(new _04047(), Game::LOCATION_HAND, 2);
-                /** @var Reaction_04058 $reaction */
                 $reaction = $risk->getReactions()[0];
+                $reaction->beginCopy($world->game, $sorcerer->Id);
+                $this->pay($world, $risk, $foe->Id);
 
-                $wound = new EventCharacterBeingWounded();
-                $wound->characterId = $sorcerer->Id;
-                $wound->sourceId = $source->Id;
-                $wound->abilityId = $source->getActions()[0]->Id;
-                $wound->wounds = 1;
-                $world->fireOn($risk, $wound);
-                Assert::true($wound->canceled, 'intercepted');
+                Reaction_04058::restoreWoundAfterCancel($world->theah, $risk->Id);
+                Assert::count(0, $world->theah->queuedOfType(EventCharacterBeingWounded::class), 'no wound');
+                Assert::false($reaction->isCescaCopy, 'reset');
+            },
+
+            // WHY: Divine Discipline queues every wound before the prompt opens. One Shield
+            // Rite protects one Sorcerer and prompts once at a time.
+            'mass wound holds one sorcerer and lets the other be wounded' => function () {
+                $world = new TestWorld();
+                [$risk, $reaction, $first, $second, $foe] = $this->massWound($world);
 
                 $reaction->performReaction($world->game, 0, '', 'redirect-' . $foe->Id);
-                $triggered = new EventRiskReactionTriggered();
-                $triggered->internalId = $reaction->Id;
-                $triggered->reactionId = 'redirect-' . $foe->Id;
-                $world->fireOn($risk, $triggered);
+                $wounds = $world->theah->queuedOfType(EventCharacterBeingWounded::class);
+                Assert::count(1, $wounds, 'second wound released');
+                Assert::same($second->Id, $wounds[0]->characterId, 'second sorcerer wounded');
+                $world->fireOn($risk, $wounds[0]);
+                Assert::false($wounds[0]->canceled, 'not intercepted again');
+                Assert::same($first->Id, $reaction->performerId, 'performer unchanged');
+            },
 
-                $targeted = $world->theah->queuedOfType(EventCharacterTargeted::class)[0];
-                $targeted->theah = $world->theah;
-                $targeted->canceled = true;
-                $world->theah->takeQueuedEvents();
-                $world->fireOn($risk, $targeted);
+            'declining during a mass wound offers the next sorcerer' => function () {
+                $world = new TestWorld();
+                [$risk, $reaction, $first, $second] = $this->massWound($world);
+                $copy = $world->placeCard(new _04058(), Game::LOCATION_HAND, 1);
 
-                Assert::count(0, $world->theah->queuedOfType(EventCharacterBeingWounded::class), 'no wound');
-                Assert::count(0, $world->theah->queuedOfType(EventSorcererAbilityStart::class), 'no start');
-                Assert::count(0, $world->theah->queuedOfType(EventSorcererAbilityPlayed::class), 'no played');
-                Assert::same(null, $reaction->chosenTargetId, 'state reset');
-                Assert::same(null, $reaction->performerId, 'performer reset');
+                $reaction->performReaction($world->game, 0, '', 'decline');
+                $wounds = $world->theah->takeQueuedEvents();
+                Assert::count(2, $wounds, 'both released');
+                Assert::same($first->Id, $wounds[0]->characterId, 'declined wound first');
+
+                $world->fireOn($risk, $wounds[0]);
+                $world->fireOn($copy, $wounds[0]);
+                Assert::false($wounds[0]->canceled, 'no repeat offer from either copy');
+
+                $world->fireOn($risk, $wounds[1]);
+                Assert::true($wounds[1]->canceled, 'next sorcerer offered');
+                Assert::same($second->Id, $reaction->performerId, 'second performer');
             },
 
             // WHY: Smuggled Long Rifle Covert Reaction wounds from an equipped attachment
@@ -194,5 +282,56 @@ class Reaction_04058_Test extends TestCase
                 Assert::false($reaction->isCescaCopy, 'reset');
             },
         ];
+    }
+
+    private function wound(int $characterId, $source): EventCharacterBeingWounded
+    {
+        $wound = new EventCharacterBeingWounded();
+        $wound->characterId = $characterId;
+        $wound->sourceId = $source->Id;
+        $wound->abilityId = $source->getActions()[0]->Id;
+        $wound->wounds = 1;
+        return $wound;
+    }
+
+    private function pay(TestWorld $world, $risk, int $targetId): EventCharacterTargeted
+    {
+        $reaction = $risk->getReactions()[0];
+        $reaction->performReaction($world->game, 0, '', 'redirect-' . $targetId);
+        $triggered = new EventRiskReactionTriggered();
+        $triggered->internalId = $reaction->Id;
+        $triggered->reactionId = 'redirect-' . $targetId;
+        $world->fireOn($risk, $triggered);
+        $targeted = $world->theah->queuedOfType(EventCharacterTargeted::class)[0];
+        $world->theah->takeQueuedEvents();
+        return $targeted;
+    }
+
+    private function massWound(TestWorld $world, $foe = null): array
+    {
+        $risk = $world->placeCard(new _04058(), Game::LOCATION_HAND, 1);
+        $first = $world->placeCharacter(new GenericCharacter('First', traits: ['Sorcerer']), Game::LOCATION_CITY_DOCKS, 1);
+        $second = $world->placeCharacter(new GenericCharacter('Second', traits: ['Sorcerer']), Game::LOCATION_CITY_DOCKS, 1);
+        $foe = $world->placeCharacter($foe ?? new GenericCharacter('Foe'), Game::LOCATION_CITY_DOCKS, 2);
+        $source = $world->placeCard(new _02018(), Game::LOCATION_HAND, 2);
+        $reaction = $risk->getReactions()[0];
+
+        foreach ([$first, $second] as $sorcerer) {
+            $wound = $this->wound($sorcerer->Id, $source);
+            $world->fireOn($risk, $wound);
+            Assert::true($wound->canceled, 'held');
+        }
+        Assert::same($first->Id, $reaction->performerId, 'first sorcerer kept');
+        Assert::count(1, $world->theah->takeQueuedEvents(), 'one prompt');
+        Assert::contains('First', $reaction->getReactionDescription($world->theah), 'prompt names performer');
+
+        return [$risk, $reaction, $first, $second, $foe];
+    }
+
+    private function paidRedirect(TestWorld $world, $foe = null): array
+    {
+        $scene = $this->massWound($world, $foe);
+        $scene[] = $this->pay($world, $scene[0], $scene[4]->Id);
+        return $scene;
     }
 }

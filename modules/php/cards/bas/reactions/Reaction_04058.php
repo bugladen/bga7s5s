@@ -7,6 +7,7 @@ use Bga\Games\SeventhSeaCityOfFiveSails\cards\Card;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\Character;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\IAbilityThatTargetsCharacters;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\ICardAbility;
+use Bga\Games\SeventhSeaCityOfFiveSails\cards\IHasReactions;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\ISorcererAbility;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\reactions\RiskReaction;
 use Bga\Games\SeventhSeaCityOfFiveSails\EventFactory;
@@ -14,6 +15,7 @@ use Bga\Games\SeventhSeaCityOfFiveSails\Game;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\Event;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventCharacterBeingWounded;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventCharacterTargeted;
+use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventPlayerTurnEnd;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\EventRiskReactionTriggered;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\Theah;
 
@@ -21,8 +23,19 @@ class Reaction_04058 extends RiskReaction implements ISorcererAbility, IAbilityT
 {
     private ?EventCharacterBeingWounded $characterWoundedEvent = null;
 
-    // WHY public: skipNextEvent must survive serialize across Decline re-release.
+    // WHY: Only honored for games saved before Decline was recorded on the wound event
+    // itself (cancelDeclinedByCardIds).
     public bool $skipNextEvent = false;
+
+    // WHY: Reaction prompts run after every queued wound. Mass-wound abilities (Divine
+    // Discipline) deliver several eligible wounds before the first prompt opens, so later
+    // ones wait here instead of overwriting the held wound.
+    /** @var list<EventCharacterBeingWounded> */
+    private array $deferredWounds = [];
+
+    // WHY: Kept after targeting survives because a canceler (Hexenjagd, Torsten) may still
+    // cancel the redirected wound. Cleared once restored so the restore happens only once.
+    private ?EventCharacterBeingWounded $replacedWoundEvent = null;
 
     // WHY public: Cesca (Reaction_01008) beginCopy must survive serialize across target/pay.
     // When set, Decline / invalid-target must NOT re-release onto the performer — there is no
@@ -41,6 +54,17 @@ class Reaction_04058 extends RiskReaction implements ISorcererAbility, IAbilityT
 
     public function getReactionDescription(Theah $theah): string
     {
+        $performer = $this->performerId !== null ? $theah->getCharacterById($this->performerId) : null;
+        if ($performer !== null && ! $this->isCescaCopy)
+        {
+            // WHY: With several Sorcerers being wounded, the player needs to know which one
+            // this prompt protects.
+            return parent::getReactionDescription($theah) . sprintf(
+                $theah->game->translate('${you} may wound a target opposing character instead of %s: '),
+                $performer->Name
+            );
+        }
+
         return parent::getReactionDescription($theah) . $theah->game->translate('${you} may wound a target opposing character instead: ');
     }
 
@@ -144,6 +168,12 @@ class Reaction_04058 extends RiskReaction implements ISorcererAbility, IAbilityT
     {
         parent::handleEvent($event);
 
+        if ($event instanceof EventPlayerTurnEnd && $this->replacedWoundEvent !== null)
+        {
+            $this->replacedWoundEvent = null;
+            $this->resetSavedState($this->getOwningCard($event->theah));
+        }
+
         if ($event instanceof EventCharacterBeingWounded && $this->isAvailable() && ! $event->canceled)
         {
             $owner = $this->getOwningCard($event->theah);
@@ -158,12 +188,30 @@ class Reaction_04058 extends RiskReaction implements ISorcererAbility, IAbilityT
                 return;
             }
 
+            if (in_array($owner->Id, $event->cancelDeclinedByCardIds))
+            {
+                return;
+            }
+
             if ($this->shouldReactToEvent($event->theah, $event->sourceId, $event->abilityId, $event->characterId))
             {
                 if ($this->skipNextEvent)
                 {
                     $this->skipNextEvent = false;
                     $owner->IsUpdated = true;
+                    return;
+                }
+
+                if ($this->characterWoundedEvent !== null)
+                {
+                    if ($this->chosenTargetId === null)
+                    {
+                        $deferred = clone $event;
+                        unset($deferred->theah);
+                        $this->deferredWounds[] = $deferred;
+                        $owner->IsUpdated = true;
+                        $event->canceled = true;
+                    }
                     return;
                 }
 
@@ -180,7 +228,8 @@ class Reaction_04058 extends RiskReaction implements ISorcererAbility, IAbilityT
 
         if ($event instanceof EventRiskReactionTriggered && $event->internalId == $this->Id)
         {
-            if ($event->reactionId === 'decline')
+            // WHY: Another reaction answered before pay can overwrite the shared REACTION_ID.
+            if ($event->reactionId === 'decline' && $this->chosenTargetId === null)
             {
                 return;
             }
@@ -213,7 +262,6 @@ class Reaction_04058 extends RiskReaction implements ISorcererAbility, IAbilityT
                 {
                     // WHY: Pay already spent the Risk; re-release original wound so the ability does not fizzle.
                     $this->releaseEvent($game, (int) $this->performerId);
-                    $this->skipNextEvent = true;
                 }
                 $this->setUsed($game->theah, true);
                 $this->resetSavedState($owner);
@@ -230,9 +278,7 @@ class Reaction_04058 extends RiskReaction implements ISorcererAbility, IAbilityT
             // WHY: Fire targeting alone here. Sorcerer start, the redirected wound and Sorcerer
             // played emit from the EventCharacterTargeted branch below only when targeting
             // survives (Cloud Bottle / UL / Maryam). Saved state (performerId / chosenTargetId /
-            // characterWoundedEvent) therefore stays alive until that hook runs; it is reset there.
-            // If targeting is canceled the intercepted wound is NOT re-released: the redirect
-            // already replaced it and the redirected wound was the part that got countered.
+            // characterWoundedEvent) therefore stays alive until that hook runs.
             $this->chosenTargetId = $character->Id;
             $targetedEvent = EventFactory::createCharacterTargetedEvent(
                 $owner->ControllerId,
@@ -251,15 +297,23 @@ class Reaction_04058 extends RiskReaction implements ISorcererAbility, IAbilityT
 
         if ($event instanceof EventCharacterTargeted
             && $event->abilityId == $this->Id
-            && $this->chosenTargetId !== null
-            && $this->chosenTargetId == $event->targetId)
+            && $this->chosenTargetId !== null)
         {
+            // WHY keep state when canceled: interceptors (Unyielding Loyalty, Cloud Bottle,
+            // Cross of the Martyrs) set canceled while their player is still deciding and may
+            // re-queue this event, possibly with a new target. A confirmed cancel arrives
+            // through restoreWoundAfterCancel() instead.
+            if ($event->canceled)
+            {
+                return;
+            }
+
             $theah = $event->theah;
             $owner = $this->getOwningCard($theah);
             $character = $theah->getCharacterById($event->targetId);
             $performer = $this->performerId !== null ? $theah->getCharacterById($this->performerId) : null;
 
-            if (! $event->canceled && $owner !== null && $character !== null && $performer !== null)
+            if ($owner !== null && $character !== null && $performer !== null)
             {
                 $sorceryStartEvent = EventFactory::createSorcererAbilityStartEvent(
                     $owner->ControllerId,
@@ -272,6 +326,15 @@ class Reaction_04058 extends RiskReaction implements ISorcererAbility, IAbilityT
                 $theah->queueEvent($sorceryStartEvent);
 
                 // WHY: No "(If they are able)" on print — redirect unconditionally (do not re-check source ability).
+                if ($this->characterWoundedEvent !== null && ! $this->isCescaCopy)
+                {
+                    $this->replacedWoundEvent = clone $this->characterWoundedEvent;
+                    $this->replacedWoundEvent->characterId = $performer->Id;
+                }
+                if ($this->characterWoundedEvent !== null)
+                {
+                    $this->characterWoundedEvent->cancelDeclinedByCardIds = [];
+                }
                 $this->releaseEvent($theah->game, $character->Id, $event->batchId);
 
                 $sorceryPlayedEvent = EventFactory::createSorcererAbilityPlayedEvent(
@@ -285,9 +348,88 @@ class Reaction_04058 extends RiskReaction implements ISorcererAbility, IAbilityT
                 $theah->queueEvent($sorceryPlayedEvent);
             }
 
-            // WHY: Reset on both paths so a canceled targeting does not leave stale sticky state.
             $this->characterWoundedEvent = null;
             $this->resetSavedState($owner);
+        }
+    }
+
+    /**
+     * Called by any ability that has definitively canceled the effects of the ability on
+     * $sourceId. No-op unless that source is a Shield Rite with a replacement in flight.
+     *
+     * WHY: The whole replacement ("Wound target opposing character instead") is Shield
+     * Rite's effect. Canceling it means the original wound was never replaced, so the
+     * performer takes it. Call after any deleteEventsTargetingCard / deleteEventBatch sweep.
+     */
+    public static function restoreWoundAfterCancel(Theah $theah, int $sourceId): void
+    {
+        $source = $sourceId > 0 ? $theah->getCardById($sourceId) : null;
+        if (! ($source instanceof IHasReactions))
+        {
+            return;
+        }
+
+        foreach ($source->getReactions() as $reaction)
+        {
+            if ($reaction instanceof self)
+            {
+                $reaction->restoreWound($theah->game, $source);
+            }
+        }
+    }
+
+    private function restoreWound(Game $game, Card $owner): void
+    {
+        if ($this->chosenTargetId !== null && $this->performerId !== null)
+        {
+            if (! $this->isCescaCopy)
+            {
+                $this->releaseEvent($game, $this->performerId);
+            }
+            $this->characterWoundedEvent = null;
+            $this->resetSavedState($owner);
+        }
+        elseif ($this->replacedWoundEvent !== null)
+        {
+            $game->theah->queueEvent($this->replacedWoundEvent);
+        }
+        else
+        {
+            return;
+        }
+
+        $this->replacedWoundEvent = null;
+        $owner->IsUpdated = true;
+        // WHY: Cancelers often call this from performReaction, outside runEvents' flush.
+        $game->updateCardObjectInDb($owner);
+    }
+
+    private function releaseDeferredWounds(Game $game): void
+    {
+        foreach ($this->deferredWounds as $deferred)
+        {
+            $game->theah->queueEvent($deferred);
+        }
+        $this->deferredWounds = [];
+    }
+
+    private function markDeclined(Game $game, Card $owner): void
+    {
+        if ($this->characterWoundedEvent === null)
+        {
+            return;
+        }
+
+        $this->characterWoundedEvent->cancelDeclinedByCardIds[] = $owner->Id;
+        // WHY: A second copy in hand would otherwise offer the identical choice again.
+        foreach ($game->theah->getCardObjectsAtLocation(Game::LOCATION_HAND, $owner->ControllerId) as $handCard)
+        {
+            if ($handCard->Id != $owner->Id
+                && $handCard instanceof IHasReactions
+                && ($handCard->getReactions()[0] ?? null) instanceof self)
+            {
+                $this->characterWoundedEvent->cancelDeclinedByCardIds[] = $handCard->Id;
+            }
         }
     }
 
@@ -345,6 +487,8 @@ class Reaction_04058 extends RiskReaction implements ISorcererAbility, IAbilityT
         $copy->performerId = $performerId;
         $copy->chosenTargetId = null;
         $copy->skipNextEvent = false;
+        $copy->deferredWounds = [];
+        $copy->replacedWoundEvent = null;
 
         // WHY synthetic: original intercepted wound already resolved before Cesca's Copy click.
         // Fresh 1-wound from this copy; releaseEvent overwrites characterId with the chosen target.
@@ -428,6 +572,10 @@ class Reaction_04058 extends RiskReaction implements ISorcererAbility, IAbilityT
             }
             $owner->IsUpdated = true;
 
+            // WHY before pay: these wounds land ahead of the redirect, so a canceler's sweep
+            // of events on the target cannot delete them.
+            $this->releaseDeferredWounds($game);
+
             $payEvent = EventFactory::createEnteringPayStateEvent($owner->ControllerId, $owner->Id, Game::PAY_STATE_IN_HAND_REACTION, $this->Id);
             $game->theah->queueEvent($payEvent);
 
@@ -445,11 +593,12 @@ class Reaction_04058 extends RiskReaction implements ISorcererAbility, IAbilityT
             {
                 // WHY: Intercept clones+cancels the wound. Decline must re-release onto the original
                 // performer or the opponent's ability fizzles for free (Cross `_02016` fix).
-                if ($this->performerId !== null)
+                if ($this->performerId !== null && $owner !== null)
                 {
+                    $this->markDeclined($game, $owner);
                     $this->releaseEvent($game, $this->performerId);
                 }
-                $this->skipNextEvent = true;
+                $this->releaseDeferredWounds($game);
             }
             $this->resetSavedState($owner);
         }

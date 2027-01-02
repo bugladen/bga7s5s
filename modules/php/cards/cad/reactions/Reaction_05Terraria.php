@@ -7,6 +7,7 @@ use Bga\Games\SeventhSeaCityOfFiveSails\cards\Character;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\IAbilityThatTargetsCards;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\IAbilityThatTargetsCharacters;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\reactions\AttachmentReaction;
+use Bga\Games\SeventhSeaCityOfFiveSails\cards\bas\reactions\Reaction_04058;
 use Bga\Games\SeventhSeaCityOfFiveSails\EventFactory;
 use Bga\Games\SeventhSeaCityOfFiveSails\Game;
 use Bga\Games\SeventhSeaCityOfFiveSails\States;
@@ -316,6 +317,7 @@ class Reaction_05Terraria extends AttachmentReaction
                 $game->theah->deleteTransitionEventsBySourceId($this->SourceId);
             }
             $this->clearHeldEvents($game, $state);
+            Reaction_04058::restoreWoundAfterCancel($game->theah, $this->SourceId);
 
             $game->notify->all('message', '${reaction_inject_code}: ${player_name} destroys Cloud Bottle to cancel the targeting effects on ${character_inject_code}.', [
                 'reaction_inject_code' => $owner->getInjectCode(),

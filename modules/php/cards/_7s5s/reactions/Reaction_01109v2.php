@@ -8,6 +8,8 @@ use Bga\Games\SeventhSeaCityOfFiveSails\cards\_7s5s\reactions\Reaction_01032;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\reactions\RiskReaction;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\reactions\ICancelReaction;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\Risk;
+use Bga\Games\SeventhSeaCityOfFiveSails\cards\faf\_03031;
+use Bga\Games\SeventhSeaCityOfFiveSails\cards\faf\reactions\Reaction_03031;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\tac\_02059;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\tac\reactions\Reaction_02059;
 use Bga\Games\SeventhSeaCityOfFiveSails\EventFactory;
@@ -166,6 +168,18 @@ class Reaction_01109v2 extends RiskReaction implements ICancelReaction
                 foreach ($risk->getReactions() as $reaction)
                 {
                     if ($reaction instanceof Reaction_02059)
+                    {
+                        $reaction->revertCancellation($game->theah);
+                    }
+                }
+            }
+
+            //Edge case: Altruistic — restore the effects it held at offer time
+            if ($risk instanceof _03031)
+            {
+                foreach ($risk->getReactions() as $reaction)
+                {
+                    if ($reaction instanceof Reaction_03031)
                     {
                         $reaction->revertCancellation($game->theah);
                     }

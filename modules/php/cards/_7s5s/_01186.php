@@ -7,6 +7,7 @@ use Bga\Games\SeventhSeaCityOfFiveSails\cards\CityCharacter;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\Risk;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\_7s5s\techniques\Technique_01186;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\IRiskThatTargetsCharacters;
+use Bga\Games\SeventhSeaCityOfFiveSails\cards\bas\reactions\Reaction_04058;
 use Bga\Games\SeventhSeaCityOfFiveSails\EventFactory;
 use Bga\Games\SeventhSeaCityOfFiveSails\Game;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\Event;
@@ -129,6 +130,7 @@ class _01186 extends CityCharacter
                 }
 
                 $event->canceled = true;
+                Reaction_04058::restoreWoundAfterCancel($event->theah, $event->sourceId);
                 return;
             }
         }

@@ -8,6 +8,7 @@ use Bga\Games\SeventhSeaCityOfFiveSails\cards\IAbilityThatTargetsCharacters;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\_7s5s\actions\Action_01078;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\reactions\ICancelReaction;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\reactions\RiskReaction;
+use Bga\Games\SeventhSeaCityOfFiveSails\cards\bas\reactions\Reaction_04058;
 use Bga\Games\SeventhSeaCityOfFiveSails\EventFactory;
 use Bga\Games\SeventhSeaCityOfFiveSails\Game;
 use Bga\Games\SeventhSeaCityOfFiveSails\States;
@@ -468,6 +469,10 @@ class Reaction_01032 extends RiskReaction implements ICancelReaction
         // next basic challenge skip in stTechniqueAvailable. Only the target-pick
         // reaction (4511) is the window before the duel is issued.
         $targeted = $this->characterTargetedEvent;
+        if ($targeted !== null)
+        {
+            Reaction_04058::restoreWoundAfterCancel($game->theah, $targeted->sourceId);
+        }
         $cancelsInFlightChallenge = $this->challengeIssuedEvent !== null;
         if (! $cancelsInFlightChallenge
             && $state === States::HIGH_DRAMA_CHALLENGE_ACTION_TARGET_CHOSEN_REACTIONS

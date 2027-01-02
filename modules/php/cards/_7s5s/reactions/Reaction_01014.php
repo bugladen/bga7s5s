@@ -6,6 +6,7 @@ use Bga\Games\SeventhSeaCityOfFiveSails\cards\Character;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\IAbilityThatTargetsCharacters;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\reactions\CardReaction;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\tac\actions\Action_02034;
+use Bga\Games\SeventhSeaCityOfFiveSails\cards\bas\reactions\Reaction_04058;
 use Bga\Games\SeventhSeaCityOfFiveSails\EventFactory;
 use Bga\Games\SeventhSeaCityOfFiveSails\Game;
 use Bga\Games\SeventhSeaCityOfFiveSails\States;
@@ -688,6 +689,10 @@ class Reaction_01014 extends CardReaction
         // case — failed Thug redirect must skip technique like UL pay-to-cancel.
         $cancelsInFlightChallenge = $this->challengeIssuedEvent !== null;
         $targeted = $this->characterTargetedEvent;
+        if ($targeted !== null)
+        {
+            Reaction_04058::restoreWoundAfterCancel($game->theah, $targeted->sourceId);
+        }
         if (! $cancelsInFlightChallenge
             && $targeted !== null
             && $state === States::HIGH_DRAMA_CHALLENGE_ACTION_TARGET_CHOSEN_REACTIONS)

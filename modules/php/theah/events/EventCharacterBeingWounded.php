@@ -9,6 +9,9 @@ class EventCharacterBeingWounded extends Event
     public string $abilityId;
     public int $wounds;
     public string $reason;
+    // WHY default on the declaration: wounds already serialized in the events table lack it.
+    /** @var int[] Reaction cards whose controller already declined to replace this wound. */
+    public array $cancelDeclinedByCardIds = [];
 
     public function __construct()
     {

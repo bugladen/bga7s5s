@@ -412,11 +412,15 @@ Same clone-cancel-reemit + Risk pay split as D.4, with these deltas:
 | Printed "target" | no → **no** Cesca | yes → `IAbilityThatTargetsCharacters` + `IRiskThatTargetsCharacters` |
 | "(If they are able)" | yes → re-check source ability when it implements Cesca | **absent** → redirect unconditionally (do not `loadAbility` / `isValidTargetForAbility` on the source) |
 | Sorcerer / En Garde | none | `ISorcererAbility` + `hasTrait("Sorcerer")` + `!$Engaged` on the wounded performer; emit start/played after pay around `releaseEvent` |
-| Decline | **follow 02016** (re-release original) — do not ship Altruistic free-cancel | same — re-release original + `skipNextEvent` |
+| Decline | **follow 02016** (re-release original) — do not ship Altruistic free-cancel | same — re-release original, marked in `cancelDeclinedByCardIds` |
 
 **WHY not a fresh 1-wound:** "instead" substitutes the destination of the pending wound (same wounds/source/abilityId). Clone-cancel-reemit, not cancel + `createCharacterBeingWoundedEvent` from this Reaction.
 
 Hide the offer when no opposing character is at the performer's location (same "must be possible" discipline as D.1.1).
+
+**Mass wounds:** reaction prompts run after all queued wounds, so hold one and defer later eligible wounds (`$deferredWounds`). Never overwrite the held event. `Reaction_03031` does the same across wound/move/engage, groups effects from one ability on the same character, and exposes `revertCancellation()` for Night of Drinking.
+
+**Canceled replacement:** if another ability cancels the effects of a replacement, the original effect happens. `canceled` on `EventCharacterTargeted` may be tentative, so keep state and have each confirmed canceler call `Reaction_04058::restoreWoundAfterCancel()`.
 
 References: `Reaction_04058` (Shield Rite), `Reaction_03031` (friendly D.4), `Reaction_02016` (Decline re-release + structural template).
 

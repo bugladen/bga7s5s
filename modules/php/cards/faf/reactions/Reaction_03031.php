@@ -2,8 +2,10 @@
 
 namespace Bga\Games\SeventhSeaCityOfFiveSails\cards\faf\reactions;
 
+use Bga\Games\SeventhSeaCityOfFiveSails\cards\Card;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\IAbilityThatTargetsCharacters;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\ICardAbility;
+use Bga\Games\SeventhSeaCityOfFiveSails\cards\IHasReactions;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\reactions\RiskReaction;
 use Bga\Games\SeventhSeaCityOfFiveSails\EventFactory;
 use Bga\Games\SeventhSeaCityOfFiveSails\Game;
@@ -22,6 +24,22 @@ class Reaction_03031 extends RiskReaction
     private ?EventCharacterBeingWounded $characterWoundedEvent = null;
     private ?EventCharacterIntervened $characterIntervenedEvent = null;
 
+    // WHY: "Your performer ... suffers those effects instead" covers every effect the same
+    // ability has on the protected character, in their original order. The per-type slots
+    // above are only read for games saved before this list existed.
+    /** @var list<EventCardEngaged|EventCardMoving|EventCharacterBeingWounded> */
+    private array $heldEvents = [];
+
+    // WHY: Reaction prompts run after every queued effect. Mass effects (Divine Discipline)
+    // deliver several eligible events before the first prompt opens, so effects on other
+    // characters wait here instead of overwriting the held ones.
+    /** @var list<Event> */
+    private array $deferredEvents = [];
+
+    // WHY: Another reaction answered before pay can overwrite the shared REACTION_ID.
+    private ?int $chosenPerformerId = null;
+
+    // Still used for interventions and for games saved before cancelDeclinedByCardIds.
     private bool $skipNextEvent = false;
 
     private ?string $savedAbilityId = null;
@@ -37,6 +55,17 @@ class Reaction_03031 extends RiskReaction
 
     public function getReactionDescription(Theah $theah): string
     {
+        $target = $this->targetCharacterId !== null ? $theah->getCharacterById($this->targetCharacterId) : null;
+        if ($target !== null)
+        {
+            // WHY: With several characters affected, the player needs to know which one
+            // this prompt protects.
+            return parent::getReactionDescription($theah) . sprintf(
+                $theah->game->translate('${you} may choose a performer to suffer the effects instead of %s: '),
+                $target->Name
+            );
+        }
+
         return parent::getReactionDescription($theah) . $theah->game->translate('${you} may redirect the ability to your performer at this location: ');
     }
 
@@ -89,8 +118,6 @@ class Reaction_03031 extends RiskReaction
             return false;
         }
 
-        $this->savedAbilityId = $abilityId;
-        $this->savedSourceId = $sourceId;
         return true;
     }
 
@@ -128,7 +155,10 @@ class Reaction_03031 extends RiskReaction
     {
         parent::handleEvent($event);
 
-        if ($event instanceof EventCardEngaged && $this->isAvailable() && ! $event->canceled)
+        if (($event instanceof EventCardEngaged
+                || $event instanceof EventCardMoving
+                || $event instanceof EventCharacterBeingWounded)
+            && $this->isAvailable() && ! $event->canceled)
         {
             $owner = $this->getOwningCard($event->theah);
             if ($owner === null || ! ($owner->Location == Game::LOCATION_HAND))
@@ -136,7 +166,13 @@ class Reaction_03031 extends RiskReaction
                 return;
             }
 
-            if ($this->shouldReactToEvent($event->theah, $event->sourceId, $event->abilityId, $event->cardId))
+            if (in_array($owner->Id, $event->cancelDeclinedByCardIds))
+            {
+                return;
+            }
+
+            $characterId = $event instanceof EventCharacterBeingWounded ? $event->characterId : $event->cardId;
+            if ($this->shouldReactToEvent($event->theah, $event->sourceId, $event->abilityId, $characterId))
             {
                 if ($this->skipNextEvent)
                 {
@@ -145,65 +181,36 @@ class Reaction_03031 extends RiskReaction
                     return;
                 }
 
-                $this->engagedEvent = clone $event;
-                unset($this->engagedEvent->theah);
-                $this->targetCharacterId = $event->cardId;
-                $owner->IsUpdated = true;
-                $event->canceled = true;
+                $clone = clone $event;
+                unset($clone->theah);
 
-                $reactionTransitionEvent = EventFactory::createReactionTransitionEvent($owner->ControllerId, $owner->Id, $this->Id);
-                $event->theah->queueEvent($reactionTransitionEvent);
-            }
-        }
-
-        if ($event instanceof EventCardMoving && $this->isAvailable() && ! $event->canceled)
-        {
-            $owner = $this->getOwningCard($event->theah);
-            if ($owner === null || ! ($owner->Location == Game::LOCATION_HAND))
-            {
-                return;
-            }
-
-            if ($this->shouldReactToEvent($event->theah, $event->sourceId, $event->abilityId, $event->cardId))
-            {
-                if ($this->skipNextEvent)
+                if ($this->isHolding())
                 {
-                    $this->skipNextEvent = false;
+                    if ($this->chosenPerformerId !== null)
+                    {
+                        return;
+                    }
+
+                    if ($this->characterIntervenedEvent === null
+                        && $characterId == $this->targetCharacterId
+                        && $event->sourceId == $this->savedSourceId
+                        && $event->abilityId == $this->savedAbilityId)
+                    {
+                        $this->heldEvents[] = $clone;
+                    }
+                    else
+                    {
+                        $this->deferredEvents[] = $clone;
+                    }
                     $owner->IsUpdated = true;
+                    $event->canceled = true;
                     return;
                 }
 
-                $this->cardMovingEvent = clone $event;
-                unset($this->cardMovingEvent->theah);
-                $this->targetCharacterId = $event->cardId;
-                $owner->IsUpdated = true;
-                $event->canceled = true;
-
-                $reactionTransitionEvent = EventFactory::createReactionTransitionEvent($owner->ControllerId, $owner->Id, $this->Id);
-                $event->theah->queueEvent($reactionTransitionEvent);
-            }
-        }
-
-        if ($event instanceof EventCharacterBeingWounded && $this->isAvailable() && ! $event->canceled)
-        {
-            $owner = $this->getOwningCard($event->theah);
-            if ($owner === null || ! ($owner->Location == Game::LOCATION_HAND))
-            {
-                return;
-            }
-
-            if ($this->shouldReactToEvent($event->theah, $event->sourceId, $event->abilityId, $event->characterId))
-            {
-                if ($this->skipNextEvent)
-                {
-                    $this->skipNextEvent = false;
-                    $owner->IsUpdated = true;
-                    return;
-                }
-
-                $this->characterWoundedEvent = clone $event;
-                unset($this->characterWoundedEvent->theah);
-                $this->targetCharacterId = $event->characterId;
+                $this->heldEvents = [$clone];
+                $this->savedAbilityId = $event->abilityId;
+                $this->savedSourceId = $event->sourceId;
+                $this->targetCharacterId = $characterId;
                 $owner->IsUpdated = true;
                 $event->canceled = true;
 
@@ -235,7 +242,7 @@ class Reaction_03031 extends RiskReaction
 
             $performersAtLocation = $event->theah->getCharactersAtLocationByPlayerId($intervener->Location, $owner->ControllerId);
             $performersAtLocation = array_filter($performersAtLocation, fn($character) => $character->Id != $intervener->Id);
-            if (count($performersAtLocation) > 0)
+            if (count($performersAtLocation) > 0 && ! $this->isHolding())
             {
                 $this->characterIntervenedEvent = clone $event;
                 unset($this->characterIntervenedEvent->theah);
@@ -250,11 +257,12 @@ class Reaction_03031 extends RiskReaction
 
         if ($event instanceof EventRiskReactionTriggered && $event->internalId == $this->Id)
         {
-            if ($event->reactionId != 'decline')
+            if ($event->reactionId != 'decline' || $this->chosenPerformerId !== null)
             {
                 $game = $event->theah->game;
                 $owner = $this->getOwningCard($event->theah);
-                $characterId = (int) str_replace("redirect-", "", $event->reactionId);
+                $characterId = $this->chosenPerformerId ?? (int) str_replace("redirect-", "", $event->reactionId);
+                $this->chosenPerformerId = null;
                 $character = $game->theah->getCharacterById($characterId);
 
                 $game->notify->all("message", clienttranslate('${reaction_inject_code}: ${player_name} used Reaction to redirect the ability to ${character_inject_code}.'), [
@@ -291,8 +299,31 @@ class Reaction_03031 extends RiskReaction
         }
     }
 
+    private function isHolding(): bool
+    {
+        return count($this->heldEvents) > 0
+            || $this->engagedEvent !== null
+            || $this->cardMovingEvent !== null
+            || $this->characterWoundedEvent !== null
+            || $this->characterIntervenedEvent !== null;
+    }
+
     private function releaseEvent(Game $game, int $characterId)
     {
+        foreach ($this->heldEvents as $held)
+        {
+            if ($held instanceof EventCharacterBeingWounded)
+            {
+                $held->characterId = $characterId;
+            }
+            else
+            {
+                $held->cardId = $characterId;
+            }
+            $game->theah->queueEvent($held);
+        }
+        $this->heldEvents = [];
+
         if ($this->engagedEvent)
         {
             $this->engagedEvent->cardId = $characterId;
@@ -356,6 +387,7 @@ class Reaction_03031 extends RiskReaction
 
     private function cancelEvents(Game $game): void
     {
+        $this->heldEvents = [];
         $this->engagedEvent = null;
         $this->cardMovingEvent = null;
         $this->characterWoundedEvent = null;
@@ -366,13 +398,72 @@ class Reaction_03031 extends RiskReaction
         // UL lesson, journal 2026-10-19 / Sanjay report).
     }
 
+    private function releaseDeferredEvents(Game $game): void
+    {
+        foreach ($this->deferredEvents as $deferred)
+        {
+            $game->theah->queueEvent($deferred);
+        }
+        $this->deferredEvents = [];
+    }
+
+    private function releaseOriginal(Game $game, ?Card $owner): void
+    {
+        if (! $this->isHolding())
+        {
+            return;
+        }
+
+        if (count($this->heldEvents) > 0 && $owner !== null)
+        {
+            $declinedBy = [$owner->Id];
+            // WHY: A second copy in hand would otherwise offer the identical choice again.
+            foreach ($game->theah->getCardObjectsAtLocation(Game::LOCATION_HAND, $owner->ControllerId) as $handCard)
+            {
+                if ($handCard->Id != $owner->Id
+                    && $handCard instanceof IHasReactions
+                    && ($handCard->getReactions()[0] ?? null) instanceof self)
+                {
+                    $declinedBy[] = $handCard->Id;
+                }
+            }
+            foreach ($this->heldEvents as $held)
+            {
+                $held->cancelDeclinedByCardIds = array_merge($held->cancelDeclinedByCardIds, $declinedBy);
+            }
+        }
+        else
+        {
+            $this->skipNextEvent = true;
+        }
+
+        $this->chosenPerformerId = null;
+        $this->releaseEvent($game, $this->targetCharacterId);
+        $this->releaseDeferredEvents($game);
+        if ($owner !== null)
+        {
+            $owner->IsUpdated = true;
+        }
+    }
+
+    // WHY: Night of Drinking deletes EventRiskReactionTriggered. Canceling the replacement
+    // means the held effects were never replaced, so the original character suffers them.
+    public function revertCancellation(Theah $theah): void
+    {
+        $this->releaseOriginal($theah->game, $this->getOwningCard($theah));
+    }
+
     public function performReaction(Game $game, int $state, string $internalId, string $reactionId): void
     {
         parent::performReaction($game, $state, $internalId, $reactionId);
 
+        $owner = $this->getOwningCard($game->theah);
         if ($reactionId != 'decline')
         {
-            $owner = $this->getOwningCard($game->theah);
+            $this->chosenPerformerId = (int) str_replace("redirect-", "", $reactionId);
+            $owner->IsUpdated = true;
+            $this->releaseDeferredEvents($game);
+
             $payEvent = EventFactory::createEnteringPayStateEvent($owner->ControllerId, $owner->Id, Game::PAY_STATE_IN_HAND_REACTION, $this->Id);
             $game->theah->queueEvent($payEvent);
 
@@ -385,19 +476,7 @@ class Reaction_03031 extends RiskReaction
             // already nullified the original; without re-release, wound/move/engage vanish
             // permanently. Intervene already released here; wound/move/engage must too
             // (Shield Rite Reaction_04058 / Cascade Reaction_02059 Decline shape).
-            if ($this->characterIntervenedEvent
-                || $this->characterWoundedEvent
-                || $this->engagedEvent
-                || $this->cardMovingEvent)
-            {
-                $this->releaseEvent($game, $this->targetCharacterId);
-                $this->skipNextEvent = true;
-                $owner = $this->getOwningCard($game->theah);
-                if ($owner !== null)
-                {
-                    $owner->IsUpdated = true;
-                }
-            }
+            $this->releaseOriginal($game, $owner);
         }
 
         $game->gamestate->nextState('done');

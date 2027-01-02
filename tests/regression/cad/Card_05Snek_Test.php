@@ -70,7 +70,7 @@ class Card_05Snek_Test extends TestCase
                 Assert::same(1, $snek->WealthCost, 'cost');
                 Assert::same(1, $snek->ResolveModifier, 'resolve');
                 Assert::same(1, $snek->Riposte, 'riposte');
-                Assert::same(-1, $snek->Parry, 'parry');
+                Assert::same(1, $snek->Parry, 'parry');
                 Assert::same(1, $snek->Thrust, 'thrust');
                 Assert::true($snek->hasTrait('Sorcery'), 'Sorcery');
                 Assert::true($snek->hasTrait('Animal'), 'Animal');

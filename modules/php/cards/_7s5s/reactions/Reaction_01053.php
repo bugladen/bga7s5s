@@ -12,6 +12,7 @@ use Bga\Games\SeventhSeaCityOfFiveSails\cards\IHasReactions;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\ISorcererAbility;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\reactions\RiskReaction;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\reactions\ICancelReaction;
+use Bga\Games\SeventhSeaCityOfFiveSails\cards\bas\reactions\Reaction_04058;
 use Bga\Games\SeventhSeaCityOfFiveSails\EventFactory;
 use Bga\Games\SeventhSeaCityOfFiveSails\Game;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\Event;
@@ -346,6 +347,7 @@ class Reaction_01053 extends RiskReaction implements ICancelReaction
                 $game->theah->deleteEventsTargetingCard($this->TargetId);
                 $game->theah->deleteTransitionEventsBySourceId($this->SourceId);
                 $this->clearEvents($game);
+                Reaction_04058::restoreWoundAfterCancel($game->theah, $this->SourceId);
                 $this->holdingEffects = false;
                 $this->chosenCancelReactionId = '';
                 $this->PerformerLocation = '';

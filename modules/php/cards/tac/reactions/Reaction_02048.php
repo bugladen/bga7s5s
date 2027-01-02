@@ -7,6 +7,7 @@ use Bga\Games\SeventhSeaCityOfFiveSails\cards\IHasReactions;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\IRiskThatTargetsCharacters;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\reactions\RiskReaction;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\Risk;
+use Bga\Games\SeventhSeaCityOfFiveSails\cards\bas\reactions\Reaction_04058;
 use Bga\Games\SeventhSeaCityOfFiveSails\EventFactory;
 use Bga\Games\SeventhSeaCityOfFiveSails\Game;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\Event;
@@ -320,6 +321,7 @@ class Reaction_02048 extends RiskReaction
             if ($event->success)
             {
                 $this->PressureSucceeded = true;
+                Reaction_04058::restoreWoundAfterCancel($game->theah, $this->RiskSourceId);
 
                 // WHY: Canceling the held event does not leave the challenge state
                 // machine. Target-chosen events always endOfEvents into technique

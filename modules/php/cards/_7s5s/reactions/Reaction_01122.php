@@ -5,6 +5,7 @@ namespace Bga\Games\SeventhSeaCityOfFiveSails\cards\_7s5s\reactions;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\ISorcererAbility;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\reactions\CardReaction;
 use Bga\Games\SeventhSeaCityOfFiveSails\cards\reactions\ICancelReaction;
+use Bga\Games\SeventhSeaCityOfFiveSails\cards\bas\reactions\Reaction_04058;
 use Bga\Games\SeventhSeaCityOfFiveSails\EventFactory;
 use Bga\Games\SeventhSeaCityOfFiveSails\Game;
 use Bga\Games\SeventhSeaCityOfFiveSails\theah\events\Event;
@@ -94,6 +95,8 @@ class Reaction_01122 extends CardReaction implements ICancelReaction
                 "player_name" => $game->getActivePlayerName(),
                 "reaction_inject_code" => $owner->getInjectCode(),
             ]);
+
+            Reaction_04058::restoreWoundAfterCancel($game->theah, $this->SourceId);
 
             $this->SourceId = 0;
             $this->BatchId = null;
